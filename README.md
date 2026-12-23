@@ -8,7 +8,7 @@ A football management game with men's and women's careers, club and national tea
 
 ## Install the game
 
-Sign in with a GitHub account that has access to this private repository. Open the latest release and choose one file from **Assets**. The automatic source code archives are for developers.
+Open the latest release and choose one file from **Assets**. The automatic source code archives are for developers.
 
 | System | Download | Install |
 | --- | --- | --- |
@@ -50,4 +50,4 @@ After editing Python code, run `python3 rebuild.py` to recompile the bundled eng
 
 Use **Actions → Desktop installers → Run workflow** to build all platforms or a single artifact. Before a new release update the package version, release tag, Mac filenames and release notes. Review all five installers and checksums before publishing the draft.
 
-The repository is private. Club identities, player photography and third-party assets retain their respective owners' rights. See [flag credits](game/flags/CREDITS.txt) and [WebLLM license](game/web-llm-license.txt).
+Club identities, player photography and third-party assets retain their respective owners' rights. See [flag credits](game/flags/CREDITS.txt) and [WebLLM license](game/web-llm-license.txt).
