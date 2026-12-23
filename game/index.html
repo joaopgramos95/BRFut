@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRFut</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="stylesheet" href="/style.css?v=e14c3753a80e">
+<link rel="stylesheet" href="/matchday.css?v=0c8a2b0c4a15">
+<link rel="stylesheet" href="/mobile.css?v=0378581af6bb">
+<link rel="preload" href="/lescano.png" as="image" media="(aspect-ratio > 1/1)">
+<link rel="preload" href="/lescano-mobile.png" as="image" media="(max-aspect-ratio: 1/1)">
+<link rel="stylesheet" href="/title.css?v=ab6a6df01993">
+<link rel="stylesheet" href="/night.css?v=d0461c355357" media="screen">
+<style>
+  #kickoff { position:fixed; inset:0; z-index:10000; width:100%; margin:0; height:100%; overflow:hidden; background:#001416 url(/night.jpg) center top / 100% 100% no-repeat; color:white; font-family:"Avenir Next",system-ui,sans-serif }
+  #kickoff canvas,#kickoff #hud { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+  #kickoff #hud { display:flex; flex-direction:column; align-items:center; justify-content:space-between; box-sizing:border-box; padding:6.3vh 0 4.5vh }
+  #kickoff h1 { text-shadow:0 4px 14px #001819; font-size:8.3vh; margin:0; padding-right:.09em; line-height:1.14; font-weight:900; letter-spacing:-.065em; font-style:italic }
+  #kickoff h1 span { color:#59ff90 }
+  #kickoff output { color:white;text-shadow:0 2px 10px #001a17 }
+  #kickoff #load { width:33vh; text-align:center }
+  #kickoff output { display:block; font-size:4.9vh; font-variant-numeric:tabular-nums; font-style:italic; font-weight:800; line-height:1.3; letter-spacing:-.05em }
+  #kickoff small { color:#8affb3; font-weight:800; font-size:.6em; padding-left:.1em }
+  #kickoff .track { height:max(4px,.62vh); border-radius:2em; background:#ffffff40; margin-top:1.25vh; overflow:hidden }
+  #kickoff #bar { display:block; height:100%; background:linear-gradient(95deg,#00ae69,#59ff90 80%,#ffdc45); border-radius:inherit; transform-origin:left; transform:scaleX(0) }
+
+#kickoff h1{font-family:inherit;color:white}
+#kickoff #load{max-width:70vw}
+#kickoff #hud{padding-top:max(env(safe-area-inset-top),6.3vh)}
+body.starting{overflow:hidden}
+@media(max-aspect-ratio:3/4){
+ #kickoff #hud{padding:10vh 0 max(4vh,env(safe-area-inset-bottom))}
+ #kickoff h1{font-size:min(15vw,7vh)}
+ #kickoff output{font-size:min(11vw,5vh)}
+}
+</style><meta name="theme-color" content="#b6efda">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="manifest" href="/game.webmanifest"></head>
+<body class="athome starting">
+<div id="kickoff">
+<canvas id="field" aria-hidden="true"></canvas>
+<div id="hud"><h1><span>BR</span>Fut</h1>
+<div id="load" role="progressbar" aria-label="Loading BRFut" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+<output><span id="percent">0</span><small>%</small></output><div class="track"><i id="bar"></i></div>
+</div></div>
+<canvas id="action" aria-hidden="true"></canvas>
+</div>
+<script>(()=>{try{
+"use strict";
+const root=document.getElementById("kickoff");
+const field=document.getElementById("field"), action=document.getElementById("action");
+const hud=document.getElementById("hud"), bar=document.getElementById("bar");
+const meter=document.getElementById("load"), digits=document.getElementById("percent");
+const TAU=2*Math.PI, {cos,sin,sqrt,abs,min,max,hypot}=Math;
+const clamp=x=>min(1,max(0,x)), smooth=x=>(x=clamp(x),x*x*(3-2*x));
+let c, W, H, scale, dpr;
+function gradient(g,colors) {
+  colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
+  return g;
+}
+const linear=(x,y,u,v,...a)=>gradient(c.createLinearGradient(x,y,u,v),a);
+const radial=(x,y,r,...a)=>gradient(c.createRadialGradient(x,y,0,x,y,r),a);
+function shape(path,fill,stroke,width=1) {
+  const p=new Path2D(path);
+  if(fill){c.fillStyle=fill;c.fill(p)}
+  if(stroke){c.lineWidth=width;c.strokeStyle=stroke;c.stroke(p)}
+}
+function ellipse(x,y,rx,ry,fill,line,weight=1) {
+  c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);
+  if(fill){c.fillStyle=fill;c.fill()}
+  if(line){c.strokeStyle=line;c.lineWidth=weight;c.stroke()}
+}
+const disk=(x,y,r,fill,line,w)=>ellipse(x,y,r,r,fill,line,w);
+function setup(surface) {
+  surface.width=Math.round(W*dpr); surface.height=Math.round(H*dpr);
+  c=surface.getContext("2d");
+  c.setTransform(dpr*scale,0,0,dpr*scale,dpr*W/2,dpr*H*.477);
+  c.lineCap=c.lineJoin="round";
+}
+function resize() {
+  W=innerWidth; H=innerHeight; scale=min(W/(W<.75*H?606:754),H/900); dpr=min(2,devicePixelRatio||1);
+  if (!W || !H) return;
+  setup(field);
+  const x=W/scale/2, h=H/scale;
+  c.fillStyle=linear(0,-h*.48,0,h*.53,"#00161a26","#00161800","#001a1944","#000c11a6");
+  c.fillRect(-x,-h,2*x,2*h);
+  // Backlight the instep and print a halftone fade into the shadow.
+  disk(0,0,320,radial(0,0,320,"#49ffae70","#00e68644","#00ff9900"));
+  disk(0,0,241,linear(-160,-202,123,213,"#023d36e8","#002229e0","#00191bec"),"#69ffb78c",1.5);
+  c.save();disk(0,0,239);c.clip();
+  for(let i=-240;i<240;i+=10)for(let j=-240;j<240;j+=10){
+    const r=2.3*clamp((i-j-12)/280);
+    if(r)disk(i,j,r,"#51ff9359");
+  }
+  c.restore();
+  for(const [a,b,col,width,r] of [[-.14,.83,"#56ff92",4,253],[.88,1.02,"#ffcf24",4,253],[2.78,4.1,"#50ff9bab",2,253],[4.25,4.48,"#ffcf24",3,253],[.32,2.81,"#9dffd56b",1,264]]){
+    c.beginPath();c.arc(0,0,r,a,b);c.strokeStyle=col;c.lineWidth=width;c.stroke();
+  }
+  setup(action);
+}
+
+
+// The ankle swings about the knee. The boot rotates independently on the instep.
+function sock(x,y) {
+  c.save(); c.translate(x,y);c.rotate(-Math.atan2(x+287,y+280));
+  const tube="M-48 -431Q-52 -357 -57 -296C-66 -214 -50 -176 -41 -128Q-28 -58 -37 -12L-30 22L36 20Q28 -41 40 -111C54 -191 65 -213 59 -303L55 -431Z";
+  shape(tube,linear(-58,0,61,0,"#6d919e","#b4cdd0","#eaf5ed","#faffef","#c3dbdc","#89afb9"),"#0c3542",2);
+  c.save(); c.clip(new Path2D(tube));
+  for(let i=-60;i<60;i+=4)
+    shape(`M${i} -422 Q${i*1.15} -271 ${i*.89} -188 T${i*.63} -14`,null,"#386b801e",1.1);
+  for(const [cy,w,col] of [[-253,22,"#042728"],[-232,9,"#feca31"],[-217,6,"#042728"]]){
+    shape(`M-70 ${cy} q70 18 140 0`,null,col,w);
+  }
+  for(let j=0;j<4;j++) {
+    c.save(); c.translate(0,-89+17*j);c.scale(j%2?-1:1,1);
+    shape("M-54 -11Q-28 -9 19 2Q-28 1 -30 9L-52 9Z","#3f6a822d");
+    shape("M-42 7Q-26 3 13 3",null,"#ffffff72",2);
+    c.restore();
+  }
+  shape("M-45 -24Q4 -32 42 -6L41 16H-42Z","#07324340");
+  c.restore();c.restore();
+}
+function boot(){
+  // Studs and the rigid sole plate.
+  for(const [x,y] of [[-25,46],[3,46],[86,48],[117,46],[151,40]]){
+    c.save();c.translate(x,y);c.rotate(x>60?-.12:.09);
+    shape("M-9 -4H9L6 11L-6 11Z","#071924","#061725",2);
+    shape("M-6 9H6L5 14H-5Z","#87acae"); c.restore();
+  }
+  shape("M-44 28C-10 32 2 35 35 33C79 28 138 51 178 13L179 22C164 48 134 52 87 52Q50 51 37 46Q16 43 7 51H-31L-43 42Z",
+    linear(0,26,0,52,"#2d6359","#071f2e","#174552"),"#001822",2.5);
+  const leather="M-45 28Q-47 0 -39 -20Q-37 -26 -31 -22Q4 2 26 -18Q35 -25 39 -41Q50 -51 64 -36L90 -20Q113 -11 154 -12C175 -12 189 5 176 22C164 37 135 43 101 42L46 36C9 30 -18 45 -42 37Z";
+  shape(leather,linear(0,-39,0,43,"#71fbb5","#0a594a","#06262b","#001518"),"#071f29",3.2);
+  c.save(); c.clip(new Path2D(leather));
+  shape("M-48 -26L42 -50Q27 -3 -8 3L-49 -10Z","#082b32");
+  shape("M-42 -14Q-5 13 31 -13",null,"#ffea8c",3);
+  shape("M-55 2L-26 9L12 37L-48 46Z","#007056");
+  shape("M-45 8Q-19 14 0 38M-45 14Q-26 18 -10 40",null,"#98da80",2);
+  shape("M-39 32Q7 32 37 31C94 30 149 56 192 1L185 40L128 55L-44 55Z","#00141b");
+  shape("M5 24L46 -8L114 7L57 9Z","#55ff88");
+  shape("M28 28L60 12L97 13L58 18Z","#ffce30");
+  shape("M-9 24L35 -11",null,"#fff0a4",2);
+  shape("M37 -39Q64 -31 105 -15L77 -3L34 -23Z","#0e4245");
+  for(let j=0;j<5;j++){
+    c.save();c.translate(43+9*j,-30+4.2*j);c.rotate(.41);
+    shape("M-2 9L4 -5",null,"#00272e",5);
+    shape("M-2 7L4 -6",null,"#fffae4",4);c.restore();
+  }
+  for(let j=0;j<5;j++){
+    c.save(); c.translate(110+j*12,0);
+    shape("M-6 -12Q10 0 6 31",null,"#9b56044d",2.7);
+    shape("M-4 -12Q12 0 8 27",null,"#fff29285",1.8);c.restore();
+  }
+  shape("M96 -10Q146 -9 165 -5L174 3Q148 -6 96 -4Z","#fff7a78a");
+  c.setLineDash([3,3]);shape("M-43 29Q-20 32 16 29Q55 25 96 35Q156 41 178 12",null,"#954d0caa",1.35);c.setLineDash([]);
+  c.restore();
+  shape("M-40 39Q-17 44 15 38Q32 36 70 43Q141 56 174 28",null,"#a5f563",3.2);
+}
+
+// Truncate an icosahedron to get the twelve pentagons and twenty hexagons
+// of a football. Subdividing the seams keeps them curved as the ball spins.
+const unit=p=>{const n=hypot(...p);return p.map(k=>k/n)};
+const mix=(a,b,t)=>a.map((k,i)=>k*(1-t)+b[i]*t);
+function panels(){
+  const vertices=[], faces=[], phi=(1+sqrt(5))/2;
+  for(const a of [-1,1])for(const b of [-phi,phi])vertices.push([0,a,b],[b,0,a],[a,b,0]);
+  const adjacent=(a,b)=>abs(hypot(...a.map((v,i)=>v-b[i]))-2)<.001;
+  const edge=(a,b)=>unit(mix(a,b,1/3));
+  for(const [i,a] of vertices.entries()){
+    const near=vertices.filter(b=>adjacent(a,b));
+    const ring=[near.shift()];
+    while(near.length)ring.push(near.splice(near.findIndex(b=>adjacent(b,ring.at(-1))),1)[0]);
+    faces.push(ring.map(b=>edge(a,b)));
+    for(let j=0;j<5;j++){
+      const b=ring[j],d=ring[(j+1)%5];
+      if(vertices.indexOf(b)>i && vertices.indexOf(d)>i)
+        faces.push([edge(a,b),edge(b,a),edge(b,d),edge(d,b),edge(d,a),edge(a,d)]);
+    }
+  }
+  return faces.map(f=>({dark:f.length===5, points:f.flatMap((p,i)=>
+    Array.from({length:6},(_,j)=>unit(mix(p,f[(i+1)%f.length],j/6))))}));
+}
+const patches=panels();
+function ball(x,y,r,spin,turn) {
+  c.save();c.translate(x,y);c.scale(r,r);
+  disk(0,0,1,"#f7fbef");c.clip();
+  const u=cos(spin), v=sin(spin), a=cos(turn), b=sin(turn);
+  for(const {points,dark} of patches){
+    let front=false;c.beginPath();
+    for(const [i,j,k] of points){
+      const h=j*u-k*v, z=j*v+k*u, w=i*a+z*b, depth=z*a-i*b;
+      if(depth>0)front=true;
+      const d=depth>=0?1:1/max(.001,hypot(w,h));
+      c.lineTo(w*d,h*d);
+    }
+    if(!front)continue;
+    c.closePath();c.fillStyle=dark?"#002523":"#fbfff6";c.fill();
+    c.strokeStyle=dark?"#071826":"#8d9c9d";c.lineWidth=.014;c.stroke();
+  }
+  disk(0,0,1,radial(-.34,-.46,1.59,"#ffffff3d","#ffffff00","#32566333","#031728e6"));
+  ellipse(-.29,-.53,.58,.39,radial(-.31,-.58,.38,"#ffffff65","#ffffff00"));
+  disk(0,0,.982,null,"#acc9cd94",.027);
+  c.restore();
+}
+
+const period=.84, radius=67;
+let progress=3, target=3, completeAt=Infinity, resolveFinish, ending;
+let started, previous, time=0;
+const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function setLoad(p){target=max(target,min(99,p))}
+function finishKickoff(){
+  if(ending)return ending;
+  ending=new Promise(done=>{resolveFinish=done});
+  target=99;
+  // Finish at a contact, with the full percentage visible on the downstroke.
+  completeAt=reduced?time+.32:max(2*period,Math.ceil((time+.39)/period)*period);
+  return ending;
+}
+function draw(t,hit,percent){
+  c.clearRect(-W/scale,-H/scale,2*W/scale,2*H/scale);
+  // Sparse airborne flecks follow the diagonal ink strokes.
+  for(let i=0;i<65;i++){
+    const u=(i*.618+t*(.037+.007*(i%5)))%1;
+    const dx=((i*173.7+u*210)%(W/scale))-W/scale/2, dy=(.52-u)*H/scale;
+    c.globalAlpha=.64*sin(Math.PI*u);
+    disk(dx,dy,.7+i%4*.46,i%4?"#82ffd0":"#ffdf40");
+  }
+  c.globalAlpha=1;
+  const flight=t-hit, cycle=min(t,hit+.09)/period, phase=cycle%1;
+  const tap=cos(TAU*(phase-.095)), lift=(1+tap)/2;
+  const wind=smooth((flight+.38)/.22)*(1-smooth((flight+.16)/.16));
+  const strike=smooth(flight/.16);
+  const ankleX=-151+45*lift-37*wind+32*strike;
+  const ankleY=-280+sqrt(406*406-(ankleX+287)**2);
+  const angle=.122-.222*lift+.21*wind-.29*strike;
+  // A short contact interval keeps the touch visible even at 30 fps.
+  const airborne=clamp((phase-.021)/.958);
+  const x=34+18*sin(cycle*Math.PI), y=1-4*(188+15*sin(Math.floor(cycle)*2.29))*airborne*(1-airborne);
+  const height=clamp((1-y)/190);
+  if(percent!==Number(meter.getAttribute("aria-valuenow"))){
+    meter.setAttribute("aria-valuenow",percent);digits.textContent=percent;bar.style.transform="scaleX("+percent/100+")";
+  }
+  c.save();disk(0,0,240);c.clip();
+  ellipse(-20,183,174,18,radial(-20,183,172,"#02191d8c","#041d2300"));
+  sock(ankleX,ankleY);c.restore();
+  c.save(); c.translate(ankleX,ankleY); c.rotate(angle);
+  if(strike>0){c.scale(1+.25*strike,1+.28*strike); c.transform(1,0,-.15*strike,1,0,0)}
+  boot();c.restore();
+  if(flight<0){
+    c.fillStyle="rgba(6,30,35,"+(.28*(1-height))+")";
+    ellipse(x,65+39*(1-lift),34-22*height,3,c.fillStyle);
+    if(phase<.21){
+      c.save();c.globalAlpha=1-phase/.21;c.translate(x,39);
+      for(let i=0;i<5;i++){
+        const side=i<2?-1:1, dx=side*(61+phase*100), dy=-(i%3)*13;
+        shape(`M${dx} ${dy}l${side*13} ${dy*.32-3}`,null,"#ffec93",3);
+      }
+      c.restore();
+    }
+    ball(x,y,radius,t*1.93,.35+.44*sin(t*1.4));
+  } else {
+    // Project a forward-moving ball through the camera. Let the texture rotate
+    // into the lens while its projected centre converges on the window centre.
+    const f=clamp(flight/.62), screen=hypot(W,H)/(scale*2);
+    const r=radius/(1-f*(1-radius/(screen*1.32)));
+    const bx=34*(1-f), by=1-168*f*(1-f)+H*.023/scale*f;
+    c.save();c.globalAlpha=smooth(f*4)*(1-f);
+    for(let i=0;i<23;i++){
+      const a=i*TAU/23, start=r+12+(i%3)*24;
+      c.save();c.translate(bx,by);c.rotate(a);
+      shape(`M${start} 0l${45+f*182} 0`,null,i%3?"#eefefb8c":"#ffdd63",1.8+i%4);
+      c.restore();
+    }
+    c.restore();
+    hud.style.opacity=1-smooth((f-.36)*2);
+    ball(bx,by,r,hit*1.93+flight*4.7,.35+.44*sin(hit*1.4)+flight*1.38);
+  }
+}
+function animate(ms){
+  if(!root.isConnected)return;
+  if(started===undefined)started=previous=ms;
+  const dt=min(.08,(ms-previous)/1000);previous=ms;
+  time=(ms-started)/1000;
+  // Ease between the reported milestones. The last part of the restore
+  // prepares the loaded world before the local server starts answering.
+  const goal=target===77?83:target;
+  progress+=(goal-progress)*(1-Math.exp(-dt*(target===77 && progress>76 ? .48 : 6)));
+  const p=time>=completeAt-.17?100:Math.min(99,Math.floor(progress));
+  draw(reduced?period*.37:time,reduced?Infinity:completeAt,p);
+  if(time>=completeAt+(reduced?0:.62)){
+    requestAnimationFrame(()=>resolveFinish());
+    return;
+  }
+  requestAnimationFrame(animate);
+}
+function paintScene(){
+  if(!root.isConnected)return;
+  resize();
+  if (W && H) draw(reduced?period*.37:time,reduced?Infinity:completeAt,Number(digits.textContent)||3);
+}
+addEventListener("resize",paintScene);
+paintScene();
+requestAnimationFrame(animate);
+
+function close(){
+  removeEventListener('resize',paintScene);
+  root.remove();
+  field.width=action.width=0;
+  window.brfutSplash=null;
+  document.body.classList.remove('starting');
+  document.getElementById('view')?.removeAttribute('inert');
+}
+window.brfutSplash={
+ set:setLoad,close,
+ async finish(){
+   let timeout;
+   try {
+     await Promise.race([finishKickoff(),new Promise(done=>{timeout=setTimeout(done,4200)})]);
+   } finally {clearTimeout(timeout);close()}
+ }
+};
+}catch(error){
+ console.error(error);document.querySelector('#kickoff')?.remove(); document.body.classList.remove('starting')
+}})()</script>
+<dialog id="title-screen" aria-label="BRFut" data-raw>
+  <button type="button" id="title-play" aria-label="Press any button to play" autofocus>
+    <picture>
+      <source media="(max-aspect-ratio: 1/1)" srcset="/lescano-mobile.png">
+      <img src="/lescano.png" alt="" draggable="false" fetchpriority="high">
+    </picture>
+    <span aria-hidden="true">PRESS ANY BUTTON TO PLAY</span>
+  </button>
+</dialog>
+<header id="top">
+  <div class="brand" title="Main menu"><img src="/logo.svg" alt=""><span class="wordmark"><span>BR</span>Fut</span></div>
+  <div id="clubhead"></div>
+  <div class="spacer"></div>
+  <div id="date"></div>
+  <button id="btn-menu" class="ghost" title="Main menu"><svg class="ic ic-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="lbl"> Main menu</span></button>
+  <button id="btn-next" class="primary">Next match ▸</button>
+  <div id="lang" data-raw></div>
+</header>
+<nav id="groups" aria-label="Game sections">
+  <button data-group="pitch">On the pitch</button>
+  <button data-group="youth">Academy &amp; Scouts</button>
+  <button data-group="mgmt">Management</button>
+  <button data-group="world">Around the world</button>
+  <button data-group="office" class="on">Office</button>
+</nav>
+<nav id="tabs" aria-label="Section pages">
+  <button data-tab="lineup" data-g="pitch">Lineup</button>
+  <button data-tab="lineup2" data-g="pitch">Second team</button>
+  <button data-tab="natlineup" data-g="pitch">National team</button>
+  <button data-tab="squad" data-g="pitch">Squad</button>
+  <button data-tab="tactics" data-g="pitch">Tactics</button>
+  <button data-tab="training" data-g="pitch">Training</button>
+  <button data-tab="academy" data-g="youth">Academy</button>
+  <button data-tab="u20" data-g="youth">U20</button>
+  <button data-tab="scouting" data-g="youth">Scouting</button>
+  <button data-tab="sponsors" data-g="mgmt">Sponsors</button>
+  <button data-tab="stadium" data-g="mgmt">Stadium</button>
+  <button data-tab="kits" data-g="mgmt">Kits</button>
+  <button data-tab="market" data-g="mgmt">Transfers</button>
+  <button data-tab="clubs" data-g="world">Clubs</button>
+  <button data-tab="tables" data-g="world">Tables</button>
+  <button data-tab="fixtures" data-g="world">Fixtures</button>
+  <button data-tab="world" data-g="world">International</button>
+  <button data-tab="rivalries" data-g="world">Rivalries</button>
+  <button data-tab="referees" data-g="world">Referees</button>
+  <button data-tab="club" data-g="office" class="on">Home</button>
+  <button data-tab="inbox" data-g="office">Inbox</button>
+  <button data-tab="calendar" data-g="office">Calendar</button>
+  <button data-tab="trophies" data-g="office">Trophies</button>
+  <button data-tab="mycareer" data-g="office">My Career</button>
+  <button data-tab="history" data-g="office">History</button>
+  <button data-tab="jobs" data-g="office">Jobs</button>
+  <button data-tab="challenge" data-g="office">Challenge</button>
+</nav>
+<main id="view" inert><div class="home"><div class="hero"><div class="overline">Football manager</div><h1><span>BR</span>Fut</h1><p role="status" id="launch">Starting BRFut…</p></div><progress aria-label="Starting game"></progress></div></main>
+<div id="overlay" hidden><div class="spinner"></div><div id="overlay-text" role="status">Simulating…</div></div>
+<script src="/icons.js?v=9be94b4072fd"></script>
+<script src="/prompt.js"></script>
+<script src="/i18n.js?v=6db21a69c5b9"></script>
+<script src="/lang/pt.js?v=0cb76a723ec4"></script>
+<script src="/lang/es.js?v=fbce03aab13a"></script>
+<script src="/lang/en.js?v=099e2a0d7b66"></script>
+<script src="/lang/women.js?v=5805bd127a90"></script>
+<script src="/kicks.js?v=f215b9c17a85"></script>
+<script>I18N.start();</script>
+<script src="/progress.js?v=e2775222acf5"></script>
+<script src="/voice.js?v=7c69c7695304"></script>
+<script src="/browser.js?v=7b622c902fe0"></script>
+<script src="/kit.js?v=da37a11eae42"></script>
+<script src="/live.js?v=74306fec8dca"></script>
+<script src="/career.js?v=6c32aa82e351"></script>
+<script src="/trophies.js?v=cae4d6c350ba"></script>
+<script src="/world.js?v=5a526798badd"></script>
+<script src="/academy.js?v=dc0629ae8f69"></script>
+<script src="/scouting.js?v=47001da21ab3"></script>
+<script src="/u20.js?v=a3d50d9c151a"></script>
+<script src="/referees.js?v=76b9bc38e6b1"></script>
+<script src="/rivalries.js?v=4535b448a0fb"></script>
+<script src="/challenges.js?v=a0e0347488dd"></script>
+<script src="/music-web.js?v=b6d22435a9af"></script>
+<script src="/home.js?v=2067788e8d2b"></script>
+<script src="/playersearch.js?v=c068159fff5c"></script>
+<script src="/clubs.js?v=5b84afa18fe7"></script>
+<script src="/transfers.js?v=26d7e8407722"></script>
+<script src="/prematch.js?v=aa0b105b7730"></script>
+<script src="/stadium.js?v=04f6858a9bb2"></script>
+<script src="/sponsors.js?v=94dadb219793"></script>
+<script src="/calendar.js?v=186fb1cf4964"></script>
+<script src="/messages.js?v=19f9fdc2a227"></script>
+<script src="/history.js?v=9b9f510cc73f"></script>
+<script src="/celebrate.js?v=86c9a6ea435d"></script>
+<script src="/app.js?v=87f244139882"></script>
+</body>
+</html>

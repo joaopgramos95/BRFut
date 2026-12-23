@@ -1,0 +1,66 @@
+progress{accent-color:#086b5c;display:block;width:100%;height:7px}
+.device-note{color:#52687b;font-size:13px;margin:0 2px 14px}
+input,select,textarea{max-width:100%}
+@media(max-width:700px){
+  body{-webkit-text-size-adjust:100%}
+  main{padding:12px}
+  header#top{gap:8px}
+  .grid,.grid2,.lineup,.mg-grid{grid-template-columns:minmax(0,1fr)}
+  .home{margin:6px auto}
+  .htiles{gap:10px}
+  .hero{padding:24px 6%}
+  .hero h1{font-size:58px}
+  .hero p{font-size:14px}
+  .hcont{padding:12px}
+  .htile{padding:15px}
+  .card,.ht .htgrid.tabbed>*{min-width:0;max-width:100%}
+  .card{padding:12px;overflow-x:auto}
+  .athome input,.athome select, input[type=search],input[type=text]{font-size:16px}
+  .cp-list{grid-template-columns:minmax(0,1fr)}
+  #picker input#cp-q{min-width:0!important;flex:1}
+  #picker .row select{width:100%}
+  .lineup .pitchwrap,.ht .pitchwrap,.watchgrid .pitchwrap{flex-direction:column}
+  .pitchwrap .pitch,.ht .pitch.small{flex:none;width:100%;max-width:none}
+  .pitchwrap .benchcol,.pitchwrap .benchcol.b2{display:grid;width:100%;grid-template-columns:repeat(auto-fit,minmax(63px,1fr));row-gap:7px;padding-block:8px;justify-items:center;column-gap:0}
+  .pitchwrap .benchcol .benchlbl{grid-column:1/-1}
+  .pitchwrap .benchcol .tok{width:62px}
+  .pitchwrap .benchcol .nm{max-width:62px}
+  .pitch .slot .nm{min-width:0;font-size:10px}
+  .pitch .slot .tok{width:18cqi}
+  .pm-vs.with-kits{gap:5px}
+  .pm-side{overflow-wrap:anywhere}
+  .pm-side img,.pm-side .crest{max-width:100%;height:auto}
+  .pm-kit svg{width:clamp(36px,13vw,64px)}
+  .pm-vs.with-kits .pm-side{font-size:13px}
+  .story{padding:20px 16px}
+  .cardov{padding:8px}
+  .pcard-wrap,.matchpop{max-width:100%}
+  .htgrid .htmid{min-width:0}
+  .ht .htgrid.tabbed{grid-template-columns:minmax(0,1fr)}
+  #overlay-text{padding:0 12px;text-align:center}
+  .cp-club .cp-n{white-space:normal;overflow-wrap:anywhere}
+  button{touch-action:manipulation}
+  .saves td,.saves th{padding:8px 6px}
+  .saves th:nth-child(6),.saves td:nth-child(6){display:none}
+  .ng-card .ng-modes{grid-template-columns:minmax(0,1fr)}
+  .ng-mode.htile{min-height:auto}
+  .ng-name input{min-width:130px}
+  .story-tools,.hcont.row{flex-wrap:wrap}
+  .story-status{flex:1 0 100%}
+  .story-tools .btn{white-space:normal;flex:1 1 auto}
+  .hcont>div:first-child{min-width:0;overflow-wrap:anywhere}
+  .story h1,.story h3,.ng-card p{overflow-wrap:anywhere}
+}
+@media(max-width:380px){.pitchwrap .slot .tok .nm{max-width:16cqi;font-size:9px}.pitchwrap .slot .tok .st{font-size:8px}.pitchwrap .slot .tok .shirt{width:26px;height:auto}}
+
+#overlay-text{background:#102d3eed;border-radius:12px;padding:10px 18px;color:white;max-width:92vw;text-align:center}
+@media(max-width:540px){
+ .fteams{gap:8px}
+ .fteams .tbar.big{flex-direction:column;align-self:stretch;padding:7px 4px;font-size:13px;line-height:1.2}
+ .fteams .tbar.big .team-name{max-width:100%}
+ .fteams .fscore{font-size:29px}
+}
+
+#overlay-text {max-width:min(340px,90vw); text-align:center; padding:14px 20px}
+#overlay-text progress {margin-top:12px;accent-color:#76e7bf}
+#overlay-text button {display:block;margin:14px auto 0;padding:10px 16px}

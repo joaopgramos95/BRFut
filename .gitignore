@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.fm.gz
+*.meta.json
+saves/
+__pycache__/
+.DS_Store
+.env*
+*.log
+code.zip

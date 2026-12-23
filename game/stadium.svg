@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#77cbe1"/><stop offset=".53" stop-color="#cefaea"/><stop offset="1" stop-color="#fcffe4"/></linearGradient>
+  <linearGradient id="grass" x2="0" y2="1"><stop stop-color="#74d798"/><stop offset="1" stop-color="#37a886"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#f4ffda" stop-opacity=".95"/><stop offset=".14" stop-color="#bdfed6" stop-opacity=".65"/><stop offset=".42" stop-color="#7af9ce" stop-opacity=".24"/><stop offset="1" stop-color="#9dfbd9" stop-opacity="0"/></radialGradient>
+  <linearGradient id="beam" x2="0" y2="1"><stop stop-color="#fffccb" stop-opacity=".3"/><stop offset="1" stop-color="#fffccb" stop-opacity="0"/></linearGradient>
+  <pattern id="crowd" patternUnits="userSpaceOnUse" width="61" height="19">
+    <path stroke="#69c9c0" stroke-width="2" d="M0 3h5m2 0h4m6 1h6m7 0h9m3 0h5m4 0h5M3 9h5m7 0h4m6 0h4m4 0h4m5 0h4m4 0h12M0 16h9m4 0h6m6 0h4m5 0h7m8 0h10"/>
+    <path stroke="#fffbc6" opacity=".68" stroke-width="2" d="M5 2h2m13 10h2m20-4h2m10 8h1M32 2h2M1 13h2"/>
+    <path stroke="#e7a850" stroke-width="2" d="M8 16h4M51 2h3M32 10h4"/>
+  </pattern>
+  <pattern id="lamps" width="11" height="11" patternUnits="userSpaceOnUse"><rect x="1" y="1" width="9" height="8" rx="2" fill="#ffffdf"/></pattern>
+  <g id="tower">
+    <path stroke="#2a5162" stroke-width="5" fill="none" d="M-10 0L-15 190M10 0L15 190M-12 29L12 57 -12 85 12 113 -12 141 12 169"/>
+    <g transform="rotate(9)"><rect x="-60" y="-28" width="120" height="56" rx="4" fill="#2c455a"/><rect x="-55" y="-22" width="110" height="44" fill="url(#lamps)"/></g>
+    <path fill="url(#beam)" d="M-53 10L0 310H457L52 20Z"/>
+    <circle r="162" fill="url(#glow)"/>
+    <ellipse rx="196" ry="3" transform="rotate(9)" fill="url(#glow)"/>
+    <rect transform="rotate(9)" x="-55" y="-22" width="110" height="44" fill="url(#lamps)"/>
+  </g>
+  <g id="half">
+    <path d="M0 104L265 182H600V330H0Z" fill="#274564"/>
+    <path d="M0 128L265 198H600V310H0Z" fill="url(#crowd)" opacity=".73"/>
+    <g fill="none">
+      <path d="M0 104L265 182H600M0 123L265 198H600" stroke="#57ad95" stroke-width="3"/>
+      <path d="M0 194L265 234H600M0 268L265 276H600" stroke="#193651" stroke-width="15"/>
+      <path d="M0 191L265 231H600M0 265L265 273H600" stroke="#a3e3b7" stroke-width="2.5"/>
+      <path d="M0 276L265 283H600" stroke="#7cd6a2" stroke-width="6" stroke-dasharray="45 7"/>
+      <path d="M45 139L146 270M176 173L224 275M277 198L304 274M386 198L406 274M518 198L524 274" stroke="#142d4c" stroke-width="9" opacity=".65"/>
+    </g>
+    <use xlink:href="#tower" transform="translate(160 82)"/>
+  </g>
+</defs>
+<rect width="1200" height="420" fill="url(#sky)"/>
+<use xlink:href="#half"/><use xlink:href="#half" transform="translate(1200) scale(-1 1)"/>
+<path d="M0 285Q600 292 1200 285V420H0Z" fill="url(#grass)"/>
+<path d="M0 295H1200V301H0ZM0 310H1200V322H0ZM0 338H1200V358H0ZM0 380H1200V412H0Z" fill="#087a70" opacity=".24"/>
+<g stroke="#d9ffcf" stroke-width="2" fill="none" opacity=".76">
+  <path d="M0 378L276 295H924L1200 378M156.3 331H1043.7"/>
+  <!-- Far goal, six-yard box, penalty area and arc. -->
+  <path d="M535 295V277H665V295M510 295L507 300H693L690 295M410 295L385 307H815L790 295"/>
+  <path d="M521 307C547 315 653 315 679 307"/>
+  <ellipse cx="600" cy="303" rx="4" ry="1.5" fill="#d9ffcf" stroke="none"/>
+  <ellipse cx="600" cy="331" rx="86" ry="12"/>
+</g>
+</svg>

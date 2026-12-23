@@ -1,0 +1,24 @@
+appId: com.joaopgramos95.brfut
+productName: BRFut
+artifactName: BRFut-${version}-${os}-${arch}.${ext}
+files:
+  - desktop.cjs
+  - game/**/*
+asar: true
+npmRebuild: false
+mac:
+  icon: icon.icns
+  category: public.app-category.sports-games
+  target: dmg
+  identity: null
+win:
+  icon: game/icon.png
+  target: nsis
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+linux:
+  icon: game/icon.png
+  category: Game
+  target: AppImage

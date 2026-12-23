@@ -1,0 +1,171 @@
+/* Shared stadium lighting and surfaces. */
+:root {
+  --navy:#032b2b;
+  --mint:#7fffb4;
+  --neon:#59ff91; --gold:#ffda44; --stadium:url(/night.jpg);
+  color-scheme:dark;
+  --bg:#041a1c; --panel:#092b2d; --ink:#f0fff9; --muted:#afcfc9;
+  --line:#295050; --chip:#184443; --accent:#63f7a2; --accent-ink:#00281c;
+  --warn:#ff9886; --lift:0 8px 22px #00101242;
+  --well:#041e21; --hover:#154441; --selected:#105342;
+}
+body::before {
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:-1;
+  background:linear-gradient(#001618b8,#00191bda),var(--stadium) center/100% 100%;
+}
+body:has(#view > :is(.home,.ng-card,.dashboard))::before {
+  background:linear-gradient(#00181840,#00181b80 78%,#001311cc),var(--stadium) center/100% 100%;
+}
+header#top {
+  background:linear-gradient(95deg,#001e20 12%,#012425f2 57%,#00241aa6),var(--stadium) right 24%/cover;
+  color:white; box-shadow:inset 0 1px #ffffff18;
+}
+.athome:has(.home) header#top { background:#00191ace; box-shadow:0 1px #adffda30 }
+.brand .wordmark { color:white }
+.brand .wordmark span,.hero h1 span { color:var(--neon) }
+#clubhead { border-color:#bfffe53d }
+#date { color:#ddfff1 }
+#btn-menu,#lang-btn { background:#0b3233d9; border-color:#adffda47; color:white }
+#btn-menu:hover,#lang-btn:hover { background:#18544b }
+#btn-next,#h-cont { color:#00261c; border-color:transparent; background:var(--neon) }
+#btn-next:hover:enabled,#h-cont:hover:enabled { background:#9cffbe }
+nav#groups { background:#001e20 }
+nav#groups button { color:#c2ded7 }
+nav#groups button:hover:enabled { color:white; background:#16423c }
+nav#groups button.on,nav#groups button.on:hover:enabled { background:var(--neon); color:#00261c }
+nav#tabs { background:#073030; border:0; box-shadow:0 4px 12px #00272021 }
+nav#tabs button { color:#d8f2e9 }
+nav#tabs button.on,nav#tabs button:hover:enabled { color:white; border-bottom-color:var(--gold) }
+nav#tabs button:hover:enabled { background:#10463f }
+.home .hero {
+  background:none; color:white; text-shadow:0 3px 13px #001a1c; padding-inline:2%;
+}
+.hero .overline { color:var(--gold); letter-spacing:.18em }
+.hero p { color:#effff9; text-shadow:0 1px 4px #001c19,0 2px 12px #001c19 }
+.home .htile,.ng-mode.htile {
+  background:linear-gradient(125deg,#073839fa,#00181efc); border-color:#7de7ca54;
+  box-shadow:0 6px 20px #00151733; color:white; min-width:0; overflow-wrap:anywhere;
+}
+.home .htile .small,.ng-mode .small { color:#bcdad5 }
+.home .hicon,.ng-mode .hicon { background:#55ff901a; color:var(--neon) }
+.home #h-new,.home .htile:hover,.ng-mode:is(.on,:hover) {
+  background:linear-gradient(115deg,#77ffa1,#35e98a); color:#002323; border-color:transparent;
+}
+.home :is(#h-new,.htile:hover) .small,.ng-mode:is(.on,:hover) .small { color:#084535 }
+.home :is(#h-new,.htile:hover) .hicon,.ng-mode:is(.on,:hover) .hicon { background:#002727; color:var(--neon) }
+.home #h-new:hover { background:#a1ffc3 }
+.card,.matchday,.champs { box-shadow:var(--lift) }
+.page-title h1,.ng-card h2 { font-weight:850; font-style:italic }
+.page-title h1::after,.ng-card h2::after {
+  content:""; display:inline-block; margin-left:.45em; width:.16em; height:.7em;
+  transform:skew(-20deg); background:#00bc72; box-shadow:.22em 0 #f2c630;
+}
+.meter > i { background:linear-gradient(90deg,#00ab76,#5dea95) }
+:focus-visible { outline-color:#00a877 }
+.home button:focus-visible,header#top button:focus-visible,nav button:focus-visible { outline-color:var(--gold);outline-offset:-3px }
+.fixture,.kit-studio,.cabinet,.mc-shelf {
+  background:linear-gradient(#00141996,#002724ba),var(--stadium) center/100% 100%;
+}
+.fixture { text-shadow:0 2px 6px #001918 }
+.fixture-teams em,.fixture .overline { color:var(--gold) }
+#overlay { backdrop-filter:blur(5px) }
+@media(max-width:700px){
+  .home .hero { padding:22px 3% 12px }
+  .home .hero p { max-width:92% }
+  .home .htiles { grid-template-columns:1fr }
+  .home .htile { display:grid; grid-template-columns:auto 1fr; column-gap:14px; row-gap:0; align-items:center; padding:13px 16px }
+  .home .hicon { grid-row:1 / 3; margin:0 }
+  .home .htile b { font-size:17px }
+  .home .htile .small { font-size:12px }
+}
+.home .device-note {
+  width:fit-content; max-width:100%; color:#ecfff8; background:#001c20dc;
+  padding:5px 10px; border-left:3px solid var(--gold); border-radius:0 5px 5px 0;
+}
+nav#groups button { transition:none }
+.livebar {
+  background:linear-gradient(100deg,#001a1deb,#003d32cc),var(--stadium) center 24%/cover;
+  box-shadow:0 4px 14px #00191d40
+}
+.livebar .clock b { color:var(--neon) }
+.livebar .prog i { background:linear-gradient(90deg,#27df80,var(--gold)) }
+.livebar .spd.on { background:var(--neon); color:#001e20 }
+body.inlive nav#tabs,body.inlive nav#groups { opacity:.88 }
+:where(input,progress) { accent-color:var(--accent) }
+@media(max-width:450px){
+  body:not(.athome) header#top { padding-inline:8px; gap:5px; flex-wrap:wrap }
+  #clubhead { gap:4px; padding-left:5px; flex:1; min-width:72px }
+  #clubhead img { width:27px; height:27px }
+  #clubhead .cname { font-size:12px }
+  #btn-next,#btn-menu,#lang-btn { padding-inline:7px }
+  body:not(.athome) header#top .spacer { flex:0 }
+}
+
+.card,.dashboard .card,.home .hcont,.matchpop,.confirmbox,.pcard-wrap,.champs,#lang-menu {
+  color:var(--ink); border-color:var(--line);
+  background:linear-gradient(125deg,#0c3636,#062629 70%); box-shadow:var(--lift);
+}
+.card h3,.overline { color:var(--mint) }
+.card h3 .muted { color:var(--muted) }
+.card.sbreak { border-color:var(--accent) }
+.champs-head,.match-links,.matchday,.match-links button,.outfit .identity,.ng-msg,
+.ng-whob,.lg-item,.style,.scout.card-in,.tour,.tour.finished,.tbox,.tbox.tbd,
+.kit-pick,.cp-club,.gauges > div,.msg,.mg-line,.spark,.grow:nth-child(even) {
+  background:var(--panel); border-color:var(--line)
+}
+.match-links button:hover,.outfit .identity:hover,.msg-row:hover,.team-card:hover,
+.ng-whob:hover,.cp-club:hover,#lang-menu button:hover,#lang-menu button.on {
+  background:var(--hover)
+}
+.ng-whob.on,.lg-item.on,.kit-pick.on,.style.on,.pn-tab.on,.vacancy,.outfit .vacant-mark {
+  background:#103f37; border-color:#4baf83
+}
+.ng-whob.on { box-shadow:inset 0 0 0 1px var(--neon) }
+.ng-whob.on b,.linkbtn,.cp-club .cp-act,.dots { color:var(--accent) }
+button.primary:hover:enabled { background:#a2ffbf; color:var(--accent-ink) }
+button.danger { border-color:#954f47 }
+.archive-head button[aria-pressed=true],.htile:hover .hicon { color:var(--accent-ink) }
+input:not([type=color],[type=range],[type=radio],[type=checkbox],[type=file],[type=button],[type=submit]),
+select,.sector-search select,textarea,#studio-kit option {
+  color:var(--ink); background-color:var(--well); border-color:#518782;
+  caret-color:var(--neon); box-shadow:inset 0 2px 5px #0002
+}
+input::placeholder,textarea::placeholder { color:#9cbfba; opacity:1 }
+:is(input,textarea,select):focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+:is(input,textarea):-webkit-autofill {
+  -webkit-text-fill-color:var(--ink); -webkit-box-shadow:0 0 0 100px var(--well) inset
+}
+::selection { background:#72fbb0; color:#00291f }
+.ng-log,.tfoot { background:var(--well) }
+.ng-msg.you,.msg-row.on,.team-card.on,.trow.win,.spell.cur,
+tr.me td,table.tight tr.on td,.mg-mine td { background:var(--selected) }
+.grow.mine { background:var(--selected) !important }
+th,.cl-line td { background:#103e3d; color:#b8f6dc }
+.squadlist tr.xi td,.retire-form td,.bf-more td { background:#103c37 }
+.squadlist tr.bn td,.edsquad tr.edited td { background:#293835 }
+.subtabs,.pn-tabs,.trow + .trow,.tfoot,.bhead,.cl-comp,.spell { border-color:var(--line) }
+.subtabs button,.cl-stats,.ng-mood,.tfoot,.trow .lg,.fit { color:var(--muted) }
+.subtabs button.on { color:var(--accent); border-color:var(--accent) }
+.ok,.fit.good,.mg-good,.fame-stat b.pos,.sharp.hi,td.num.good,.pennarr .pen-goal,.ch-ok { color:#78f6ac }
+.neg,.fit.bad,.mg-bad,.fame-stat b.neg,.sharp.lo,td.num.bad,.warnline,.inj-line,
+.derby,.riv-x,.proposal-grid .extra-warn.bad,.pennarr .pen-miss { color:var(--warn) }
+.warn { color:var(--gold) }
+.intl-tag { color:#89ceff }
+.chip.inj,.chip.bad { background:#552c2d; color:#ffb4a8 }
+.ps,.fitchip { color:#153735 }
+.ps.plus { color:#604500 }
+.gauge svg text { fill:var(--ink) }
+.gauge svg path:first-child { stroke:#27504b }
+.gauge .glabel { filter:brightness(1.8) }
+.story .story-head :is(h1,h2),.story .story-ch h3 { color:var(--ink) }
+.clauses { background:var(--well) }
+.ch-filter button.on,.pm-kitpick button.on,.so-p.on {
+  background:var(--accent); color:var(--accent-ink); border-color:var(--accent)
+}
+.ch-filter button.on span { color:#16543e }
+.zlegend,.tm-pos,.story-where { color:var(--muted) }
+.story-num,.hist-face { color:var(--gold) }
+.badge-n { background:#9e3029 }
+.chip.prov { background:#493d21; color:#ffe099 }
+.potbar { background:#254748 }
+.potbar .now { background:#42d88b }

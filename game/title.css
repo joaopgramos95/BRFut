@@ -1,0 +1,51 @@
+body:has(#title-screen[open]) { overflow: hidden; }
+#title-screen {
+  position: fixed; inset: 0; border: none; padding: 0; margin: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  overflow: hidden; background: #021717; color: white;
+}
+#title-screen::backdrop { background: transparent; }
+#title-play {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+  border: none; border-radius: 0; padding: 0; overflow: hidden; cursor: pointer;
+  background: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  user-select: none; -webkit-user-select: none; outline: none; container-type: size;
+}
+#title-play::before {
+  content: ""; position: absolute; inset: -8%; background: url(/lescano.png) center / cover;
+  filter: blur(34px) brightness(.48);
+}
+#title-play picture {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(110cqw, 177.683cqh, max(100cqw, 154cqh)); aspect-ratio: 1672/941;
+}
+#title-play img { display: block; width: 100%; height: 100%; pointer-events: none; }
+#title-play span { display: none; }
+/* Landscape artwork already includes the lettering. Shade just that strip. */
+#title-play picture::after {
+  content: ""; position: absolute; inset: 93.5% 30% 1%;
+  background: linear-gradient(transparent, #000 24% 63%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 10% 90%, transparent);
+  animation: title-shade 3s ease-in-out infinite;
+}
+@keyframes title-shade { 0%,100% {opacity: 0} 50% {opacity: .37} }
+@keyframes title-pulse { 0%,100% {opacity: 1} 50% {opacity: .63} }
+@media (max-aspect-ratio: 1/1) {
+  #title-play::before { background-image: url(/lescano-mobile.png); }
+  #title-play picture {
+    width: clamp(44cqh, 100cqw, 51cqh); aspect-ratio: 852/1846;
+    top: 0; transform: translate(-50%, -3%);
+  }
+  #title-play picture::after { display: none; }
+  #title-play span {
+    display: block; position: absolute; left: 0; width: 100%; text-align: center;
+    bottom: max(4.5%, env(safe-area-inset-bottom)); color: white;
+    font: 900 min(3.48cqw,1.92cqh)/1.3 "Arial Black", system-ui, sans-serif;
+    letter-spacing: .19em; text-shadow: 0 1px 6px #000;
+    animation: title-pulse 3s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #title-play picture::after { display: none; }
+  #title-play span { animation: none; }
+}
