@@ -1,0 +1,44 @@
+name: Attach tested builds to a draft
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Successful platform artifact run ID
+        required: true
+      platform:
+        type: choice
+        options: [Linux, Windows, macOS]
+      tag:
+        description: Existing draft release tag
+        required: true
+permissions:
+  actions: read
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+      TAG: ${{ inputs.tag }}
+      PLATFORM: ${{ inputs.platform }}
+    steps:
+      - name: Verify artifact source and release
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ && "$TAG" =~ ^v[0-9.]+$ ]]
+          test "$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq '.path + ":" + .head_branch')" = ".github/workflows/release.yml:main"
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+      - name: Transfer installer files without executing them
+        run: |
+          gh run download "$RUN" --name "BRFut-$PLATFORM" --dir files
+          cd files
+          case "$PLATFORM" in
+            Linux) files=(BRFut-*-linux-*.AppImage BRFut-*-linux-*.deb);;
+            Windows) files=(BRFut-*-win-*.exe);;
+            macOS) files=(BRFut-*-mac-*.dmg);;
+          esac
+          file "${files[@]}"
+          sha256sum "${files[@]}"
+          gh release upload "$TAG" "${files[@]}"
