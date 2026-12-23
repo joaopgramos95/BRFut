@@ -2,9 +2,10 @@
   "name":"brfut-desktop",
   "productName":"BRFut",
   "version":"1.0.0",
-  "author":"joaopgramos95",
+  "author":{"name":"joaopgramos95","email":"273843961+joaopgramos95@users.noreply.github.com"},
   "description":"BRFut football manager",
   "private":true,
+  "homepage":"https://github.com/joaopgramos95/BRFut",
   "main":"desktop.cjs",
   "scripts":{"start":"electron .","test":"electron . --smoke-test","pack":"electron-builder --publish never"},
   "devDependencies":{"electron":"45.8.2","electron-builder":"26.18.0","pyodide":"0.29.3"}
