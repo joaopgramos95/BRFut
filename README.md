@@ -15,8 +15,8 @@ Sign in with a GitHub account that has access to this private repository. Open t
 | Mac with an M-series chip | [Apple silicon DMG](https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-mac-arm64.dmg) | Open the disk image and drag BRFut into Applications. |
 | Intel Mac | [Intel DMG](https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-mac-x64.dmg) | Open the disk image and drag BRFut into Applications. |
 | Windows 10 or 11, 64-bit | [Windows installer](https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-win-x64.exe) | Run the EXE. Launch BRFut from the Start menu. |
-| Debian or Ubuntu, 64-bit | [Debian package](https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-linux-x64.deb) | Open the DEB in your software installer. |
-| Other x64 desktop Linux | [AppImage](https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-linux-x64.AppImage) | Enable execution in file properties, then launch. Requires FUSE and support for sandboxed Electron apps. |
+| Debian or Ubuntu, 64-bit | [Debian package](https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-linux-amd64.deb) | Open the DEB in your software installer. |
+| Other x64 desktop Linux | [AppImage](https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-linux-x86_64.AppImage) | Enable execution in file properties, then launch. Requires FUSE and support for sandboxed Electron apps. |
 
 On a Mac, **Apple menu → About This Mac** identifies the chip. Keep the earlier Mac app if you have careers there. Choose **Keep Both** if Finder asks, or put the new app in another folder.
 
