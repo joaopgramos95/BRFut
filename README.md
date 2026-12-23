@@ -2,13 +2,21 @@
 
 A football management game with men's and women's careers, club and national teams, live tactics, transfers, scouting and youth development. Play in English, Brazilian Portuguese or Spanish.
 
-[**Download BRFut**](https://github.com/joaopgramos95/BRFut/releases/latest) · [Play in a browser](https://brfut-ae9b5ffcb669.maia-elo-analysis.workers.dev/)
+## Download BRFut
+
+[![Download Mac for Apple silicon](docs/downloads/mac-arm64-dmg.svg)](https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-mac-arm64.dmg)
+[![Download Mac for Intel](docs/downloads/mac-x64-dmg.svg)](https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-mac-x64.dmg)
+[![Download Windows for 64-bit](docs/downloads/win-x64-exe.svg)](https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-win-x64.exe)
+[![Download Linux for Ubuntu / Debian](docs/downloads/linux-amd64-deb.svg)](https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-linux-amd64.deb)
+[![Download Linux for AppImage](docs/downloads/linux-x86_64-AppImage.svg)](https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-linux-x86_64.AppImage)
+
+[All releases and checksums](https://github.com/joaopgramos95/BRFut/releases/latest) · [Play in a browser](https://brfut-ae9b5ffcb669.maia-elo-analysis.workers.dev/)
 
 ![BRFut stadium artwork](game/lescano.png)
 
 ## Install the game
 
-Open the latest release and choose one file from **Assets**. The automatic source code archives are for developers.
+Choose your system above to download the installer directly.
 
 | System | Download | Install |
 | --- | --- | --- |

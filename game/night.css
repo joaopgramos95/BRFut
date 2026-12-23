@@ -169,3 +169,26 @@ th,.cl-line td { background:#103e3d; color:#b8f6dc }
 .chip.prov { background:#493d21; color:#ffe099 }
 .potbar { background:#254748 }
 .potbar .now { background:#42d88b }
+
+/* Installer chooser on the main menu */
+.home { position:relative }
+#h-download {
+  position:absolute; right:0; top:2rem; display:flex; align-items:center; gap:8px;
+  padding:10px 16px; color:var(--neon); background:#002624f2; border-color:#48c78b;
+}
+#h-download:hover,#downloads a:hover { background:var(--selected) }
+#downloads { width:min(420px,92vw); max-height:90vh; padding:22px; overflow:auto }
+#downloads::backdrop { background:#001313bb; backdrop-filter:blur(5px) }
+#downloads .row { justify-content:space-between }
+#downloads h2 { margin:0; font-size:21px; font-style:italic }
+#downloads h3 { margin:20px 0 6px }
+#downloads a {
+  display:flex; justify-content:space-between; align-items:center; gap:12px;
+  padding:12px; margin-top:6px; border:1px solid var(--line); border-radius:8px;
+  text-decoration:none; color:var(--ink); background:var(--well); font-weight:600;
+}
+#downloads b { font-size:12px; color:var(--neon); white-space:nowrap }
+@media(max-width:700px) {
+  #h-download { position:static; margin:0 0 16px 3%; padding:8px 14px }
+  #downloads { padding:16px }
+}

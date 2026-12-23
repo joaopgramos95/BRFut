@@ -11,6 +11,12 @@
   await until(()=>el('#title-screen[open]'))
   el('#title-play').click()
   await until(()=>!el('#title-screen') && el('#h-new'))
+  el('#h-download').click()
+  const links = document.querySelectorAll('#downloads[open] a')
+  if(links.length!==5 || [...links].some(a=>!a.href.startsWith('https://github.com/joaopgramos95/BRFut/releases/download/')))
+    throw Error('Missing installer links')
+  el('#downloads button').click()
+  await until(()=>!el('#downloads'))
   el('#h-new').click()
   el('#ng-name').value='Test Manager'
   el('#ng-next').click()

@@ -20,6 +20,10 @@ async function home() {
   const tile = (id, icon, title, sub) => `<button class="htile" id="${id}"><span class="hicon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[icon]}"/></svg></span><b>${title}</b><span class="muted small">${sub}</span></button>`;
   view.innerHTML = `<div class="home">
     <div class="hero"><div class="overline">Football manager</div><h1><span>BR</span>Fut</h1><p>Manage over 1,600 clubs, men's and women's, from the Brazilian state leagues to the Champions League.</p></div>
+    <button type="button" id="h-download" aria-haspopup="dialog">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+      <span>Download</span>
+    </button>
     ${cur ? `<div class="hcont card"><div class="row" style="gap:14px">${cur.badge ? `<img src="${cur.badge}" class="hcrest" alt="">` : ""}
         <div><div class="muted small">Career in progress${cur.manager ? ` · ${esc(cur.manager)}` : ""}</div><b>${esc(cur.club || "Without a club")}</b> · ${fmtDate(cur.date)}</div>
         <div class="spacer"></div><button id="h-save">Save</button><button class="primary" id="h-cont">Continue ▸</button></div><div id="h-msg" class="muted small"></div></div>` : ""}
@@ -49,11 +53,39 @@ async function home() {
   if (won.length) {
     view.querySelector(".home").insertAdjacentHTML("beforeend", `<section class="card ch-won"><h3>Challenge trophies</h3>${chShelf(won)}</section>`);
   }
+  $("#h-download").onclick = showDownloads;
   $("#h-new").onclick = () => newGameView(cur);
   $("#h-chal").onclick = () => challengesView(cur);
   $("#h-load").onclick = () => loadView(cur, d.saves);
   $("#h-edit").onclick = () => editorView();
   $("#h-music").onclick = () => musicView();
+}
+
+I18N.add("Download", {pt:"Baixar", es:"Descargar"});
+I18N.add("Download BRFut", {pt:"Baixar BRFut", es:"Descargar BRFut"});
+I18N.add("Other Linux distributions", {pt:"Outras distribuições Linux", es:"Otras distribuciones Linux"});
+
+function showDownloads() {
+  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.0/BRFut-1.0.0-";
+  const link = (name, file) => `<a href="${base}${file}" target="_blank" rel="noopener noreferrer">
+    <span>${name}</span><b data-raw>${file.split(".").pop().toUpperCase()} ↓</b></a>`;
+  const box = document.createElement("dialog");
+  box.id = "downloads";
+  box.className = "card";
+  box.setAttribute("aria-labelledby", "download-title");
+  box.innerHTML = `<div class="row"><h2 id="download-title">Download BRFut</h2>
+    <form method="dialog"><button autofocus>Close</button></form></div>
+    <h3>Mac</h3>
+    ${link("Apple silicon · M1, M2, M3…", "mac-arm64.dmg")}
+    ${link("Intel", "mac-x64.dmg")}
+    <h3>Windows</h3>
+    ${link("Windows 10 / 11 · 64-bit", "win-x64.exe")}
+    <h3>Linux</h3>
+    ${link("Ubuntu / Debian · 64-bit", "linux-amd64.deb")}
+    ${link("Other Linux distributions", "linux-x86_64.AppImage")}`;
+  box.addEventListener("close", () => box.remove(), {once:true});
+  document.body.append(box);
+  box.showModal();
 }
 
 const backHome = `<button class="linkbtn" onclick="home()">‹ Main menu</button>`;

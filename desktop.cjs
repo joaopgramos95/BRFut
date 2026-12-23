@@ -22,7 +22,8 @@ async function openGame() {
   })
   main.webContents.setWindowOpenHandler(({url})=>{
     const link=new URL(url)
-    if (link.protocol==='https:' && ['music.youtube.com','open.spotify.com','music.apple.com'].includes(link.hostname))
+    const installer = /^https:\/\/github\.com\/joaopgramos95\/BRFut\/releases\/download\/v[0-9.]+\/BRFut-[a-zA-Z0-9_.-]+$/.test(link.href)
+    if (installer || (link.protocol==='https:' && ['music.youtube.com','open.spotify.com','music.apple.com'].includes(link.hostname)))
       shell.openExternal(link.href)
     return {action:'deny'}
   })
