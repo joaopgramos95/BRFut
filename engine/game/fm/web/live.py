@@ -231,6 +231,9 @@ def lineup_json(g, nat: bool = False) -> dict:
     slots = (slots + [None] * 11)[:11]
     on = {x[0].id for x in slots if x}
     bench = [p for p in lu.bench if p.id not in on]
+    bench_open = second and not ul and not _second.state(g).get("auto")
+    if bench_open:                    # a second team not chosen yet: its bench waits empty for the user's choice
+        bench = []
     used = on | {p.id for p in bench}
     reserves = sorted((p for p in squad if p.id not in used), key=lambda p: (ORDER.index(detail(p)), -p.rating))
     from .. import scouting
@@ -262,7 +265,7 @@ def lineup_json(g, nat: bool = False) -> dict:
         extra = {"takers": dict(getattr(g, "set_pieces", None) or {}), "kit": kit(g.w.clubs[g.user], g),
                  "freestyle": _fs.career(g) or bool(nx and _fs.for_match(g, g.comps.get(nx.comp), nx)),
                  "custom": bool(ul), **(fixed_json(g) if not second else {"fixed": False}), **_second.status(g),
-                 "second": second}
+                 "second": second, "bench_open": bench_open}
     return {"formation": t.formation, "style": t.style, "marking": getattr(t, "marking", 50), "roles": roles, "formations": list(FORMATIONS),
             "styles": [{"id": k, "en": v["en"], "pt": v["pt"]} for k, v in STYLES.items()],
             "slots": [player(x[0], roles[i], style=t.style, extra=sp(x[0])) if x else None for i, x in enumerate(slots)],
@@ -338,7 +341,7 @@ def set_lineup(g, body: dict, nat: bool = False):
                 g.tactic(g.user).formation = body["formation"]
     if nat == "second":
         from .. import secondteam
-        secondteam.state(g)["lineup"] = ul
+        secondteam.state(g).update(lineup=ul, auto=False)
         secondteam.refresh_active(g)
     elif nat == "u20":
         _u20().state(g)["lineup"] = ul

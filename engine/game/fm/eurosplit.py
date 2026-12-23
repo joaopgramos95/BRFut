@@ -220,8 +220,11 @@ def draw(g):
     if g.user:
         from . import confidence
         c = confidence.state(g)
+        c["objectives"] = [o for o in c["objectives"] if "steps" not in o or o["comp"] not in new]
         have = {o["comp"] for o in c["objectives"]}
         c["objectives"] += [o for o in confidence.objectives(g, g.user) if o["comp"] in new and o["comp"] not in have]
+        from . import cupgoals
+        cupgoals.sync(g)
     g.news.append(f"{g.date}: the European season {g.year}/{str(g.year + 1)[2:]} is drawn: it starts in August.")
 
 

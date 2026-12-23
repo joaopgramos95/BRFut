@@ -1130,7 +1130,7 @@ class App:
             if path == "/api/lineup2":
                 live.set_lineup(g, body, nat="second")
             elif path == "/api/lineup2/auto":
-                st["lineup"] = None
+                st.update(lineup=None, auto=True)
                 secondteam.refresh_active(g)
             elif path == "/api/lineup2/tactic":
                 if body.get("formation") in FORMATIONS:

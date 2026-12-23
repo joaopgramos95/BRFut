@@ -1,8 +1,8 @@
 """Fan and board confidence in the manager (0-100), the board's objectives for the season, and the sack.
 
-Fans react to results measured against what was expected (the stronger side is expected to win, a home side a
-little more), to heavy wins and defeats, titles, promotion and relegation. The board judges the league positions
-against its objectives, the money, and keeps an eye on the fans. Below SACK_LEVEL the board dismisses the
+Fans and board react to results measured against what the season's goal asks of the match (goal_score), to heavy wins
+and defeats, titles, promotion and relegation; as the league goes on their trust settles where the place in the table
+stands against the goal (on_course). The board also minds the money. Below SACK_LEVEL the board dismisses the
 manager (not during his first GRACE_MATCHES matches).
 """
 from __future__ import annotations
@@ -66,7 +66,7 @@ def fix_midseason_objectives(g):
 
 def new_record(g) -> dict:
     return {"board": START["board"], "fans": START["fans"], "objectives": objectives(g, g.user) if g.user else [],
-            "since": g.date, "matches": 0, "history": [], "warned": False, "streak": 0, "objectives_v": 2}
+            "goal_v": 1, "since": g.date, "matches": 0, "history": [], "warned": False, "streak": 0, "objectives_v": 2}
 
 
 def _clamp(x):
@@ -239,12 +239,52 @@ def _round_share(comp, f) -> float:
         return 0.0
 
 
-def after_match(g, comp, f, kickoff_xg=None, side: str = "first"):
-    """After each of the user's competitive matches. kickoff_xg: the match's expected goals (home, away) at
-    kick-off, which gives the fairest expectation."""
-    if g.user not in (f.home, f.away) or comp is None:
-        return
-    c = state(g)
+# What the club's people expect of a match follows from the season's goal, not from how good the squad looks: a place
+# in the table stands for a points share (PACE: the top and the bottom of a league), and a match sets the goal's place
+# against the opponent's own (by exposure). A side that is to escape relegation is expected to lose at a big club:
+# that costs little and a win there is worth a lot; one that is to win the title has little to gain and much to lose.
+PACE = (0.78, 0.27)
+HOME_LOGIT = 0.35
+EXPOSURE_SCALE = 18.0            # in a cup: an exposure lead this large makes the favourite's expected score 0.73
+BONUS_RUN = 0.4                  # a cup whose goal is met: going further is a bonus, a defeat there costs this much of it
+ON_COURSE, PLACE_UP, PLACE_DOWN = 64.0, 4.0, 6.0     # where trust settles: at the goal, per place above and below it
+PULL = 0.07                      # and how much of the way it goes there with each league match
+
+
+def _logit(x: float) -> float:
+    return math.log(x / (1.0 - x))
+
+
+def _pace(place: float, n: int) -> float:
+    t = (min(max(place, 1), n) - 1) / max(1, n - 1)
+    return _logit(PACE[0] + (PACE[1] - PACE[0]) * t)
+
+
+def objective(g, comp_id: str) -> dict | None:
+    return next((o for o in state(g)["objectives"] if o["comp"] == comp_id), None)
+
+
+def goal_score(g, comp, opp: str, home: bool, neutral: bool = False) -> float:
+    """The points share (win 1, draw 1/2) the season's goal asks of this match."""
+    edge = 0.0 if neutral else HOME_LOGIT if home else -HOME_LOGIT
+    if comp.kind in ("league", "state") and g.user in comp.clubs and opp in comp.clubs:
+        ob, n = objective(g, comp.id), len(comp.clubs)
+        place = ob["target"] if ob and "steps" not in ob else expected_rank(g, comp, g.user)
+        gap = _pace(place, n) - _pace(expected_rank(g, comp, opp), n)
+    else:
+        gap = (g.w.clubs[g.user].exposure - g.w.clubs[opp].exposure) / EXPOSURE_SCALE
+    return 1.0 / (1.0 + math.exp(-gap - edge))
+
+
+def on_course(place: int, target: int, n: int) -> float:
+    """Where trust settles for a side in this place whose goal is target (places as in a league of 20)."""
+    k = (target - place) * 20.0 / max(1, n)
+    return max(10.0, min(92.0, ON_COURSE + (PLACE_UP if k >= 0 else PLACE_DOWN) * k))
+
+
+def react(g, c: dict, comp, f, side: str = "first", place: int | None = None):
+    """The fans' and the board's reaction to one of the user's matches. place: the club's place in the league after it,
+    once the table means something."""
     home = f.home == g.user
     opp = f.away if home else f.home
     gf, ga = (f.home_goals, f.away_goals) if home else (f.away_goals, f.home_goals)
@@ -253,42 +293,82 @@ def after_match(g, comp, f, kickoff_xg=None, side: str = "first"):
         s = 0.6 if won_pens else 0.4
     else:
         s = 1.0 if gf > ga else 0.5 if gf == ga else 0.0
-    if kickoff_xg:
-        mine, theirs = (kickoff_xg[0], kickoff_xg[1]) if home else (kickoff_xg[1], kickoff_xg[0])
-        e = expected_score_xg(mine, theirs)
-    else:
-        e = expected_score(g, g.user, opp, home)
+    try:
+        neutral = comp.stage_for(f).is_neutral(f)
+    except Exception:                            # (a league stage has no neutral grounds)
+        neutral = False
+    e = goal_score(g, comp, opp, home, neutral)
     w = EXTRA_WEIGHT.get(side, 0.3) if comp.kind == "extra" else WEIGHT.get(comp.kind, 1.0)
     margin = gf - ga
     through = advanced(comp, f, g.user)         # a knockout tie won: this match settled it
     if through == 2:
         s = max(s, 0.8)                          # through on aggregate: a defeat in the second leg is forgotten
-    fan = 10.0 * (s - e) + (2.0 if margin >= 3 else 0.0) - (3.0 if margin <= -3 else 0.0)
+    # a heavy win or defeat counts by how little it was expected, and so does a run of either
+    fan = 10.0 * (s - e) + (4.0 * (1 - e) if margin >= 3 else 0.0) - (6.0 * e if margin <= -3 else 0.0)
     if not (comp.kind == "extra" and side != "first"):  # the reserves' and juniors' results are no streak of the first team
         c["streak"] = (max(0, c["streak"]) + 1) if s >= 0.6 else (min(0, c["streak"]) - 1) if s <= 0.4 else 0
         if c["streak"] <= -3:
-            fan -= 1.5 * min(4, -c["streak"] - 2)
+            fan -= 3.0 * e * min(4, -c["streak"] - 2)
         if c["streak"] >= 3:
-            fan += 1.0
+            fan += 2.0 * (1 - e)
     if through is not None:                      # and the further the round, the happier
-        frac = _round_share(comp, f)
-        fan += TIE_WON["fans"] * (1.0 + 2.0 * frac)
-    _move(c, "fans", w * fan)
+        fan += TIE_WON["fans"] * (1.0 + 2.0 * _round_share(comp, f))
     board = 5.0 * (s - e)
     if through is not None:
         board += TIE_WON["board"] * (1.0 + 2.0 * _round_share(comp, f))
-    # league position against the objective, once the table means something
-    for ob in c["objectives"]:
-        if ob["comp"] == comp.id and progress(comp) >= 0.35:
-            pos = position(g, comp.id, g.user)
-            if pos is not None:
-                board += 0.6 if pos <= ob["target"] else -min(1.5, 0.15 * (pos - ob["target"]))
-    _move(c, "board", w * (board + 0.04 * (c["fans"] - c["board"])) if comp.kind == "extra"
-          else w * board + 0.04 * (c["fans"] - c["board"]))
+    ob = objective(g, comp.id)
+    if ob and "steps" in ob:
+        from . import cupgoals
+        if fan < 0 and (ob.get("met") or cupgoals.beyond(ob, comp, g.user) >= 0):
+            fan *= BONUS_RUN
+            board = max(board, board * BONUS_RUN)
+    _move(c, "fans", w * fan)
+    _move(c, "board", w * board)
+    if place is not None and ob and "steps" not in ob:            # how the season stands against its goal
+        settle = on_course(place, ob["target"], len(comp.clubs))
+        for k in ("fans", "board"):
+            c[k] = _clamp(c[k] + PULL * w * (settle - c[k]))
+
+
+def after_match(g, comp, f, kickoff_xg=None, side: str = "first"):
+    """After each of the user's competitive matches (kickoff_xg: not used since reactions follow the season's goal)."""
+    if g.user not in (f.home, f.away) or comp is None:
+        return
+    c = state(g)
+    league = comp.kind in ("league", "state") and progress(comp) >= 0.2
+    react(g, c, comp, f, side, position(g, comp.id, g.user) if league else None)
     c["matches"] += 1
     c["history"].append((f.date.isoformat(), round(c["board"], 1), round(c["fans"], 1)))
     c["history"] = c["history"][-120:]
     check(g)
+
+
+def rejudge(g):
+    """Once per save: this season's matches judged again by its goal, as they should have been. Trust only goes up."""
+    from .competition import table
+    c = getattr(g, "conf", None)
+    if not g.user or not c or c.get("goal_v"):
+        return
+    c["goal_v"] = 1
+    year = f"{g.year}-"
+    this = [h for h in c["history"] if h[0].startswith(year)]
+    if not this or c["since"].year == g.year:
+        return
+    before = [h for h in c["history"] if h[0] < year]
+    start = before[-1] if before else this[0]
+    again = {"board": start[1], "fans": start[2], "streak": 0}
+    ms = [(f.date, comp, f) for comp in g.comps.values() if comp.kind in WEIGHT for f in comp.fixtures
+          if f.played and g.user in (f.home, f.away) and f.date.year == g.year and (before or f.date.isoformat() > start[0])]
+    for day, comp, f in sorted(ms, key=lambda x: x[0]):
+        place = None
+        if comp.kind in ("league", "state") and len(comp.stages) == 1:
+            done = [x for x in comp.fixtures if x.played and x.date <= day]
+            if len(done) >= 0.2 * len(comp.fixtures):
+                place = [r.club for r in table(list(comp.clubs), done)].index(g.user) + 1
+        react(g, again, comp, f, "first", place)
+    for k in ("board", "fans"):
+        c[k] = max(c[k], again[k])
+    c["history"].append((g.date.isoformat(), round(c["board"], 1), round(c["fans"], 1)))
 
 
 def monthly(g):
@@ -342,7 +422,11 @@ def season_end(g, rankings: dict, champions: dict, relegated: set, promoted: set
         return []
     c = state(g)
     news = []
+    from . import cupgoals
+    cupgoals.settle(g)                            # (the cups' goals are judged when each run ends)
     for ob in c["objectives"]:
+        if cupgoals.is_goal(ob):
+            continue
         r = rankings.get(ob["comp"])
         if not r or g.user not in r:
             continue
@@ -384,9 +468,12 @@ def season_start(g):
         return
     c = state(g)
     from . import eurosplit                       # a European season under way keeps the targets set in July
-    keep = [o for o in c["objectives"] if eurosplit.carried(g.comps.get(o["comp"])) and "final" not in o]
+    keep = [o for o in c["objectives"] if eurosplit.carried(g.comps.get(o["comp"])) and "final" not in o
+            and "met" not in o]
     kept = {o["comp"] for o in keep}
     c["objectives"] = keep + [o for o in objectives(g, g.user) if o["comp"] not in kept]
+    from . import cupgoals
+    cupgoals.sync(g)
     c["warned"] = False
     # a new season softens the extremes a little
     c["board"] = _clamp(c["board"] + 0.15 * (55 - c["board"]))

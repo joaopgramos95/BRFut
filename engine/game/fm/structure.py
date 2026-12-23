@@ -168,6 +168,8 @@ SERIE_D_SIZE_FALLBACK = 64
 WINDOWS = {
     "state": ((1, 14), (4, 4), {6, 2}, {5}),
     "BRA-national": ((4, 10), (12, 5), {6}, {2}),
+    # the Brasileirão over more weeks than the other three divisions, so that fewer of its rounds fall in midweek
+    "BRA-A": ((4, 5), (12, 19), {6}, {2}),
     "BRA-CUP": ((2, 18), (11, 25), {3}, {4}),
     "continental": ((3, 2), (11, 28), {1}, {4}),
     "league": ((2, 6), (11, 28), {5}, {2}),
@@ -199,7 +201,7 @@ def split_dates(year: int, cid: str, slots: list[int], window: tuple, exclude, b
 def window_for(cid: str, kind: str) -> tuple:
     if kind == "state":
         return WINDOWS["state"]
-    if cid in ("BRA-A", "BRA-B", "BRA-C", "BRA-D"):
+    if cid in ("BRA-B", "BRA-C", "BRA-D"):
         return WINDOWS["BRA-national"]
     if cid == "BRA-CUP":
         return WINDOWS["BRA-CUP"]

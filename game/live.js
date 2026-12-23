@@ -235,7 +235,7 @@ const markName = v => v < 13 ? "Light" : v < 38 ? "Light to heavy" : v < 63 ? "H
 const markColor = v => `hsl(${Math.round(135 - 1.3 * v)} 62% 38%)`;
 function markSlider(v) {
   v = v ?? 50;
-  return `<div class="marking" style="--mk:${markColor(v)}"><b>Marking intensity</b>${hint("The heavier you mark, the fewer attacks the opponent gets, and the more fouls and cards your side pays for it. Light, compared with heavy: about 12% more attack for the opponent, a third fewer fouls and less than half the yellow cards. Very heavy, compared with heavy: about 11% less attack for the opponent, half as many fouls again, twice the yellow cards, a sending-off in about 4 matches in 10, and more free kicks for a good taker. In Freestyle, the extra fouls also bring the 10th foul of a half, and its shootout, much closer. You can stop anywhere in between.")}
+  return `<div class="marking" style="--mk:${markColor(v)}"><b>Marking intensity</b>${hint("The heavier you mark, the fewer attacks the opponent gets, and the more fouls and cards your side pays for it. Light, compared with heavy: about 12% more attack for the opponent, a third fewer fouls and less than half the yellow cards. Very heavy, compared with heavy: about 11% less attack for the opponent, half as many fouls again, twice the yellow cards, 1.7 times the red cards (about one every four or five matches), and more free kicks for a good taker. In Freestyle, the extra fouls also bring the 10th foul of a half, and its shootout, much closer. You can stop anywhere in between.")}
     <div class="mk-track"><input type="range" min="0" max="100" step="1" value="${v}" aria-label="Marking intensity" aria-valuetext="${markName(v)}">
       <div class="mk-stops">${MARKS.map(([m, n]) => `<button type="button" data-mark="${m}" class="${m === v ? "on" : ""}">${n}</button>`).join("")}</div></div>
     <span class="mk-now">${markName(v)} · ${v}</span></div>`;
@@ -275,7 +275,7 @@ function drawLineup(msg) {
      Leave it to the assistant and the U20 coach (${esc(LU.coach)}) picks, using first-team players only as the U20 tab allows; your own eleven here may pick any of them.</span></div>` : "";
   (LU_HOST || view).innerHTML = `${natNote}<div class="lineup">
    <div class="card pitchcard"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${LU.second ? "Second team" : "Starting eleven"}</h3>
-     <span class="muted">${LU.custom ? "your line-up" : LU.second ? "assistant's choice: the best players outside the first eleven" : "assistant's choice"}${empty ? ` · <b style="color:var(--warn)">${empty} empty</b> (the assistant fills them)` : ""}</span></div>
+     <span class="muted">${LU.custom ? "your line-up" : LU.second ? "assistant's choice: the best players outside the first eleven" : "assistant's choice"}${empty ? `<span> · </span><b style="color:var(--warn)">${empty} empty</b> (the assistant fills them)` : ""}${LU.bench_open ? ` · the bench is yours to pick` : LU.custom && !LU.benchSlots.some(Boolean) ? `<span> · </span><b style="color:var(--warn)">empty bench</b>` : ""}</span></div>
      <div class="pitchwrap">${pitchHtml(LU.slots, LU.roles, LU.formation, k, "p", { pos: luPos() })}
        <div class="benchcol${LU.benchSlots.length > 9 ? " b2" : ""}"><div class="benchlbl">Bench</div>${LU.benchSlots.map((p, i) => token(p, k, { attrs: `data-key="b:${i}" draggable="true"`, w: 28 })).join("")}</div></div>
      <div class="row" style="margin-top:10px">

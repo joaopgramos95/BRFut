@@ -26,9 +26,9 @@ function confCard() {
       <div><div class="gname">Fans <span class="muted">(torcida)</span></div>${gauge(c.fans, c.fans_label, "Fan confidence: results against what was expected, heavy wins and defeats, titles, star signings and sales.")}</div></div>
     ${c.warn ? `<p class="warnline">The board is unhappy. Below ${c.sack_level} you will be sacked.</p>` : ""}
     <h3 style="margin-top:12px">Board's objectives ${S.year}</h3>
-    <table class="objs">${c.objectives.map(o => `<tr><td>${esc(o.name)}</td><td><b>${esc(o.label)}</b>${o.expected ? `<div class="muted small">${o.expected}${["st","nd","rd"][o.expected - 1] || "th"} of ${o.n} by exposure</div>` : ""}</td>
-      <td class="num">${o.final ? `finished ${o.final}` : o.pos ? `now ${o.pos}` : '<span class="muted">not started</span>'}</td>
-      <td>${o.ok === true ? '<span class="ok">on track</span>' : o.ok === false ? '<span class="bad">behind</span>' : ""}</td></tr>`).join("") || '<tr><td class="muted">No league this season.</td></tr>'}</table>
+    <table class="objs">${c.objectives.map(o => `<tr><td>${esc(o.name)}</td><td><b>${esc(o.label)}</b>${o.expected ? `<div class="muted small">${ordinal(o.expected)} of ${o.n} by exposure</div>` : ""}${o.soft ? '<div class="muted small">optional: the board hardly minds</div>' : ""}</td>
+      <td class="num">${o.cup ? (o.where ? esc(o.where) : '<span class="muted">not started</span>') : o.final ? `finished ${o.final}` : o.pos ? `now ${o.pos}` : '<span class="muted">not started</span>'}</td>
+      <td>${o.cup ? (o.met === true ? '<span class="ok">goal met</span>' : o.met === false ? `<span class="${o.soft ? "muted" : "bad"}">goal missed</span>` : "") : o.ok === true ? '<span class="ok">on track</span>' : o.ok === false ? '<span class="bad">behind</span>' : ""}</td></tr>`).join("") || '<tr><td class="muted">No league this season.</td></tr>'}</table>
     ${sparkline(c.history)}
     <p class="muted small">Manager prestige <b>${m.prestige}</b> · record here ${m.record[0]}W ${m.record[1]}D ${m.record[2]}L
       ${m.offers ? ` · <a href="#" onclick="show('jobs');return false"><b>${m.offers} job offer${m.offers > 1 ? "s" : ""}</b></a>` : ""}</p></div>`;

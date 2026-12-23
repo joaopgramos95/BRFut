@@ -11,8 +11,8 @@ from datetime import date, timedelta
 from typing import Optional
 
 from . import academy, commercial, scouting, confidence, exposure, finance, intl, jobs, matchmodel, stadium, structure, training, transfers
-from . import development, economy, energy, morale, sharpness, spacing
-from . import cups, messages, natjob, reserves, u20
+from . import cupgoals, development, economy, energy, morale, sharpness, spacing
+from . import cups, messages, natjob, prizes, reserves, u20
 try:                                       # the living history (fm/history.py, another session's module)
     from . import history
 except ImportError:
@@ -83,6 +83,8 @@ class Game:
         self._uid = 0
         self.date = date(year, 1, 1)
         self.pending_sack = False
+        self.prizes_v = 1                             # prize money by round from the start (fm/prizes.py)
+        self.levels_v = 1                             # the players at their starting level (fm/levels.py)
         self.br_rescaled = True                        # the world was built with fm/rescale.py
         self.deals_boosted = True                      # and deals are priced with the small-club boost
         from . import statefix
@@ -473,6 +475,8 @@ class Game:
                 played.append(f)
         u20.play_day(self)                 # U20 matches, after the first teams'
         spacing.after_day(self)
+        cupgoals.daily(self)
+        prizes.sweep(self)                 # prize money for rounds reached and leagues finished (fm/prizes.py)
         self._daily()
         self.date += timedelta(1)
         return played
@@ -851,6 +855,8 @@ class Game:
                 self.play_friendly(f)
         u20.play_day(self)
         spacing.after_day(self)
+        cupgoals.daily(self)
+        prizes.sweep(self)                 # prize money for rounds reached and leagues finished (fm/prizes.py)
         self._daily()
         self.date += timedelta(1)
 
@@ -931,8 +937,10 @@ class Game:
         from . import eurosplit
         eurosplit.ensure(self)
         eurosplit.play_leftovers(self)
+        prizes.sweep(self)
         # the year-end review sees the year's competitions and Europe's closed in July; those under way carry over
         self.comps, carry = eurosplit.year_end_view(self)
+        prizes.sweep(self)                 # (Europe's, closed in July)
         closed = set(self.euro_closed)
         euro_moves = self.euro_moves
         yield "Archiving results and youth competitions"
@@ -1005,7 +1013,6 @@ class Game:
                 self.news += news
                 for x in news:
                     messages.post(self, "finance", messages._subject(x), x, sender="Commercial department")
-        finance.season_end(self, champions)
         yield "Updating player development"
         pot = development.season_end(self)               # dynamic potential, from the season's form and minutes
         self.news += pot
@@ -1116,9 +1123,17 @@ class Game:
         from . import attributes as _attributes
         _attributes.reset_decline_ages(g)          # decline from about 35 (older saves had about 32)
         if not getattr(g, "live", None):
+            from . import levels
+            confidence.rejudge(g)                 # this season's matches by its goal (once per save)
+            levels.migrate(g)                     # ratings the old growth rules had inflated (once per save)
             cups.add_midseason(g)                 # the Spanish cups, for a season drawn before they existed
             messages.sync_offers(g)               # offers waiting in the transfer inbox reach the inbox
+            from . import extraspacing
+            extraspacing.ensure(g)                # the optional tournaments away from the other matches (older saves)
             spacing.after_day(g)
+            cupgoals.daily(g)
+            prizes.migrate(g)                     # prize money by round (older saves: this season's so far)
+            prizes.sweep(g)
             reserves.retire_twins(g)              # players copied into reserve sides (once per save)
             jobs.bank_titles(g)                   # the trophy cabinet (repaired once for older saves)
             from . import dedupe
@@ -1192,7 +1207,7 @@ def ai_match_tactic(game, club: str, opponent: str, home: bool, base: Tactic) ->
     return base
 
 
-BENCH_MAX = 14          # the user's bench (the assistant fills empty places); AI benches keep 9
+BENCH_MAX = 14          # the user's bench; AI benches keep 9
 
 
 def next_club_day(g):
@@ -1224,8 +1239,8 @@ def restore_fixed_lineup(g) -> bool:
 
 def user_lineup(auto: Lineup, squad, ul: dict, ok=None) -> Lineup:
     """The user's own line-up (pitch slots in formation order, and a bench). A chosen player who is injured or
-    suspended is replaced by the best available player for that slot; an empty bench place is filled like the
-    assistant would. ok(p): who can play (default: not injured, not suspended; a national team only looks at
+    suspended is replaced by the best available player for that slot. The bench is the user's alone: an empty place
+    stays empty (only a line-up the assistant made, ul["auto"], has it filled up again). ok(p): who can play (default: not injured, not suspended; a national team only looks at
     injuries)."""
     ok = ok or (lambda p: p.available)
     by_id = {p.id: p for p in squad}
@@ -1258,7 +1273,7 @@ def user_lineup(auto: Lineup, squad, ul: dict, ok=None) -> Lineup:
                     bench_ids.remove(q.id)
     starters = [(p, r) for p, r in starters if p is not None]
     bench = [by_id[i] for i in bench_ids][:BENCH_MAX]
-    fill = auto.bench + [q for q, _ in auto.starters]
+    fill = auto.bench + [q for q, _ in auto.starters] if ul.get("auto") else []
     for p in [q for q in fill if q.id not in avoid] + [q for q in fill if q.id in avoid]:
         if len(bench) >= BENCH_MAX:
             break

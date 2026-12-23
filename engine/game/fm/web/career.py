@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from .. import confidence, jobs, natjob
+from .. import confidence, cupgoals, jobs, natjob
 from .live import club_brief
 
 
@@ -23,6 +23,9 @@ def conf_json(g) -> dict | None:
     c = confidence.state(g)
     obs = []
     for ob in c["objectives"]:
+        if cupgoals.is_goal(ob):
+            obs.append({**{k: ob.get(k) for k in ("comp", "name", "label", "expected", "n")}, **cupgoals.view(g, ob)})
+            continue
         pos = confidence.position(g, ob["comp"], g.user)
         comp = g.comps.get(ob["comp"])
         started = comp is not None and confidence.progress(comp) > 0

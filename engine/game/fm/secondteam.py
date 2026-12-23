@@ -3,6 +3,7 @@ miss: the next match only, or every match of the competitions the user ticks (a 
 
 g.second = {"lineup": {slots, bench, pos, slot_roles} or None (the assistant's: the best of those not in the first
             eleven), "formation": str, "next": bool, "comps": [competition ids],
+            "auto": bool (the user asked for the assistant's team, bench included),
             "active": None or {"fixture": key, "first": the first team's user_lineup, "formation": its formation,
                                "avoid": the first eleven's ids}}
 
@@ -98,7 +99,8 @@ def lineup_dict(g) -> dict:
     if ul:
         return copy.deepcopy(ul)
     lu = lineup(g)                        # the assistant's, slot by slot as the Second team tab draws it
-    return {"slots": [p.id for p, _ in lu.starters] + [None] * (11 - len(lu.starters)), "bench": [p.id for p in lu.bench]}
+    return {"slots": [p.id for p, _ in lu.starters] + [None] * (11 - len(lu.starters)), "bench": [p.id for p in lu.bench],
+            "auto": True}
 
 
 def sync(g):

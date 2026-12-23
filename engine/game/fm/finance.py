@@ -9,6 +9,7 @@ TV_MONEY = [("ENG-1", 120e6), ("ESP-1", 60e6), ("GER-1", 55e6), ("ITA-1", 50e6),
             ("BRA-A", 25e6), ("ENG-2", 10e6), ("BRA-B", 4e6), ("BRA-C", 1.2e6), ("BRA-D", 0.3e6)]
 TV_DEFAULT_TIER = {1: 8e6, 2: 2e6, 3: 0.8e6, 4: 0.4e6, 5: 0.2e6}
 STATE_TV = {1: 60e3, 2: 12e3}          # Brazilian state leagues: BRA-UF-n
+# what a winner takes in all (paid round by round: fm/prizes.py)
 PRIZES = {"BRA-A": 10e6, "BRA-CUP": 15e6, "LIBERTADORES": 20e6, "SUDAMERICANA": 6e6, "CHAMPIONS": 80e6,
           "ENG-1": 20e6, "ESP-1": 15e6, "GER-1": 15e6, "ITA-1": 15e6, "EUROPA": 25e6, "CONFERENCE": 10e6,
           "CONCACAF": 6e6, "AFC": 10e6, "CAF": 4e6, "CLUBWC": 40e6, "INTERCONTINENTAL": 5e6,
@@ -76,10 +77,3 @@ def matchday(game, comp, f, neutral: bool = False):
     stadium.after_home_match(game, comp, f, attendance(game, comp, f))
     stadium.away_result_mood(game, f)
 
-
-def season_end(game, champions: dict):
-    for cid, club in champions.items():
-        from .cups import prize
-        money = (W_PRIZES if W.women(game) else PRIZES).get(cid) or prize(cid)
-        if money and club in game.w.clubs:
-            game.w.clubs[club].money += money

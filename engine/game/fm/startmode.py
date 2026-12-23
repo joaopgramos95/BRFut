@@ -108,6 +108,8 @@ def setup(g, mode: str, name: str):
     if mode != "realism":
         from . import confidence
         confidence.state(g)["objectives"] = confidence.objectives(g, g.user)
+        from . import cupgoals
+        cupgoals.sync(g)
 
 
 def season_start(g):

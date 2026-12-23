@@ -164,10 +164,12 @@ def new_junior(g, c, rng: random.Random, age: int = None, line: str = None, name
                 line = ln
                 break
     nation = _nation_of(g, c)
-    pot = c.reputation + STRONG_NATIONS.get(nation, 0.0) + rng.gauss(-5.0, 6.0)
+    pot = c.reputation + STRONG_NATIONS.get(nation, 0.0) + rng.gauss(-5.0, 6.0) - getattr(g, "level_excess", 0.0)
     star = rng.random() < STAR_CHANCE
     if star:
         pot += rng.uniform(7.0, 12.0)
+    if pot > 80.0:                                   # world-class talent is rare at any club
+        pot = 80.0 + 0.6 * (pot - 80.0)
     pot = max(42.0, min(95.0, pot))
     gap = YOUTH_GAP.get(age, 15.0) + rng.gauss(0.0, 3.0)
     rating = max(25.0, min(pot - 2.0, pot - gap))

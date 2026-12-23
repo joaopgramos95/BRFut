@@ -85,6 +85,16 @@ _SP = _M.get("set_pieces", {})
 # the measured 2.3): every kind of goal is scaled alike, so their shares stay as measured; fouls, corners and
 # free-kick attempts keep their measured counts.
 GOAL_SCALE = 3.1 / (_M.get("goals_per_match") or 2.3)      # the game scores about 3.1 a match (the user's choice)
+# A side well ahead eases off: its chances by the goals it leads by. It keeps the winners as they are and makes
+# thrashings (won by three or more) about a quarter rarer (the user's wish; still more of them than in reality).
+EASE = {2: 0.70, 3: 0.60, 4: 0.50}
+
+
+def ease(lead: int) -> float:
+    """What a side leading by `lead` goals still creates (1 = as usual)."""
+    return EASE.get(min(lead, 4), 1.0)
+
+
 GOALS_PER_TEAM = (_M.get("goals_per_match") or 2.3) / 2.0 * GOAL_SCALE
 SHARE = {"pen": _SP.get("penalty_goal_share", 0.095), "fk": _SP.get("free_kick_goal_share", 0.023),
          "corner": _SP.get("corner_goal_share", 0.127), "setpiece": _SP.get("other_set_piece_goal_share", 0.058),
@@ -103,7 +113,7 @@ ASSISTED_OPEN = _SP.get("open_play_assisted_share", 0.777)
 
 # Marking intensity (Brasfoot's marcação: leve / pesada / muito pesada), here a continuum 0-100 with those three at
 # 0, 50 and 100. The rule is the one of Brasfoot's manual: the heavier the marking, the fewer attacks the opponent
-# gets (very heavy: up to 20% fewer), and the more fouls and cards, with a sending-off likely at very heavy, and more
+# gets (very heavy: up to 20% fewer), and the more fouls and cards, and more
 # free kicks for the opponent, which count when he has a good taker. The manual gives no other figure: the sizes
 # below for fouls and cards are this game's. 50 changes nothing: it is the measured football of the engine.
 MARKING_DEFAULT = 50
@@ -111,7 +121,11 @@ MARKING_LEVELS = {"light": 0, "heavy": 50, "very heavy": 100}
 MARKING_ATTACK = 0.80            # the opponent's attack at 100, relative to his attack at 0
 MARKING_FOULS = 0.40             # log-change of the fouls from 50 to 100 (and, the other way, from 50 to 0)
 MARKING_YELLOW = 0.35            # the same for yellow cards per foul ...
-MARKING_RED = 1.10               # ... and straight reds per foul
+MARKING_RED = 0.05               # ... and straight reds per foul
+# a booked player's share of the fouls: the harder his side marks, the more careful he is. With it a side marking at
+# 100 sees 1.7 times the red cards of one at 50 (the user's figure), which sees as many as real sides do (0.13 a match
+# in data/model/match_model.json); without it second yellows alone would make them five times as many.
+MARKING_BOOKED = {"heavier": 1.24, "lighter": 0.70}   # log-changes from 50 to 100, and from 50 to 0
 
 
 # The referee's strictness, 1 (lenient) to 5 (very strict), fm/referees.py: what it does to the fouls given and to
@@ -134,10 +148,11 @@ def marking_level(v) -> int:
 
 def marking_effect(level) -> dict:
     """What a side's marking does: "attack" multiplies the opponent's expected goals, "fouls" its own fouls and the
-    opponent's free kicks, "yellow" and "red" its cards per foul."""
+    opponent's free kicks, "yellow" and "red" its cards per foul, "booked" how often a booked player fouls."""
     x = (marking_level(level) - 50) / 50.0
     return {"attack": MARKING_ATTACK ** (x / 2.0), "fouls": math.exp(MARKING_FOULS * x),
-            "yellow": math.exp(MARKING_YELLOW * x), "red": math.exp(MARKING_RED * x)}
+            "yellow": math.exp(MARKING_YELLOW * x), "red": math.exp(MARKING_RED * x),
+            "booked": math.exp(-MARKING_BOOKED["heavier" if x > 0 else "lighter"] * x)}
 
 
 _OGP = _SP.get("own_goal_scorer_position") or {"DF": 232, "MF": 41, "GK": 19, "FW": 16}

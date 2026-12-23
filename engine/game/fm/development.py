@@ -12,18 +12,20 @@ EA does not publish its formulas; what it says, and what the community measures,
 Monthly growth (the 1st of each month, every active player): the rating points of a season (BASE by age, calibrated
 so that a regular starter in average form gains about what EA FC gives: +5 at 17-18, +4 at 19-20, +3 at 21-22, +2 at
 23, about +1 at 24-26) / 12, times
-  room       min(1, (potential - overall) / 3 + overachieving), overachieving up to 0.6 for a regular (half the
+  room       min(1, (potential - overall) / 3 + overachieving), overachieving up to 0.1 for a regular (half the
              month's minutes) in good form: he may grow past his potential, which then follows him
   playing    0.35 + 0.65 * share, share = minutes in the month / 300 (a starter's month)
   form       1 + 1.5 * (average match rating in the month - 6.4) * share, kept within 0.6..1.6 (6.4 is the median)
+  level      1 up to an overall of 78, falling to next to nothing at 93: world class is rare (top_factor)
   training   the club's intensity (light 0.6, normal 1, hard 1.45)
 The points are shared over the attributes by the club's training focus (fm/training.py), so the focus still decides
 what grows. Past the personal decline age (fm/attributes.finish) the yearly decline of fm/training is applied a
 twelfth at a time; good form softens it by up to a quarter.
 
 Dynamic potential (season end, players up to 30): from the season's minutes and average match rating,
-  played (>= 8 matches and 1000 minutes): change = 10 * (average - his club's average) + 2.5 * min(1, minutes/2500),
-             within -4..+5 (a regular in his team's average form gains 2.5)
+  played (>= 8 matches and 1000 minutes): change = 10 * (average - his club's average) + 2.5 * min(1, minutes/2500) - 3
+             - 1.5 * how far the world stands above its starting level (fm/levels.py), within -4..+5, rises also times
+             the level factor above (a regular in his team's average form about keeps his potential)
   young (up to 21) who hardly played (< 300 minutes): -1
 times an age weight (1 up to 21, 0.8 to 24, 0.6 to 27, 0.3 to 30) plus a little noise; never below the overall.
 """
@@ -37,6 +39,14 @@ BASE = {17: 8.0, 18: 7.6, 19: 7.6, 20: 7.0, 21: 5.8, 22: 4.8, 23: 3.6, 24: 2.6, 
 MEDIAN_RATING = 6.4
 MONTH_MINUTES = 300.0
 BENCH_SHARE = 0.35
+OVER = 0.1                       # growth past the potential, for a regular in good form
+DRIFT = 3.0                      # taken off a regular's change of potential: without it everybody's rises every year
+TOP_FROM, TOP_TO = 78.0, 93.0
+
+
+def top_factor(r: float) -> float:
+    """How fast ratings and potentials still rise at this level: 1 up to TOP_FROM, next to nothing at TOP_TO."""
+    return max(0.03, min(1.0, (TOP_TO - r) / (TOP_TO - TOP_FROM)))
 
 
 def season_rate(age) -> float:
@@ -120,10 +130,10 @@ def monthly(g):
             rate = season_rate(p.age)
             room = max(0.0, p.potential - p.rating)
             # a regular in good form may overachieve: he keeps growing past his potential, at up to half pace
-            over = 0.6 * min(1.0, (form - 1.0) / 0.3) if form > 1.0 and share >= 0.5 else 0.0
+            over = OVER * min(1.0, (form - 1.0) / 0.3) if form > 1.0 and share >= 0.5 else 0.0
             room_f = min(1.0, room / 3.0 + over)
             if rate > 0 and room_f > 0:
-                pts = rate / 12.0 * room_f * (BENCH_SHARE + (1 - BENCH_SHARE) * share) * form * mult
+                pts = rate / 12.0 * room_f * (BENCH_SHARE + (1 - BENCH_SHARE) * share) * form * mult * top_factor(p.rating)
                 pts *= rng.uniform(0.7, 1.3)
                 if p.injured_days and p.injured_days > 20:      # a long injury stops the clock
                     pts *= 0.3
@@ -137,7 +147,7 @@ def monthly(g):
                 p.potential = min(p.potential, max(p.rating, p.potential - (before - p.rating)))
 
 
-def potential_change(p, rng: random.Random, team_avg: float = MEDIAN_RATING) -> float:
+def potential_change(p, rng: random.Random, team_avg: float = MEDIAN_RATING, excess: float = 0.0) -> float:
     """Form against the team (his average match rating less his club's) and playing time itself; the young who
     hardly played lose a little."""
     s = p.season_stats
@@ -148,7 +158,9 @@ def potential_change(p, rng: random.Random, team_avg: float = MEDIAN_RATING) -> 
     apps, mins = s.get("apps", 0), s.get("minutes", 0)
     if apps >= 8 and mins >= 1000:
         d = 10.0 * (s.get("rating_sum", 0.0) / apps - team_avg) + 2.5 * min(1.0, mins / 2500.0)
-        d = max(-4.0, min(5.0, d))
+        d = max(-4.0, min(5.0, d - DRIFT - 1.5 * excess))
+        if d > 0:
+            d *= top_factor(p.potential)
     elif age <= 21 and mins < 300:
         d = -1.0
     else:
@@ -173,10 +185,12 @@ def season_end(g) -> list[str]:
     rng = random.Random(f"pot|{g.year}")
     news = []
     teams = team_averages(g)
+    from . import levels
+    above = g.level_excess = levels.excess(g)
     for p in g.w.players.values():
         if p.retired or not p.club_id:
             continue
-        d = potential_change(p, rng, teams.get(p.club_id, MEDIAN_RATING))
+        d = potential_change(p, rng, teams.get(p.club_id, MEDIAN_RATING), above)
         if not d:
             continue
         old = p.potential

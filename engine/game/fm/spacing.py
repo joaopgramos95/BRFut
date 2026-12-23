@@ -80,7 +80,7 @@ def _reserved(g) -> dict:
     from .competition import KnockoutStage
     out = defaultdict(set)
     for cid, comp in g.comps.items():
-        if cid == "REPLAY" or getattr(comp, "kind", None) == "extra":       # the optional tournaments keep their dates (fm/extras.py)
+        if cid == "REPLAY" or getattr(comp, "kind", None) == "extra":       # the optional tournaments fit in around the rest (fm/extraspacing.py)
             continue
         for st in comp.stages:
             if not isinstance(st, KnockoutStage) or getattr(st, "winner", None) or not st.fixtures:
@@ -112,7 +112,7 @@ def resolve(g, news: bool = True) -> int:
     days = defaultdict(Counter)                   # club -> match days
     mine = defaultdict(list)                      # club -> its fixtures
     for cid, comp in g.comps.items():
-        if cid == "REPLAY" or getattr(comp, "kind", None) == "extra":       # the optional tournaments keep their dates (fm/extras.py)
+        if cid == "REPLAY" or getattr(comp, "kind", None) == "extra":       # the optional tournaments fit in around the rest (fm/extraspacing.py)
             continue
         for f in comp.fixtures:
             if f.date is None:
@@ -223,6 +223,8 @@ def resolve(g, news: bool = True) -> int:
                 if changed:
                     break
     _drop_clashing_friendlies(g, days, news)
+    from . import extraspacing
+    extraspacing.space(g, news)                   # the optional tournaments, around the matches just placed
     g.spacing_count = _count(g)
     return moves
 

@@ -1,3 +1,7 @@
+BRFut 1.0.1 adds competition prize money, board objectives for cups and better scheduling for optional tournaments. It also updates bench selection, marking and red cards, match balance and long-term player development. The main menu now includes installer downloads.
+
+Save your career before closing the previous version. Use the same desktop account to retain its local profile.
+
 Choose **one** installer. The game and database are bundled. No Python, Node.js or Cloudflare login is needed.
 
 * **Mac** — Select the arm64 DMG for Apple silicon (M-series) or x64 for Intel. Open the disk image and drag BRFut into Applications.

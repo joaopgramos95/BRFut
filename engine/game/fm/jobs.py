@@ -364,6 +364,8 @@ def season_end(g, champions: dict):
     if g.user:
         c = confidence.state(g)
         for ob in c["objectives"]:
+            if "met" in ob and not ob["soft"]:               # a cup's goal (fm/cupgoals.py)
+                m["prestige"] += 0.5 if ob["met"] else -0.25
             if "final" in ob:
                 m["prestige"] += 1.5 if ob["final"] <= ob["target"] else -1.0
         m["prestige"] += 0.04 * (c["board"] - 50)

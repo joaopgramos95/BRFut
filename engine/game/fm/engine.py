@@ -226,9 +226,15 @@ class Side:
                               boost=getattr(self, "boost", 1.0), memo=self.memo("metrics"))
 
     def set_expect(self):
+        """The players per line the side is set out with now. A side short of players (a red card, an injury with no
+        change left) stays short however it is set out: the outfield lines share the missing ones."""
         e = {"GK": 0, "DF": 0, "MF": 0, "FW": 0}
         for _, r in self.on:
             e[LINE.get(r, "MF")] += 1
+        outfield = len(self.on) - e["GK"]
+        if 0 < outfield < 10:
+            for k in ("DF", "MF", "FW"):
+                e[k] *= 10 / outfield
         self.expect = e
 
 
@@ -739,7 +745,7 @@ class Match:
             o = sides[1 - i]
             if not s.on:
                 continue
-            g = self.xg_rate[i] * MM.GOAL_SCALE              # expected goals per minute, all kinds
+            g = self.xg_rate[i] * MM.GOAL_SCALE * MM.ease(s.goals - o.goals)      # expected goals per minute, all kinds
             attack = g * 90.0 / MM.GOALS_PER_TEAM            # 1 for an average side
             outfield = s.weights()["outfield"]
             # open play: shots of varying quality; a better attack makes more of them big chances
@@ -792,8 +798,9 @@ class Match:
             tired = w8["foul"]
             if rng.random() < MM.FOULS_PER_TEAM / 90.0 * self.foul[i] * w8["fouls"] / len(tired):
                 self._foul(i)
+                careful = MM.BOOKED_FOUL_WEIGHT * self.mark[i].get("booked", 1.0)
                 p, r = _weighted(rng, s.on, [(0.4 if rr == "GK" else (1.3 if LINE[rr] == "DF" else 1.0)) *
-                                             (MM.BOOKED_FOUL_WEIGHT if s.yellows.get(pp.id) else 1.0) * tw
+                                             (careful if s.yellows.get(pp.id) else 1.0) * tw
                                              for (pp, rr), tw in zip(s.on, tired)])
                 u = rng.random()
                 red = MM.STRAIGHT_RED_PER_FOUL * self.mark[i]["red"] * self._strict("red")

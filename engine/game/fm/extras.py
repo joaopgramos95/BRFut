@@ -42,8 +42,9 @@ each season the manager picks which of them the new season has.
       America (the Gold Cup) and Oceania (the best OFC nation: the game has no Nations Cup); two groups of four,
       semi-finals and final (the 2017 third-place match is not played).
 
-Calendar. These competitions keep their dates whatever else the clubs play (they stay out of fm/spacing.py): the
-manager chooses who plays them (first team, second team or U20 side). An AI club that has another match within two
+Calendar. The dates here are where the matches would like to be; fm/extraspacing.py then moves each one as far from
+its clubs' regular matches as the calendar allows, never onto the same day while another day is open. The regular
+matches never move for them. The manager chooses who plays them (first team, second team or U20 side). An AI club that has another match within two
 days fields the players outside its usual eleven. Juniors who play for a U20 side here are looked after as in a U20
 match (energy, injuries, minutes, U20 statistics).
 """
@@ -183,6 +184,9 @@ def setup(g, on: bool):
     s["season"] = list(KEYS)
     if on:
         season_start(g, new_game=True)
+        from . import cupgoals, extraspacing
+        extraspacing.space(g, news=False)
+        cupgoals.sync(g)
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -396,7 +400,7 @@ def sulminas(g):
                        groups=[ordered])
     y = g.year
     _date(g, comp, _spread(date(y, 2, 4), date(y, 5, 3), comp.stages[0].slots()) +
-          _md(y, (5, 10), (5, 17), (5, 24), (5, 31)))
+          _md(y, (5, 14), (5, 24), (7, 19), (8, 2)))
     return comp
 
 
@@ -409,7 +413,7 @@ def riosp(g):
                        groups=[ordered])
     y = g.year
     _date(g, comp, _spread(date(y, 2, 5), date(y, 5, 4), comp.stages[0].slots()) +
-          _md(y, (5, 11), (5, 18), (5, 25), (5, 31)))
+          _md(y, (5, 15), (5, 25), (7, 20), (8, 3)))
     return comp
 
 
@@ -921,6 +925,8 @@ def activate(g) -> tuple[list, list]:
     else:
         later.append("FIFA Confederations Cup")
     default_u20(g)
+    from . import extraspacing
+    extraspacing.space(g, news=False)
     return added, later
 
 
