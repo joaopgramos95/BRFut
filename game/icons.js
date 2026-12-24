@@ -27,6 +27,8 @@ const IC = {
   clock: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M10 3h4M12 3v3M18 6.5l1.5 1.5"/>',
   play: '<path class="f" d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.4-6.8a.8.8 0 0 0 0-1.4L9.2 4.5a.8.8 0 0 0-1.2.7Z"/>',
   pause: '<rect class="f" x="6.5" y="4.5" width="4" height="15" rx="1.2"/><rect class="f" x="13.5" y="4.5" width="4" height="15" rx="1.2"/>',
+  sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5ZM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>',
+  mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5ZM16 9.7l4.6 4.6M20.6 9.7 16 14.3"/>',
   close: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   dot: '<circle class="f" cx="12" cy="12" r="2.5"/>',

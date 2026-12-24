@@ -1,5 +1,8 @@
 // Browsers cannot drive the Mac music apps. Open the same playlists in their players.
 const MUSIC = { service: "" };
+// The match page and the state refresh call these (music.js); a browser cannot stop or start those players.
+function musicHold() {}
+function musicRelease() {}
 async function musicView() {
   atHome(true);
   view.innerHTML = '<div class="card ng-card">' + backHome + '<h2>Music</h2><div id="mu-list">Loading…</div></div>';

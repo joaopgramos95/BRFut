@@ -11,6 +11,22 @@
   await until(()=>el('#title-screen[open]'))
   el('#title-play').click()
   await until(()=>!el('#title-screen') && el('#h-new'))
+  const decoder = new OfflineAudioContext(1,1,44100)
+  let count = 0
+  for (const [kind, takes] of Object.entries(SND_FILES)) {
+    for (let i=1; i<=takes; i++) {
+      const res = await fetch('/sounds/'+kind+i+'.m4a?v=2')
+      if (!res.ok || !(await decoder.decodeAudioData(await res.arrayBuffer())).duration)
+        throw Error('Invalid match sound: '+kind+i)
+      count++
+    }
+  }
+  if (count!==12) throw Error('Incomplete sound bank')
+  sndToggle()
+  if(SND.on || localStorage.getItem(SND_KEY)!=='0') throw Error('Mute failed')
+  sndToggle()
+  if(!SND.on || localStorage.getItem(SND_KEY)!=='1') throw Error('Unmute failed')
+  console.log('Decoded all 12 match sounds and verified mute preferences')
   el('#h-download').click()
   const links = document.querySelectorAll('#downloads[open] a')
   if(links.length!==5 || [...links].some(a=>!a.href.startsWith('https://github.com/joaopgramos95/BRFut/releases/download/')))

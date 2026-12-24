@@ -72,6 +72,7 @@ async function viewPrematch() {
 }
 
 async function kickOff() {
+  musicHold(); sndStart();                         // the songs stop (music.js) and the crowd may begin (sounds.js): at the click itself
   if (typeof luSave === "function" && LU && LU.custom) { try { await luSave(); } catch (e) {} }
   LU_HOST = null; PM = null;
   await busy("Kick-off…", startLive);

@@ -1,4 +1,6 @@
-BRFut 1.0.1 adds competition prize money, board objectives for cups and better scheduling for optional tournaments. It also updates bench selection, marking and red cards, match balance and long-term player development. The main menu now includes installer downloads.
+BRFut 1.0.2 adds stadium drums, crowd reactions and referee whistles for goals, penalties, red cards, shootouts and match breaks. Use the speaker beside the match speed controls to mute or restore the sounds. The game remembers your choice.
+
+[Match recording credits](https://github.com/joaopgramos95/BRFut/blob/main/game/sounds/CREDITS.txt)
 
 Save your career before closing the previous version. Use the same desktop account to retain its local profile.
 

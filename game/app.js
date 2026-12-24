@@ -49,6 +49,7 @@ async function womenTexts(n) {
 
 async function refresh() {
   S = await api("/api/state");
+  if (!S.live) musicRelease();                      // no match on: a song held back at kick-off plays again
   if (!S.game) { I18N.women(0); return home(); }
   await womenTexts(S.women);
   atHome(false);

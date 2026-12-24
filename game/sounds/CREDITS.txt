@@ -1,0 +1,16 @@
+The match sounds, cut and levelled from recordings on freesound.org.
+
+whistle1, whistle_long1, whistle_half1, whistle_end1
+                         "referee-whistle.wav" by Pablo-F, CC BY 3.0, https://freesound.org/people/Pablo-F/sounds/90743/
+goal1                    "Soccer game in Brazil, goals and crowd shouting" by felix.blume (Mineirão, 2021), CC0, https://freesound.org/people/felix.blume/sounds/611816/
+goal2                    "CLUB ATLETICO BELGRANO - CAB - GOL" by Atilio_Sanchez (Córdoba, 2025), CC BY 4.0, https://freesound.org/people/Atilio_Sanchez/sounds/822767/
+goal3                    "19 Football Crowd - Reaction To Goal.flac" by D.jones, CC0, https://freesound.org/people/D.jones/sounds/528799/
+boo1                     "Crowd yelling huuuuu (60k persons) during a soccer game in Brazil" by felix.blume (Mineirão, 2021), CC0, https://freesound.org/people/felix.blume/sounds/612131/
+boo2                     "Large crowd whistling" (yleisö viheltää) by YleArkisto (Helsinki, 1994), CC BY 4.0, https://freesound.org/people/YleArkisto/sounds/316716/
+                         with "JM_AMB_INT_Crowd Sport 01 - Booing.wav" by Julien_Matthey, CC0, https://freesound.org/people/Julien_Matthey/sounds/557189/
+batucada1                "230923_2550_FR_Batucada_in_public_garden.wav" by kevp888 (Brazilian drummers), CC BY 4.0, https://freesound.org/people/kevp888/sounds/703469/
+batucada2                "190921_0667_FR_Batucada.wav" by kevp888, CC BY 4.0, https://freesound.org/people/kevp888/sounds/485968/
+batucada3                "190921_0669_FR_Batucada.wav" by kevp888, CC BY 4.0, https://freesound.org/people/kevp888/sounds/485970/
+                         all three slowed, put on an even beat, looped, and laid over the crowd of felix.blume's 611816 (above)
+
+https://creativecommons.org/licenses/by/3.0/  https://creativecommons.org/licenses/by/4.0/  https://creativecommons.org/publicdomain/zero/1.0/

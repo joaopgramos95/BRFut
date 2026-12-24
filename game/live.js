@@ -528,6 +528,7 @@ function drawLive() {
      <div class="prog"><i id="lv-prog" style="width:${(LV.progress || 0) * 100}%"></i></div>
      <div class="ctrl"><button id="lv-play" class="primary" aria-label="Play">${ic("play")}</button>
        ${[1, 2, 4].map(s => `<button class="spd ${s === LIVE_SPEED ? "on" : ""}" data-s="${s}">${s}×</button>`).join("")}
+       ${sndButton()}
        <button id="lv-changes" title="space bar">Changes · ${subsTxt(mine)}</button>
        <label class="muted"><input type="checkbox" id="lv-asst" ${LV.assistant_subs ? "checked" : ""}> assistant makes subs</label>
        <button id="lv-finish" class="primary" hidden>Full time · continue ▸</button></div></div>
@@ -546,6 +547,8 @@ function drawLive() {
   $("#lv-changes").onclick = () => { PANEL ? closePanel() : openPanel(); };
   $("#lv-asst").onchange = async e => { await api("/api/live/assistant", { on: e.target.checked }); };
   $("#lv-finish").onclick = finishLive;
+  $("#lv-sound").onclick = sndToggle;
+  sndStart(); SND.phase = LV.phase;
   PEN_PICK = PEN_SHOW = false; PEN_Q = []; PEN_HIDE = new Set(); HELD_ROW = null;     // a fresh page: no kick under way on it
   view.querySelectorAll(".grow[data-game]").forEach(r => r.onclick = () => {
     if (r.classList.contains("mine")) window.scrollTo({ top: 0, behavior: "smooth" }); else openWatch(+r.dataset.game); });
@@ -565,6 +568,10 @@ function updateLive(d) {
   const me = LV.match, st = me.stats, sides = me.sides;
   const seen = SEEN_EVENTS, fresh = me.events.slice(seen); SEEN_EVENTS = me.events.length;
   fresh.forEach((e, k) => { if (isKick(e)) { PEN_Q.push(seen + k); PEN_HIDE.add(seen + k); } });
+  for (const e of fresh) {                        // a kick's own sounds come with its narration
+    if (e[2] === "red") sndPlay("whistle_long");
+    if (e[2] === "goal" && !isKick(e)) sndPlay(e[1] === sides[me.mine].club.id ? "goal" : "boo");
+  }
   const hold = PEN_HIDE.size > 0;                 // nothing may tell a kick's outcome before the narration does
   if (d.scores) d.scores.forEach((s, i) => {
     const row = $("#g" + i);
@@ -590,6 +597,7 @@ function updateLive(d) {
     else if (so.needed && !so.done) { $("#lv-finish").hidden = true; if (!SHOOTOUT) openShootout(); }
     else $("#lv-finish").hidden = false;
   }
+  sndPhase(LV.phase, hold);
   LV.pen = d.pen !== undefined ? d.pen : LV.pen;
   if (PEN_Q.length && !PEN_SHOW) penNarrate();
   if (LV.pen && !PEN_PICK && !PEN_SHOW) openPenalty();
@@ -708,7 +716,9 @@ async function liveMove(src, dst) {
 let PEN_PICK = false, PEN_SHOW = false, PEN_Q = [], PEN_HIDE = new Set();   // kicks (their places in the match's events)
 const isKick = e => e[2] === "penmiss" || e[2] === "somiss" || (e[2] === "goal" && (e[5] === "P" || e[5] === "SO"));   // to narrate; not told yet
 const penBox = () => $("#lv-pen") || ($(".featured").insertAdjacentHTML("afterend", '<div id="lv-pen"></div>'), $("#lv-pen"));
+let PEN_WHISTLED = false;     // the whistle for this kick was heard when the user was asked for its taker
 function openPenalty() {
+  if (!PEN_PICK) { sndPlay("whistle"); PEN_WHISTLED = true; }
   pause(); PEN_PICK = true;
   const pen = LV.pen, so = pen.kind === "so", me = LV.match, s = me.sides[me.mine];
   const box = penBox();
@@ -747,9 +757,12 @@ async function penNarrate() {
     const she = [I18N.her(e[3]), I18N.her(keeper)];
     const say = a => { const t = kickHer(pick(a), ...she).replaceAll("{n}", e[3]).replaceAll("{k}", keeper); return esc(t); };
     box.innerHTML = `<div class="card pennarr ${side === me.mine ? "mine" : "opp"}"><div class="muted">${esc(me.sides[side].club.name)} · ${x.name} · ${esc(e[0])}'</div><div class="pentext" data-raw></div></div>`;
+    if (!PEN_WHISTLED) sndPlay("whistle");
+    PEN_WHISTLED = false;
     const t = box.querySelector(".pentext");
     for (const l of x.lines) { t.insertAdjacentHTML("beforeend", (t.innerHTML ? " " : "") + say(l)); await wait(1400); if (gone()) return; }
     t.insertAdjacentHTML("beforeend", ` <b class="pen-${x.goal ? "goal" : "miss"}">${say(x.end)}</b>`);
+    if (x.goal) sndPlay(side === me.mine ? "goal" : "boo");
     PEN_HIDE.delete(k); updateLive({});       // the score, the event list, the stats and the games list, now that the kick is in
     await wait(2200); if (gone()) return;
   }
@@ -788,7 +801,9 @@ function drawShootout() {
     const box = $("#so-kicks"), sc = [0, 0], names = [me.sides[0].club.name, me.sides[1].club.name];
     for (let j = 0; j < kicks.length; j++) {
       await new Promise(r => setTimeout(r, 750));
-      const [side, who, ok] = kicks[j]; if (ok) sc[side]++;
+      sndPlay("whistle");
+      await new Promise(r => setTimeout(r, 900));
+      const [side, who, ok] = kicks[j]; if (ok) { sc[side]++; sndPlay(side === mine ? "goal" : "boo"); }
       box.insertAdjacentHTML("beforeend", `<div class="so-k ${side === mine ? "mine" : ""}">${ok ? ic("ball") : ic("miss")} <span data-raw>${esc(who)}</span> <span class="muted">${esc(names[side])}</span> <b>${sc[0]}–${sc[1]}</b></div>`);
     }
     const won = so2.result[mine] > so2.result[1 - mine];

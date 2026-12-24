@@ -3765,6 +3765,7 @@ I18N_DICT.es = {
 "the club receives €{1} in prize money. {2}.": "el club recibe €{1} en premios. {2}.",
 "Prize money": "Premios",
 "Final position: {0}": "Posición final: {0}",
+"Match sounds": "Sonidos del partido",
 "the {0#} {1} final": "final {1:del} de {0}",
 "{1} {0#} final": "final {1:del} de {0}",
 "semi-final": "semifinal",

@@ -17,13 +17,33 @@ function musicNames(title, artist) {
   return by && bare(right) === bare(by) ? { artist: right, title: left } : { artist: left, title: right };
 }
 
+// The songs stop while a match is played and a new one starts when it is over. Only what was playing at kick-off comes back;
+// the note is kept for this session, so a page reloaded during the match knows about it too.
+const MUSIC_HOLD = "brfut-music-held", musicHeld = () => !!sessionStorage.getItem(MUSIC_HOLD);
+function musicHold() {
+  if (musicHeld() || !["playing", "starting"].includes(MUSIC.status)) return;
+  sessionStorage.setItem(MUSIC_HOLD, "1");
+  document.getElementById("song-card")?.remove(); clearTimeout(MUSIC_CARD);
+  musicSend("pause");
+}
+function musicRelease() {
+  if (!musicHeld()) return;
+  sessionStorage.removeItem(MUSIC_HOLD);
+  if (MUSIC.service) musicSend("next").then(() => setTimeout(() => { if (!musicHeld() && MUSIC.service) musicSend("play"); }, 1200)).catch(() => 0);
+}
+async function musicSend(what) {
+  if (MUSIC.service === "youtube") return musicPost({ do: what });
+  if (MUSIC.service) await desktopRequest("/api/music", { do: what });
+}
+
 // what is playing now, from the server or from the app: a new song shows its card
 function musicNow(status, track) {
   const was = MUSIC.status;
   MUSIC.status = status; MUSIC.track = track || null;
+  if (musicHeld()) { if (status === "playing") musicSend("pause").catch(() => 0); track = null; }    // it had only begun to load at kick-off
   if (status === "playing" && track && track.title) {
     const key = track.title + "|" + track.artist;
-    if (key !== MUSIC_LAST) { MUSIC_LAST = key; musicCard(track); }
+    if (key !== MUSIC_LAST && !musicCovered()) { MUSIC_LAST = key; musicCard(track); }
   }
   if (document.getElementById("mu-list") && (was !== status || document.getElementById("mu-song")?.dataset.k !== (track ? track.title : ""))) musicDraw();
 }
@@ -34,6 +54,8 @@ function musicReport(d) {                                         // called by t
   musicNow(d.playing ? "playing" : d.title ? "paused" : "starting", d.title ? musicNames(d.title, d.artist || "") : null);
 }
 
+// something lies over the page (the title screen, a dialog, a title's fireworks): the card waits until it has gone
+const musicCovered = () => document.hidden || !!document.querySelector("dialog[open], .celeb");
 function musicCard(t) {
   document.getElementById("song-card")?.remove();
   clearTimeout(MUSIC_CARD);
@@ -77,11 +99,13 @@ async function musicConnect(id) {
 }
 async function musicStop() {
   const id = MUSIC.service;
+  sessionStorage.removeItem(MUSIC_HOLD);
   MUSIC = { service: "", status: "off", track: null }; MUSIC_LAST = "";
   localStorage.removeItem(MUSIC_KEY); clearTimeout(MUSIC_TIMER);
   if (id === "youtube") musicPost({ do: "close" }); else if (id) await desktopRequest("/api/music", { do: "disconnect" });
 }
 function musicDo(what) {
+  sessionStorage.removeItem(MUSIC_HOLD);                          // the user's own choice, even during a match
   if (MUSIC.service !== "youtube") return desktopRequest("/api/music", { do: what }).then(() => setTimeout(musicPoll, 400));
   if (what === "play" && MUSIC.status === "closed") return musicStart(true);
   musicPost({ do: what });

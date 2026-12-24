@@ -43,7 +43,7 @@ async function storeTrophies(){
 }
 async function boot(){
  stage('Loading the game engine…',22);
- const [py,store,code,data]=await Promise.all([loadPyodide({indexURL:new URL('/rt/',location.href).href}),database(),file("engine.zip?v=9f68502a73bf"),file("data.zip?v=080c88d14fd8")])
+ const [py,store,code,data]=await Promise.all([loadPyodide({indexURL:new URL('/rt/',location.href).href}),database(),file("engine.zip?v=c91a2519a405"),file("data.zip?v=080c88d14fd8")])
  db=store;engine=py;
  stage('Opening your local saves…',77);
  py.unpackArchive(code,"zip",{extractDir:'/br'});

@@ -64,7 +64,7 @@ jobs:
             codesign --force --deep --sign - "$bundle"
             codesign --verify --deep --strict "$bundle"
             ln -s /Applications "dist/$folder/Applications"
-            hdiutil create -format UDZO -volname BRFut -srcfolder "dist/$folder" "dist/BRFut-1.0.1-mac-$arch.dmg"
+            hdiutil create -format UDZO -volname BRFut -srcfolder "dist/$folder" "dist/BRFut-1.0.2-mac-$arch.dmg"
           done
       - uses: actions/upload-artifact@v4
         with:
@@ -96,4 +96,4 @@ jobs:
           cd installers
           test "$(find . -type f | wc -l)" -eq 5
           sha256sum BRFut-* > SHA256SUMS.txt
-          gh release create v1.0.1 --target "$GITHUB_SHA" --draft --title 'BRFut 1.0.1' --notes-file ../RELEASE.md ./*
+          gh release create v1.0.2 --target "$GITHUB_SHA" --draft --title 'BRFut 1.0.2' --notes-file ../RELEASE.md ./*

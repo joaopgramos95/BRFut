@@ -66,7 +66,7 @@ I18N.add("Download BRFut", {pt:"Baixar BRFut", es:"Descargar BRFut"});
 I18N.add("Other Linux distributions", {pt:"Outras distribuições Linux", es:"Otras distribuciones Linux"});
 
 function showDownloads() {
-  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.1/BRFut-1.0.1-";
+  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.2/BRFut-1.0.2-";
   const link = (name, file) => `<a href="${base}${file}" target="_blank" rel="noopener noreferrer">
     <span>${name}</span><b data-raw>${file.split(".").pop().toUpperCase()} ↓</b></a>`;
   const box = document.createElement("dialog");
