@@ -118,6 +118,8 @@ class Game:
         yield "Scheduling league and cup fixtures"
         self.build_comps()
         if first:
+            from . import numbers
+            numbers.ensure(self)               # a shirt number for everybody (fm/numbers.py)
             exposure.initialise(self)
             from . import fans
             fans.ensure(self)                  # every club's fan base (fm/fans.py)
@@ -666,10 +668,9 @@ class Game:
         side = "first"                      # who the user sent: first team, second team or U20 side (for confidence)
         if self.user in (f.home, f.away):
             from . import secondteam
-            if getattr(comp, "kind", None) == "extra":
-                from . import extras as _extras
-                side = "u20" if _extras.plays_u20(self, comp, self.user) else \
-                    "second" if secondteam.state(self).get("active") else "first"
+            from . import extras as _extras
+            side = "u20" if _extras.plays_u20(self, comp, self.user) else \
+                "second" if secondteam.state(self).get("active") else "first"
             secondteam.after_match(self)        # the first team back after the second team's match
             restore_fixed_lineup(self)
         if comp is None:                    # friendly
@@ -689,9 +690,11 @@ class Game:
             f.stats["kicks"] = m.kicks
             f.events.append((120, "", "pens", f"{f.pens[0]}-{f.pens[1]}", ""))
         self._apply(res, f.comp or getattr(comp, "id", ""))
-        if getattr(comp, "kind", None) == "extra":
+        from . import careers
+        careers.on_match(self, comp, f, res)        # the players' careers (fm/careers.py)
+        if getattr(comp, "kind", None) == "extra" or self.user in (f.home, f.away):
             from . import extras
-            extras.after_match(self, m, res)        # juniors of a U20 side (fm/extras.py)
+            extras.after_match(self, m, res, f.comp or getattr(comp, "id", ""))   # juniors of a U20 side (fm/extras.py)
         exposure.match_gain(self, f.home, f.away)
         finance.matchday(self, comp, f, neutral=getattr(m, "neutral", False))
         if self.user in (f.home, f.away):
@@ -806,6 +809,21 @@ class Game:
                 lv["minute"] = "HT"
                 break
         return lv["minute"]
+
+    def live_quick(self) -> Optional[Fixture]:
+        """The user's next match without watching it: set up as for a live one, with his eleven, and played out at
+        once. The assistant makes his substitutions and chooses his penalty takers in this match only."""
+        lv = self.live_start()
+        if not lv:
+            return None
+        x = lv["games"][lv["user"]]
+        m, side = x["m"], self.user_side(x["f"]) or 0
+        m.auto_subs[side] = True
+        m.ask_pen = set()
+        while getattr(m, "pending_pen", None):          # (a watched match left at a penalty: its usual taker)
+            m.take_penalty(None)
+        m.hold_et = False
+        return self.live_finish()
 
     def live_finish(self) -> Fixture:
         """Finish the live matches, record them, play the rest of the day and move on to the next day."""
@@ -1025,6 +1043,8 @@ class Game:
             training.age_one_year(p, self.rng, phys)
             p.season_stats = {k: 0 if k != "rating_sum" else 0.0 for k in p.season_stats}
             p.suspended_matches = 0         # bans and bookings start again
+        from . import careers
+        careers.season_end(self)
         yield "Processing contracts and retirements"
         academy.update_wishes(self)
         transfers.season_end(self)
@@ -1139,6 +1159,10 @@ class Game:
             from . import dedupe
             from .world import LEDGER
             dedupe.retire(g, LEDGER)               # one real person at two clubs (once per save)
+        from . import careers
+        careers.ensure(g)                          # the players' careers, rebuilt once for older saves
+        from . import numbers
+        numbers.ensure(g)                          # shirt numbers: everybody has one, no two the same (once per save)
         return g
 
 

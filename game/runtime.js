@@ -43,7 +43,7 @@ async function storeTrophies(){
 }
 async function boot(){
  stage('Loading the game engine…',22);
- const [py,store,code,data]=await Promise.all([loadPyodide({indexURL:new URL('/rt/',location.href).href}),database(),file("engine.zip?v=c91a2519a405"),file("data.zip?v=080c88d14fd8")])
+ const [py,store,code,data]=await Promise.all([loadPyodide({indexURL:new URL('/rt/',location.href).href}),database(),file("engine.zip?v=24aea63f9804"),file("data.zip?v=0ade92ce7854")])
  db=store;engine=py;
  stage('Opening your local saves…',77);
  py.unpackArchive(code,"zip",{extractDir:'/br'});
@@ -151,7 +151,7 @@ async function handle(path,body,id,recovery=false){
  const browse=path.startsWith('/api/browse')||path.startsWith('/api/clubs?')
  if(!worldReady && (fresh || (browse && (path.includes('fresh=')||!engine.runPython("bool(__import__('bridge').app.game)"))))){
   stage('Loading clubs and players…')
-  fs.writeFile('/br/start.bin',await file('start.bin?v=52dabcfb3037'),{canOwn:true});worldReady=true;
+  fs.writeFile('/br/start.bin',await file('start.bin?v=313813489b76'),{canOwn:true});worldReady=true;
  }
  const slot=path==='/api/load'||path==='/api/save'
  const name=slot?(body.name||'career'):'',key='slot/'+name;

@@ -1,4 +1,4 @@
-BRFut 1.0.2 adds stadium drums, crowd reactions and referee whistles for goals, penalties, red cards, shootouts and match breaks. Use the speaker beside the match speed controls to mute or restore the sounds. The game remembers your choice.
+BRFut 1.0.3 adds new career challenges, a club and player creator, shirt number changes, player career histories, updated club honours and title celebrations with fireworks.
 
 [Match recording credits](https://github.com/joaopgramos95/BRFut/blob/main/game/sounds/CREDITS.txt)
 

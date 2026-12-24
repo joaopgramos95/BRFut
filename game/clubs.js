@@ -112,10 +112,30 @@ const LINE_TITLE = { GK: "Goalkeepers", DF: "Defenders", MF: "Midfielders", FW: 
 const resChip = r => `<span class="res ${r}">${r}</span>`;
 const millions = x => x == null ? "" : x >= 1e6 ? "€" + (x / 1e6).toFixed(x >= 1e8 ? 0 : 1) + "M" : "€" + Math.round(x / 1e3) + "k";
 
+// The club's trophies: its real titles, and those won in this career (fm/honours.py)
+const HON_GROUP = { world: "World titles", continental: "Continental titles", national: "National titles", regional: "State and regional titles" };
+let CLUB_TAB = "", CLUB_SEEN = "";
+function clubTrophies(h) {
+  const seasons = e => {                    // the ten latest; a click shows the others
+    const all = [...e.won.slice().reverse().map(y => `<i>${y}</i>`), ...e.years.slice().reverse().map(esc)];
+    return all.length < 13 ? all.join(" · ") : `${all.slice(0, 10).join(" · ")}<button data-hon>+${all.length - 10}</button><span hidden> · ${all.slice(10).join(" · ")}</span>`;
+  };
+  const item = e => `<article class="award">
+      <div class="award-art">${trophySvg(e.shape, 92, e.shape === "cup" ? "silver" : "gold", e.id || e.name)}</div>
+      <div><strong class="hon-n">${e.count}</strong><b data-raw>${esc(e.name)}</b>${e.also ? `<div class="hon-also">incl. <span data-raw>${esc(e.also)}</span></div>` : ""}
+        <div class="hon-years" data-raw>${seasons(e)}</div></div>
+    </article>`;
+  if (!h.total) return `<section class="cabinet"><div class="no-award">${trophySvg("cup", 82, "silver")}<span>No trophies yet.</span></div></section>`;
+  return `<div class="hon">${h.career ? `<p class="muted hon-key"><i>${h.career}</i> won in this career</p>` : ""}${h.groups.map(g => `<section class="cabinet">
+    <header><h2>${HON_GROUP[g.id]}</h2><span>${g.count} title${g.count === 1 ? "" : "s"}</span></header>
+    <div class="awards">${g.items.map(item).join("")}</div></section>`).join("")}</div>`;
+}
+
 async function clubPage(id) {
   if (LV) { pause(); document.body.classList.remove("inlive"); LV = null; PANEL = false; }
   view.innerHTML = '<p class="muted">Loading…</p>';
   const d = await api("/api/clubpage?id=" + encodeURIComponent(id));
+  if (CLUB_SEEN !== id) { CLUB_SEEN = id; CLUB_TAB = ""; }
   const kit = d.kits && (d.kits.home || Object.values(d.kits)[0]);
   const lines = ["GK", "DF", "MF", "FW"];
   const comp = e => `<div class="cl-comp"><b>${esc(e.name)}</b>${e.group ? ` <span class="muted small">${esc(e.group)}</span>` : ""}
@@ -147,7 +167,10 @@ async function clubPage(id) {
           ? `<button id="cl-interest" data-on="0" title="They know you would like the job: when it is vacant they offer it or let you know">★ You follow this job · stop</button>`
           : `<button id="cl-interest" data-on="1" title="Let them know: when their job is vacant they offer it to you, or tell you so that you can apply">☆ I'd like to manage this club</button>`}
           ${d.vacant && !d.mine ? `<button class="linkbtn" onclick="show('jobs')">Their job is open: Jobs ›</button>` : ""}
-          ${CLUB_BACK ? `<button class="linkbtn" id="cl-back">‹ Back to the list</button>` : ""}</div></div></div>
+          ${CLUB_BACK ? `<button class="linkbtn" id="cl-back">‹ Back to the list</button>` : ""}</div></div>
+      ${d.honours ? `<div class="subtabs"><button data-cltab="">Overview</button><button data-cltab="trophies">Trophies${d.honours.total ? ` (${d.honours.total})` : ""}</button></div>` : ""}</div>
+    ${d.honours ? `<div data-clview="trophies">${clubTrophies(d.honours)}</div>` : ""}
+    <div data-clview="">
     <div class="grid">
       <div class="card">${kit ? `<div class="cl-kit">${renderKit(kit, kitSponsors(d))}</div>` : ""}</div>
       <div class="card"><h3>This season</h3>${d.comps.map(comp).join("") || '<p class="muted">No competitions.</p>'}
@@ -161,7 +184,13 @@ async function clubPage(id) {
       <tr><th>Pos</th><th class="num">No.</th><th>Player</th><th>Nationality</th><th class="num">Age</th><th class="num">Ovr</th><th class="num" title="potential">Pot</th>
         <th class="num" title="appearances this season">Apps</th><th class="num">Gls</th><th class="num">Ast</th><th class="num">Value</th>${d.mine ? "" : '<th class="num">Asking</th><th></th>'}</tr>
       ${lines.map(l => { const ps = d.squad.filter(p => p.line === l); return ps.length ? `<tr class="cl-line"><td colspan="13">${LINE_TITLE[l]} · ${ps.length}</td></tr>` + ps.map(row).join("") : ""; }).join("")}
-    </table></div></div>`;
+    </table></div></div></div>`;
+  const tab = t => { CLUB_TAB = t;
+    view.querySelectorAll("[data-cltab]").forEach(b => b.classList.toggle("on", b.dataset.cltab === t));
+    view.querySelectorAll("[data-clview]").forEach(b => b.hidden = b.dataset.clview !== t); };
+  view.querySelectorAll("[data-cltab]").forEach(b => b.onclick = () => tab(b.dataset.cltab));
+  view.querySelectorAll("[data-hon]").forEach(b => b.onclick = () => { b.nextElementSibling.hidden = false; b.remove(); });
+  tab(d.honours ? CLUB_TAB : "");
   if (CLUB_BACK) $("#cl-back").onclick = () => viewClubs();
   if ($("#cl-interest")) $("#cl-interest").onclick = async e => {
     const r = await api("/api/jobs/interest", { club: id, on: e.target.dataset.on === "1" }); toast(r.msg); clubPage(id); };

@@ -1,7 +1,10 @@
 (async () => {
+  window.addEventListener('unhandledrejection',e=>console.error('Rejected:',String(e.reason)))
+  window.addEventListener('error',e=>console.error('Error:',e.message))
+  window.alert = message=>console.error('Alert:',String(message))
   const el=s=>document.querySelector(s)
   const until=async f=>{
-    for(let i=0;i<900;i++){
+    for(let i=0;i<1800;i++){
       if(f())return
       if(el('#why'))throw Error(el('#why').textContent)
       await new Promise(r=>setTimeout(r,100))
@@ -13,20 +16,20 @@
   await until(()=>!el('#title-screen') && el('#h-new'))
   const decoder = new OfflineAudioContext(1,1,44100)
   let count = 0
-  for (const [kind, takes] of Object.entries(SND_FILES)) {
+  for (const [kind, takes] of Object.entries({...SND_FILES,firework:SND_BANGS,title:1})) {
     for (let i=1; i<=takes; i++) {
-      const res = await fetch('/sounds/'+kind+i+'.m4a?v=2')
+      const res = await fetch('/sounds/'+kind+i+'.m4a?v=4')
       if (!res.ok || !(await decoder.decodeAudioData(await res.arrayBuffer())).duration)
         throw Error('Invalid match sound: '+kind+i)
       count++
     }
   }
-  if (count!==12) throw Error('Incomplete sound bank')
+  if (count!==19) throw Error('Incomplete sound bank')
   sndToggle()
   if(SND.on || localStorage.getItem(SND_KEY)!=='0') throw Error('Mute failed')
   sndToggle()
   if(!SND.on || localStorage.getItem(SND_KEY)!=='1') throw Error('Unmute failed')
-  console.log('Decoded all 12 match sounds and verified mute preferences')
+  console.log('Decoded all 19 match sounds and verified mute preferences')
   el('#h-download').click()
   const links = document.querySelectorAll('#downloads[open] a')
   if(links.length!==5 || [...links].some(a=>!a.href.startsWith('https://github.com/joaopgramos95/BRFut/releases/download/')))
@@ -44,7 +47,13 @@
   await until(()=>el(club))
   el(club).click()
   el('#cb-yes').click()
+  console.log("Starting career")
   await until(()=>el('.dashboard') && el('#overlay').hidden)
+  const catalogue = await api('/api/challenges')
+  const players = Object.values((await api('/api/numbers')).taken)
+  const history = await api('/api/player/career?id='+encodeURIComponent(players[0].id))
+  if(!catalogue.challenges.length || history.id!==players[0].id) throw Error('Career or challenges missing')
+  console.log('Challenges, shirts, career',catalogue.challenges.length,players.length,history.id)
   const answer=window.prompt('Save name','career')
   el('dialog input').value='Smoke'
   el('dialog button.primary').click()

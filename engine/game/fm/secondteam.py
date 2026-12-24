@@ -40,7 +40,13 @@ def _key(f) -> str:
 
 def plays(g, f) -> bool:
     s = state(g)
-    return f is not None and (s["next"] or (f.comp is not None and f.comp in s["comps"]))
+    return f is not None and (s["next"] or (f.comp is not None and f.comp in s["comps"] and not u20_plays(g, f)))
+
+
+def u20_plays(g, f) -> bool:
+    """The U20 side plays this match instead (fm/extras.py: the competitions the user gave it)."""
+    from . import extras
+    return f is not None and f.comp in g.comps and extras.plays_u20(g, g.comps[f.comp], g.user)
 
 
 def first_eleven(g) -> list:
@@ -155,13 +161,13 @@ def refresh_active(g):
 
 def competitions(g) -> list:
     """The competitions the club plays this season, for 'every match of …'."""
-    from . import u20
+    from . import extras, u20
     out = []
     for k, comp in g.comps.items():
         if g.user in comp.clubs and not u20.is_u20(k):
             info = g.w.comps.get(k)
             extra = getattr(comp, "kind", None) == "extra"
-            youth = extra and (k in (getattr(g, "extras", None) or {}).get("u20", ()))
+            youth = extras.user_u20(g, k)
             out.append({"id": k, "name": getattr(info, "name", None) or getattr(comp, "name", k),
                         "on": k in state(g)["comps"] and not youth, "extra": extra, "u20": youth})
     return out
@@ -174,4 +180,4 @@ def status(g) -> dict:
     nxt = {"date": f.date.isoformat(), "comp": comps.get(f.comp, "Friendly" if f.comp is None else f.comp),
            "second": plays(g, f)} if f else None
     return {"second_next": s["next"], "second_comps": competitions(g), "second_active": bool(s.get("active")),
-            "second_set": bool(s.get("lineup")), "next_match": nxt}
+            "second_set": bool(s.get("lineup")), "next_match": nxt, "u20_next": u20_plays(g, f)}

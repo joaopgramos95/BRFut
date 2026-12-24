@@ -81,6 +81,9 @@ def face_file(p) -> Path | None:
     if sid.startswith("legend:"):                  # fm/legends.py: a picture in data/legends/faces
         from .legends import face_file as legend_face
         return legend_face(p)
+    if sid.startswith("own:"):                     # fm/creator.py: a picture the user gave
+        from .creator import picture_file
+        return picture_file(sid[4:])
     if sid.startswith("women:"):
         f = DATA / "faces" / "women" / sid[6:]
         return f if f.exists() else None

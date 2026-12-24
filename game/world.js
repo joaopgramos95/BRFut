@@ -62,56 +62,7 @@ async function viewTrophies() {
 }
 
 // ---------------------------------------------------------------- My Career: every club managed
-let CAREER_TAB = "career";
-const careerTabs = () => `<div class="subtabs mc-tabs">${[["career", "My career"], ["story", "My Story"]].map(([k, l]) =>
-  `<button class="${CAREER_TAB === k ? "on" : ""}" data-ctab="${k}">${l}</button>`).join("")}</div>`;
-function wireCareerTabs() {
-  view.querySelectorAll("[data-ctab]").forEach(b => b.onclick = () => { CAREER_TAB = b.dataset.ctab; viewMyCareer(); });
-}
-
-// The autobiography (fm/story.py): chapters written from the save's records; printing it makes the PDF.
-let STORY_POLL = null;
-document.addEventListener("langchange", () => { if (document.querySelector(".story")) viewMyStory(true); });     // (another voice)
-async function viewMyStory(again) {
-  if (!again) { view.innerHTML = careerTabs() + '<p class="muted">Leafing through the archive…</p>'; wireCareerTabs(); }
-  clearTimeout(STORY_POLL);
-  const only = I18N.lang !== "en";            // the memoir is written in English by a model: the other languages read the archive's version
-  const voice = only ? "archive" : localStorage.getItem("brfut-story-voice") || "memoir";
-  const d = await api("/api/mystory?voice=" + voice);
-  if (again && !document.querySelector(".story")) return;       // the page was left meanwhile
-  const memoir = voice === "memoir";
-  const n = d.narration || {};
-  const status = !memoir ? "The archive's version, told in the third person." + (only ? " The first-person memoir is written only in English." : "")
-    : n.browser && n.pending ? (bookVoice.status || "Your first-person memoir is ready. " + (navigator.gpu ? "Optional AI narration runs on this device." : "AI narration requires a WebGPU browser."))
-    : n.error ? `The local model is not available (${esc(n.error)}): the archive's words, in the first person.`
-    : n.pending ? `The local model (${esc(n.model)}) is narrating: ${n.done} of ${n.total} passages written. The rest read in the archive's words until it gets there.`
-    : `Narrated by the local model (${esc(n.model)}), checked against the archive: ${n.by_model} of ${n.total} passages in its words, the rest in the archive's.`;
-  const paras = c => memoir ? (c.told || c.paras) : c.paras;
-  const scrollY = window.scrollY;
-  const day = new Date(d.date + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  view.innerHTML = careerTabs() + `<article class="card story">
-    <div class="story-tools"><span class="muted small story-status">${status}</span>
-      ${only ? "" : `<button class="btn" id="story-voice">${memoir ? "Read the archive's version" : "Read the memoir"}</button>`}
-      ${memoir && n.browser && n.pending && navigator.gpu ? `<button class="btn" id="story-ai">${bookVoice.busy ? "Stop narration" : "Narrate on this device"}</button>` : ""}
-      <button class="btn" id="story-print">Print or save as PDF</button></div>
-    <header class="story-head"><div class="muted small">An autobiography</div><h1>${esc(d.name)}</h1><h2>My Story</h2>
-      <p class="story-fore">${esc(memoir ? (d.foreword_told || d.foreword) : d.foreword)}</p><div class="muted small">As of ${day}</div></header>
-    ${d.chapters.map(c => `<section class="story-ch">
-      <div class="story-num">Chapter ${c.num}</div><h3>${esc(c.title)}</h3>
-      <div class="story-where">${c.club ? `<img class="crest" src="${c.club.badge}" alt=""> ${esc(c.club.name)}` : esc(c.nation)} · ${esc(c.years)}</div>
-      ${paras(c).map(t => `<p>${esc(t)}</p>`).join("")}</section>`).join("")}
-  </article>`;
-  wireCareerTabs();
-  if (again) window.scrollTo(0, scrollY);
-  if (!only) $("#story-voice").onclick = () => { localStorage.setItem("brfut-story-voice", memoir ? "archive" : "memoir"); viewMyStory(true); };
-  if ($("#story-ai")) $("#story-ai").onclick = () => bookVoice.start();
-  if (memoir && n.pending && !n.error && !n.browser) STORY_POLL = setTimeout(() => viewMyStory(true), 8000);
-  $("#story-print").onclick = () => { document.body.classList.add("printing-story"); window.print(); };
-  window.onafterprint = () => document.body.classList.remove("printing-story");
-}
-
 async function viewMyCareer() {
-  if (CAREER_TAB === "story") return viewMyStory();
   const d = await api("/api/mycareer");
   const t = d.totals;
   const dLong = s => new Date(s + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -133,12 +84,11 @@ async function viewMyCareer() {
         <td class="small">${se.best_win ? `${se.best_win.score} ${se.best_win.home ? "v" : "at"} ${esc(se.best_win.opp)}` : ""}</td></tr>`).join("") ||
         '<tr><td colspan="5" class="muted">No archived matches for this spell.</td></tr>'}</table>
     ${s.current ? "" : `<div class="muted small">${s.reason ? "Ended: " + esc(s.reason) + " · " : ""}${s.board != null ? `board ${s.board} · fans ${s.fans} when you left` : ""}</div>`}</div>`;
-  view.innerHTML = careerTabs() + `<div class="card"><h3>My career</h3>
+  view.innerHTML = `<div class="card"><h3>My career</h3>
       <div class="mc-stats big"><span>Prestige <b>${d.prestige}</b></span><span><b>${t.clubs}</b> club${t.clubs === 1 ? "" : "s"} since ${t.since ? t.since.slice(0, 4) : "?"}</span>
         <span><b>${t.games}</b> games</span><span>${rec(t.record)}</span>${t.win_pct != null ? `<span><b>${t.win_pct}%</b> won</span>` : ""}
         <span><b>${t.titles}</b> title${t.titles === 1 ? "" : "s"}</span></div></div>
     ${d.spells.map(spell).join("")}`;
-  wireCareerTabs();
 }
 
 // ---------------------------------------------------------------- competition pages: brackets, zones, results

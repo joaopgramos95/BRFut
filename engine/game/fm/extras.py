@@ -866,12 +866,13 @@ def default_u20(g):
     for cid, comp in g.comps.items():
         if is_extra(cid) and g.user in getattr(comp, "youth", ()) and cid not in s["u20"] and cid not in no:
             s["u20"].append(cid)
-    s["u20"] = [k for k in s["u20"] if k in g.comps]
+    s["u20"] = [k for k in s["u20"] if k in g.comps or not is_extra(k)]
 
 
 def set_u20(g, comps: list, mine: set):
+    """The competitions the user's U20 side plays instead of his first team: any the club is in (mine)."""
     s = state(g)
-    new = [k for k in comps if k in mine and is_extra(k)]
+    new = [k for k in comps if k in mine]
     no = s.setdefault("u20_no", [])
     for k in mine:
         if is_extra(k):
@@ -879,7 +880,7 @@ def set_u20(g, comps: list, mine: set):
                 no[:] = [x for x in no if x != k]
             elif k not in no:
                 no.append(k)
-    s["u20"] = new
+    s["u20"], s["u20_club"] = new, g.user
     return new
 
 
@@ -962,12 +963,20 @@ def daily(g):
 
 
 # ------------------------------------------------------------------------------------------------ the match
+def user_u20(g, cid) -> bool:
+    """Did the user give competition cid to his U20 side? (Outside the optional tournaments the choice is that
+    club's: it does not follow him to another job.)"""
+    s = state(g)
+    return cid in s["u20"] and (is_extra(cid) or s.get("u20_club") == g.user)
+
+
 def plays_u20(g, comp, club: str) -> bool:
-    if comp is None or getattr(comp, "kind", None) != KIND or getattr(g, "u20", None) is None:
+    if comp is None or getattr(g, "u20", None) is None:
         return False
-    if club == g.user:
-        return comp.id in state(g)["u20"]
-    return club in getattr(comp, "youth", ())
+    if club == g.user:                                   # any competition; "second team, the next match" goes first
+        from . import secondteam
+        return user_u20(g, comp.id) and not secondteam.state(g)["next"]
+    return getattr(comp, "kind", None) == KIND and club in getattr(comp, "youth", ())
 
 
 _BUSY = {}
@@ -991,20 +1000,20 @@ def _busy_days(g) -> dict:
 
 
 def lineup(g, comp, f, club: str, opponent: str, home: bool):
-    """The side a club fields in an optional competition, or None for its usual one: the U20 side (chosen by the
-    manager, or an AI club sending its academy), or (AI) the players outside its eleven when it has another match
-    within two days."""
-    if comp is None or getattr(comp, "kind", None) != KIND:
+    """The side a club fields in place of its usual one, or None: the U20 side (in any competition the manager gave
+    it; an AI club sending its academy to an optional one), or, in an optional competition, (AI) the players outside
+    its eleven when it has another match within two days."""
+    if comp is None:
         return None
     if plays_u20(g, comp, club):
         from . import u20
         try:
-            lu = u20.side_lineup(g, club)
+            lu = u20.side_lineup(g, club, comp=comp.id)
             if len(lu.starters) >= 11:
                 return lu
         except Exception:
             pass
-    if club == g.user:
+    if club == g.user or getattr(comp, "kind", None) != KIND:
         return None
     if not _busy_days(g).get(club):              # no other match within two days: the usual side
         return None
@@ -1020,13 +1029,31 @@ def lineup(g, comp, f, club: str, opponent: str, home: bool):
     return lu
 
 
-def after_match(g, m, res):
-    """Juniors who played for a U20 side here: energy, injuries, minutes and U20 statistics."""
+def _card(j: dict, comp_id: str, key: str):
+    bans, cards = j.setdefault("bans", {}), j.setdefault("cards", {})
+    if key == "yellow":
+        cards[comp_id] = cards.get(comp_id, 0) + 1
+        if cards[comp_id] < 3:
+            return
+        cards[comp_id] = 0
+    bans[comp_id] = bans.get(comp_id, 0) + 1
+
+
+def after_match(g, m, res, comp_id: str = ""):
+    """Juniors who played for a U20 side here: energy, injuries, minutes and U20 statistics; their cards count in this
+    competition (comp_id) as the professionals' do: three yellows, or a red, and they miss its next match."""
     from . import energy, u20
     P = g.w.players
     J = u20._junior_index(g, m.home, m.away)
     if not J:
         return
+    u20.state(g).setdefault("tired", set()).update((m.home, m.away))      # they recover and heal from tomorrow (u20.daily)
+    for pid, j in J.items():                      # a match served by those who sat it out
+        ban = j.get("bans") or {}
+        if ban.get(comp_id) and pid not in res.player_minutes:
+            ban[comp_id] -= 1
+            if not ban[comp_id]:
+                del ban[comp_id]
     on_side = {}
     for s in m.sides:
         for p in list(s.lineup.bench) + [p for p, _ in s.lineup.starters]:
@@ -1044,6 +1071,7 @@ def after_match(g, m, res):
             energy.spend(p, mins)
             J[pid]["en"] = round(p.energy, 1)
         J[pid]["mins"] = J[pid].get("mins", 0) + mins
+        J[pid]["day"] = g.date.isoformat()
     for pid in res.scorers:
         if pid not in P and pid in J:
             u20._stats(g, pid)["goals"] += 1
@@ -1054,6 +1082,8 @@ def after_match(g, m, res):
         for pid in ids:
             if pid not in P and pid in J:
                 u20._stats(g, pid)[key] = u20._stats(g, pid).get(key, 0) + 1
+                if comp_id:
+                    _card(J[pid], comp_id, key)
     for pid, days in res.injuries.items():
         if pid not in P and pid in J:
             J[pid]["inj"] = max(J[pid].get("inj", 0), days)

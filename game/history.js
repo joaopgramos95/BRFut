@@ -305,16 +305,14 @@ async function mgrCard(id) {
   ov.className = "cardov";
   ov.innerHTML = `<div class="pcard-wrap matchpop mgpop"><button class="pc-x" title="close">×</button><div class="card">
     <h3>${esc(d.name)}</h3>
-    <p class="muted">${esc(d.nat || "")}${d.age ? `, ${d.age}` : ""}${d.former_player ? ` · a former player${d.pid ? ` (<a class="pname" data-card="${esc(d.pid)}">his playing card</a>)` : ""}` : ""} ·
-      ${d.retired ? `retired in ${d.retired}` : d.club ? `manager of <a href="#" data-club="${esc(d.club)}">${esc(d.club_name)}</a>` : "out of work"} · standing ${Math.round(d.rep)}</p>
+    <p class="muted">${esc(d.nat || "")}${d.age ? `, ${d.age}` : ""}${d.former_player ? ` · a former player${d.pid ? ` (<a class="pname" data-card="${esc(d.pid)}" data-tab="career">his playing career</a>)` : ""}` : ""}${d.me ? "" : " ·"}
+      ${d.retired ? `retired in ${d.retired}` : d.club ? `manager of <a href="#" data-club="${esc(d.club)}">${esc(d.club_name)}</a>` : "out of work"} · ${d.me ? "prestige" : "standing"} ${Math.round(d.rep)}</p>
     ${d.play ? `<p class="small mg-play">${ic("ball")} ${esc(d.play.text)}${d.play.quality ? ` <span class="muted">As a coach: ${esc(d.play.quality)}.</span>` : ""}</p>` : ""}
     ${r.played ? `<div class="mg-h2h"><div class="muted small">Against you</div>
       <div class="big">${mgrRec(r)} <span class="muted small">in ${r.played} meeting${r.played > 1 ? "s" : ""}${r.finals ? ` · ${r.finals} final${r.finals > 1 ? "s" : ""} (${r.finals_won} yours)` : ""}${r.races ? ` · ${r.races} title race${r.races > 1 ? "s" : ""}` : ""}</span></div>
-      ${d.rating >= 4 && r.played >= 3 ? `<div class="riv-born">${ic("swords")} A managerial rivalry: ${d.rating.toFixed(1)}/10</div>` : ""}</div>` : '<p class="muted">You have never met.</p>'}
-    <div class="grid mg-grid"><div><h4>Career</h4><table class="mtable">${d.career.map(c => `<tr><td><a href="#" data-club="${esc(c.club)}">${esc(c.name)}</a></td>
-        <td class="muted small">${mgrDate(c.from)} – ${c.to ? mgrDate(c.to) : "now"}</td><td class="small">${c.rec[0]}W ${c.rec[1]}D ${c.rec[2]}L</td>
-        <td class="muted small">${esc(c.reason || "")}</td></tr>`).join("") || '<tr><td class="muted">No jobs yet.</td></tr>'}</table>
-      ${d.titles.length ? `<h4>Titles</h4><p class="small">${d.titles.map(t => `${ic("trophy")} ${esc(t.comp)} ${t.year} <span class="muted">(${esc(d.clubs[t.club] || "")})</span>`).join("<br>")}</p>` : ""}</div>
+      ${d.rating >= 4 && r.played >= 3 ? `<div class="riv-born">${ic("swords")} A managerial rivalry: ${d.rating.toFixed(1)}/10</div>` : ""}</div>` : d.me ? "" : '<p class="muted">You have never met.</p>'}
+    <h4>Career</h4>${mgrCareer(d)}
+    <div class="grid mg-grid"><div><h4>Titles</h4>${careerTitles(d.titles, { ...Object.fromEntries(Object.entries(d.clubs).map(([k, n]) => [k, { id: k, name: n, nation: k.startsWith("NAT:") }])), ...d.badges })}</div>
       <div>${d.meetings.length ? `<h4>Your meetings</h4><table class="mtable">${d.meetings.slice(0, 30).map(x => mgrMeet(x, d.clubs)).join("")}</table>` : ""}
       ${d.races.length ? `<h4>Title races</h4><p class="small">${d.races.map(x => `${x.year} ${esc(x.comp)}: ${x.won ? "you won it" : "he won it"} by ${x.gap} point${x.gap === 1 ? "" : "s"}`).join("<br>")}</p>` : ""}</div></div>
   </div></div>`;
@@ -343,7 +341,7 @@ async function histManagers(body) {
   return MG_SUB === "ranking" ? mgRanking(box) : mgRivalries(box);
 }
 
-const mgWho = s => s.me ? `<b>${esc(s.name)}</b> <span class="muted small">(you)</span>` : `<a href="#" data-mgr="${esc(s.id)}">${esc(s.name)}</a>`;
+const mgWho = s => s.me ? `<a href="#" data-mgr="me"><b>${esc(s.name)}</b></a> <span class="muted small">(you)</span>` : `<a href="#" data-mgr="${esc(s.id)}">${esc(s.name)}</a>`;
 const mgWhere = s => s.retired ? '<span class="muted">retired</span>' : s.club_name ? esc(s.club_name) : '<span class="muted">out of work</span>';
 const mgCountrySel = (d, worldLabel) => `<select class="mg-country">${[["world", worldLabel], ...d.countries.map(c => [c, c])].map(([v, l]) =>
   `<option value="${esc(v)}" ${d.country === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;

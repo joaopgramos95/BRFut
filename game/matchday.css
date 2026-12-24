@@ -364,3 +364,14 @@ button.card.fanbase:hover { box-shadow:0 4px 14px rgba(0,0,0,.08); transform:tra
 .fw-bar { width: 40%; }
 .fw-bar i { display: block; height: 8px; border-radius: 4px; background: rgba(30,110,70,.75); min-width: 2px; }
 .fans-table td a[data-where] { text-decoration: none; border-bottom: 1px dotted currentColor; }
+
+/* A club's trophies (clubs.js) */
+[data-clview], [data-clview] > .card { margin-top:16px }
+.hon { display:grid; gap:16px }
+.hon .awards { max-height:none; grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr)) }
+.hon .award strong.hon-n { font-size:26px; line-height:1; letter-spacing:0 }
+.hon-also { font-size:12px; opacity:.75 }
+.hon-years { font-size:12px; line-height:1.5; margin-top:4px; font-variant-numeric:tabular-nums }
+.hon-years i, .hon-key i { font-style:normal; font-weight:700; color:#14273e; background:#ffdc85; border-radius:4px; padding:0 5px }
+.hon-key { margin:0; font-size:13px }
+.hon-years button { font-size:12px; line-height:1.3; padding:0 7px; margin-left:4px; color:#ffdc85; background:#ffffff14; border:0; border-radius:4px }

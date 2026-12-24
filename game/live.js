@@ -321,10 +321,15 @@ function luSecondRow() {
     <label><input type="checkbox" id="sec-next" ${LU.second_next ? "checked" : ""} ${n ? "" : "disabled"}> the next match${n ? ` (${nextTxt(n)})` : ""}</label>
     ${LU.second_active ? '<span class="chip ok">picked for the next match</span>' : ""}${hint("After its match the first team comes back. An injured or suspended player is replaced from outside the first eleven when anyone else can play there. The style is the club's, for both teams.")}</div>
     <div class="row lu-fixed"><b>Every match of</b>${LU.second_comps.map(c => `<label class="sec-comp"><input type="checkbox" data-sec-comp="${esc(c.id)}" ${c.on ? "checked" : ""}> ${esc(c.name)}</label>`).join("")}</div>
-    ${LU.second_comps.some(c => c.extra) ? `<div class="row lu-fixed"><b>U20 side plays</b>${LU.second_comps.filter(c => c.extra).map(c => `<label class="sec-comp"><input type="checkbox" data-u20-comp="${esc(c.id)}" ${c.u20 ? "checked" : ""}> ${esc(c.name)}</label>`).join("")}
-      ${hint("Optional tournaments only: your U20 side (its line-up from the U20 tab) plays every match of the ones ticked here, instead of the first or second team.")}</div>` : ""}`;
+    <div class="row lu-fixed"><b>U20 side plays</b>${u20CompTicks(LU.second_comps)}
+      ${hint(U20_COMPS_HINT)}</div>`;
 }
+// the competitions given to the U20 side (fm/extras.py): on the Second team tab and the U20 tab
+const U20_COMPS_HINT = "Your U20 side (its line-up from the U20 tab) plays every match of the competitions ticked here, instead of the first or second team, until you untick them. The results count as always, for the table and for the board. If it has fewer than eleven players fit, the first team plays.";
+const u20CompTicks = cs => cs.map(c => `<label class="sec-comp"><input type="checkbox" data-u20-comp="${esc(c.id)}" ${c.u20 ? "checked" : ""}> ${esc(c.name)}</label>`).join("");
+const u20CompsOn = () => [...view.querySelectorAll("[data-u20-comp]")].filter(x => x.checked).map(x => x.dataset.u20Comp);
 function luSecondBanner() {
+  if (LU.u20_next && LU.next_match) return `<div class="row lu-fixed on"><b>U20 side</b><span class="muted">It plays the next match (${nextTxt(LU.next_match)}), not the team below.</span><button id="u20-lu">U20 line-up</button></div>`;
   if (!LU.second_active || !LU.next_match) return "";
   return `<div class="row lu-fixed on"><b>Second team</b><span class="muted">It plays the next match (${nextTxt(LU.next_match)}): this is its line-up, and what you change here is for that match only.</span>
     ${LU.second_next ? '<button id="sec-cancel">Field the first team instead</button>' : '<span class="muted">(Set on the Second team tab.)</span>'}</div>`;
@@ -337,7 +342,8 @@ function wireSecond() {
   view.querySelectorAll("[data-sec-comp]").forEach(c => c.onchange = () =>
     plan({ comps: [...view.querySelectorAll("[data-sec-comp]")].filter(x => x.checked).map(x => x.dataset.secComp) }, "Saved."));
   view.querySelectorAll("[data-u20-comp]").forEach(c => c.onchange = () =>
-    plan({ u20comps: [...view.querySelectorAll("[data-u20-comp]")].filter(x => x.checked).map(x => x.dataset.u20Comp) }, "Saved."));
+    plan({ u20comps: u20CompsOn() }, "Saved."));
+  if ($("#u20-lu")) $("#u20-lu").onclick = () => { U20_SUB = "lineup"; show("u20"); };
 }
 // free positioning on the Lineup tab
 function luPos() { return LU.pos ? LU.pos.map(p => p ? { x: p[0], y: p[1] } : null) : null; }
@@ -835,7 +841,7 @@ const SUB_GROUPS = [
 const SUB_LABEL = { attacking_heading_accuracy: "Heading accuracy", skill_fk_accuracy: "FK accuracy", defending_awareness: "Def. awareness" };
 const subLabel = k => SUB_LABEL[k] || k.split("_").slice(1).join(" ").replace(/^./, c => c.toUpperCase());
 const attrClass = v => v >= 80 ? "a5" : v >= 70 ? "a4" : v >= 60 ? "a3" : v >= 50 ? "a2" : "a1";
-const SRC_NOTE = { ea: "EA SPORTS FC 27 attributes", efootball: "estimated from the player's eFootball card", estimated: "estimated (no EA or eFootball card)" };
+const SRC_NOTE = { ea: "EA SPORTS FC 27 attributes", efootball: "estimated from the player's eFootball card", estimated: "estimated (no EA or eFootball card)", created: "created in the Club editor" };
 let SQUAD_CACHE = null;
 function shortName(n) {      // as on the shirt: the last name ('De la Cruz', 'Da Silva' keep their particle)
   const w = (n || "").split(" ");
@@ -844,7 +850,7 @@ function shortName(n) {      // as on the shirt: the last name ('De la Cruz', 'D
   return last.length <= 3 && w.length >= 3 ? w.slice(-2).join(" ") : (w.length >= 3 && /^(de|da|do|dos|das|van|von|del|di)$/i.test(w[w.length - 2]) ? w.slice(-2).join(" ") : last);
 }
 
-async function openCard(id) {
+async function openCard(id, tab) {
   if (!SQUAD_CACHE || !SQUAD_CACHE.some(p => p.id === id)) SQUAD_CACHE = await api("/api/squad");
   // a player of another club: his own card, with his club's crest and shirt
   const p = SQUAD_CACHE.find(x => x.id === id) || await api("/api/player?id=" + encodeURIComponent(id));
@@ -873,13 +879,17 @@ async function openCard(id) {
       <button class="pc-x" title="close">×</button>
       <h2>${esc(p.name)}</h2>
       <div class="muted">${esc(p.nat || "")} · ${p.age ?? "?"} years${e.height_cm ? " · " + e.height_cm + " cm" : ""} · ${e.foot} foot</div>
+      <div class="subtabs pc-tabs"><button data-pct="attributes" class="on">Attributes</button><button data-pct="career">Career</button><button data-pct="titles">Titles</button></div>
+      <div class="pc-page" data-page="career" hidden></div><div class="pc-page" data-page="titles" hidden></div>
+      <div class="pc-page" data-page="attributes">
       <div class="pc-meta"><span>Positions <b>${[p.pos || e.position, ...(p.alts || e.alt_positions)].join(" · ")}</b></span>
         <span>Weak foot <b class="stars">${stars(e.weak_foot)}</b></span><span>Skill moves <b class="stars">${stars(e.skill_moves)}</b></span>
         <span>Potential <b>${p.potential}</b>${p.scout && !p.mine && !p.scout.known ? (p.scout.watching ? ' <span class="muted small">(being scouted)</span>'
           : ` <button class="linkbtn small" onclick="scoutWatch('${esc(p.id)}', this)">${p.scout.has_scouts ? "scout him" : "hire a scout to know"}</button>`) : ""}</span><span>Value <b>€${(p.value || 0).toLocaleString("en")}</b></span>${p.sharp != null ? `<span title="match sharpness: rises with minutes played, fades without them">Sharpness <b>${p.sharp}</b></span>` : ""}${p.injured ? `<span class="inj-line">${ic("injury")} Injured: <b>${esc(p.injury || "injury")}</b>, ${p.injured} days out</span>` : ""}${p.morale != null ? `<span title="morale moves with results and his own matches; it raises or lowers his value and wage demands">Morale <b>${esc(p.morale_txt)} (${p.morale})</b></span>` : ""}</div>
+      ${p.mine ? `<div class="pc-pos small">Shirt number <button class="num-btn" id="pc-num" title="Change the shirt number">${p.num ?? "–"}</button> <span class="muted" id="pc-num-msg"></span></div>` : ""}
       ${p.mine && p.pos_overall ? `<div class="pc-pos small">Change position <select id="pc-pos">${Object.entries(p.pos_overall).map(([x, o]) =>
         `<option value="${x}" ${x === p.pos ? "selected" : ""}>${x} · ${Math.round(o)}</option>`).join("")}</select>
-        <button class="small" id="pc-pos-go" disabled>Apply</button> <span class="muted" id="pc-pos-msg">applies at once; the overall follows the new position</span></div>` : ""}
+        <button class="small" id="pc-pos-go" disabled>Change position now</button> <span class="muted" id="pc-pos-msg">applies at once; the overall follows the new position</span></div>` : ""}
       ${p.career ? `<div class="muted small" style="margin:4px 0">${p.academy_graduate ? "Academy graduate · " : ""}Injuries in three seasons: <b>${p.career.injuries}</b> (${p.career.injury_days} days)
         · ${p.career.wish === "injuries" ? "<b>wants to retire (injuries)</b>" : p.career.wish === "age" ? "<b>wants to retire</b>" : "retires at about " + p.career.retire_age}${p.career.can_retire ? " · can be retired (Academy tab)" : ""}</div>` : ""}
       ${p.styles ? `<div class="pc-fit"><div class="pc-fit-h">Style fit <span class="muted small">rating points against a typical ${esc(p.pos)} of the same level${p.traits && p.traits.length ? " · " + p.traits.map(([t, z]) => (z > 0 ? "strong " : "weak ") + t).join(", ") : ""}</span></div>
@@ -891,9 +901,15 @@ async function openCard(id) {
           ${ks.map(k => `<div class="pc-a"><span>${subLabel(k)}</span><b class="${attrClass(e.sub[k])}">${e.sub[k]}</b></div>`).join("")}</div>`;
       }).join("")}</div>
       <div class="pc-deal" id="pc-deal"></div>
-      <p class="muted pc-src">${SRC_NOTE[e.source] || ""}</p></div></div>`;
+      <p class="muted pc-src">${SRC_NOTE[e.source] || ""}</p></div></div></div>`;
   document.body.appendChild(ov);
+  cardTabs(ov, id, tab);                 // his career and his titles (careers.js)
   if (typeof cardDeal === "function" && S && S.club) cardDeal(ov.querySelector("#pc-deal"), id);
+  const nb = ov.querySelector("#pc-num");
+  if (nb) nb.onclick = () => numberPicker(id, p.name, p.num, async r => {
+    p.num = r.number; nb.textContent = r.number; ov.querySelector("#pc-num-msg").textContent = r.msg;
+    await refresh();
+  });
   const psel = ov.querySelector("#pc-pos");
   if (psel) {
     const go = ov.querySelector("#pc-pos-go");
@@ -909,7 +925,7 @@ async function openCard(id) {
   document.addEventListener("keydown", function esc_(ev) { if (ev.key === "Escape") { close(); document.removeEventListener("keydown", esc_); } });
 }
 // any element with data-card opens the card (double-click for shirts on the pitch, whose single click swaps)
-document.addEventListener("click", ev => { const t = ev.target.closest("a[data-card]"); if (t) openCard(t.dataset.card); });
+document.addEventListener("click", ev => { const t = ev.target.closest("a[data-card]"); if (t) openCard(t.dataset.card, t.dataset.tab); });
 document.addEventListener("dblclick", ev => { const t = ev.target.closest(".tok[data-card]"); if (t) openCard(t.dataset.card); });
 // in the window of another match (nothing to swap there) one click is enough
 document.addEventListener("click", ev => { const t = ev.target.closest("#watch .tok[data-card]"); if (t) { ev.stopPropagation(); openCard(t.dataset.card); } }, true);

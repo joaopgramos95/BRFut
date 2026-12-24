@@ -50,6 +50,7 @@ async function viewJobs(msg) {
         <button class="danger" id="resign" style="margin-left:10px">Resign</button>` : `<b>Unemployed</b> since ${m.unemployed_since || "?"}. Wait for offers or apply below.`}</p>
      ${m.titles.length ? `<p>Titles: ${m.titles.map(t => `${t.year} ${esc(t.comp)}`).join(" · ")}</p>` : ""}
      ${m.career.length ? `<table><tr><th>Club</th><th>From</th><th>To</th><th>Record</th><th>Left</th></tr>${m.career.slice().reverse().map(c => `<tr><td>${esc(c.name)}</td><td>${c.from}</td><td>${c.to}</td><td>${c.record[0]}-${c.record[1]}-${c.record[2]}</td><td>${esc(c.reason)}</td></tr>`).join("")}</table>` : ""}
+     <p><button data-mgr="me">Your full record ▸</button></p>
      ${msg ? `<p class="msg">${esc(msg)}</p>` : ""}</div>
    ${natCard(J.national)}
    <div class="card"><h3>Job offers${hint("Clubs that lose their manager and rate you may call. An offer you decline is not repeated for three months.")}</h3>${J.offers.length ? `<table>${J.offers.map(o => row(o, `<span class="muted small">${o.days_left} days left</span>

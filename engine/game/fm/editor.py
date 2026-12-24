@@ -5,6 +5,7 @@ File layout:
   {"clubs":   {club_id: {"name", "city", "stadium", "capacity", "colors": [c1, c2], "kits": {"home": {...}, ...}}},
    "players": {player_id: {"was": original name, "name", "number", "age", "pos" (FIFA position), "rating"}},
    "moves":   {player_id: {"was": original name, "to": club_id}}}
+"newClubs" and "newPlayers": the clubs and players the user created (fm/creator.py).
 Player ids are '<club key>#<n>' from the ledger order; "was" guards against a rebuilt ledger moving the numbering:
 an edit whose player no longer has that name is skipped.
 """
@@ -25,7 +26,7 @@ def load_edits() -> dict:
         d = json.load(open(EDITS, encoding="utf-8"))
     else:
         d = {}
-    for k in ("clubs", "players", "moves"):
+    for k in ("clubs", "players", "moves", "newClubs", "newPlayers"):
         d.setdefault(k, {})
     return d
 
@@ -160,12 +161,16 @@ def apply_club(c, e: dict):
 
 def apply(w, edits: dict = None) -> int:
     """Apply the saved edits to a fresh world; returns how many were applied."""
+    from . import creator
     d = edits or load_edits()
-    n = 0
+    for k in ("newClubs", "newPlayers"):
+        d.setdefault(k, {})
+    n = creator.add_clubs(w, d)
     for cid, e in d["clubs"].items():
         if cid in w.clubs:
             apply_club(w.clubs[cid], e)
             n += 1
+    n += creator.add_players(w, d)
     for pid, mv in d["moves"].items():
         p = w.players.get(pid)
         if p is None or p.name != mv.get("was") or mv.get("to") not in w.clubs or mv["to"] == p.club_id:
@@ -181,6 +186,8 @@ def apply(w, edits: dict = None) -> int:
             continue
         apply_player(p, e)
         n += 1
+    for cid in d["newClubs"]:
+        creator.fill(w, cid, d)
     if n:
         _clear_caches()
         for c in w.clubs.values():
@@ -195,11 +202,12 @@ def club_json(w, cid: str) -> dict:
     d = load_edits()
     squad = sorted(w.squad(cid), key=positions.sort_key)
     return {"id": cid, "name": c.name, "country": c.country, "state": c.state, "city": c.city, "stadium": c.stadium,
-            "capacity": c.capacity, "colors": list(c.colors), "badge": f"/img/badge?club={cid}" if c.badge else None,
+            "capacity": c.capacity, "colors": list(c.colors), "badge": f"/img/{'own' if cid in d['newClubs'] else 'badge'}?club={cid}" if c.badge else None,
             "kits": {k: kits_to_json(v) for k, v in c.kits.items()}, "edited": cid in d["clubs"],
-            "positions": list(positions.ORDER),
+            "positions": list(positions.ORDER), "created": cid in d["newClubs"],
             "players": [{"id": p.id, "name": p.name, "num": p.number, "age": p.age, "pos": positions.detail(p),
                          "rating": round(p.rating), "nat": p.nationality,
+                         "created": p.id in d["newPlayers"],
                          "edited": p.id in d["players"] or p.id in d["moves"]} for p in squad]}
 
 
@@ -221,7 +229,7 @@ def save_club(w, body: dict) -> dict:
         apply_club(c, ce)
     for pe in body.get("players", []):
         p = w.players.get(pe["id"])
-        if p is None:
+        if p is None or p.id in d["newPlayers"]:       # a created player has a form of his own (fm/creator.py)
             continue
         cur = {"name": p.name, "number": p.number, "age": p.age, "pos": positions.detail(p), "rating": round(p.rating)}
         ch = {k: pe[k] for k in cur if k in pe and str(pe[k]) != str(cur[k])}
@@ -241,13 +249,19 @@ def move_player(w, pid: str, to: str) -> dict:
     if to not in w.clubs or to == p.club_id:
         return {"error": "pick another club"}
     d = load_edits()
-    d["moves"][pid] = {"was": d["players"].get(pid, {}).get("was", p.name), "to": to}
+    if pid in d["newPlayers"]:
+        d["newPlayers"][pid]["club"] = to
+    else:
+        d["moves"][pid] = {"was": d["players"].get(pid, {}).get("was", p.name), "to": to}
     save_edits(d)
     old = p.club_id
     if old in w.clubs and pid in w.clubs[old].player_ids:
         w.clubs[old].player_ids.remove(pid)
     p.club_id = to
     w.clubs[to].player_ids.append(pid)
+    from . import creator                          # a created club's made-up players make room, or come back
+    for cid in (old, to):
+        creator.fill(w, cid, d)
     return club_json(w, old)
 
 

@@ -411,7 +411,8 @@ I18N_WOMEN.pt = {
 "players at clubs": "jogadoras com clube",
 "Player name": "Nome da jogadora",
 "Any player in the game": "Qualquer jogadora do jogo",
-"only free agents": "só jogadoras livres"
+"only free agents": "só jogadoras livres",
+"A number with a name is taken: choose it and the two players swap.": "Um número com nome já tem dona: escolha-o e as duas jogadoras trocam."
 };
 I18N_WOMEN.es = {
 "New juniors arrive at the end-of-season tryouts, and one with every player you retire.": "Las nuevas juveniles llegan en las pruebas de final de temporada, y una más por cada jugadora que retiras.",
@@ -668,5 +669,6 @@ I18N_WOMEN.es = {
 "players at clubs": "jugadoras con club",
 "Player name": "Nombre de la jugadora",
 "Any player in the game": "Cualquier jugadora del juego",
-"only free agents": "solo jugadoras libres"
+"only free agents": "solo jugadoras libres",
+"A number with a name is taken: choose it and the two players swap.": "Un número con nombre está ocupado: elígelo y las dos jugadoras se lo intercambian."
 };

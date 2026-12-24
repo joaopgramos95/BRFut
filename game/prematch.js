@@ -43,7 +43,7 @@ async function viewPrematch() {
       ${d.derby ? `<div class="derby-line">${derbyChip(d.derby)}</div>` : ""}
       ${d.freestyle && d.freestyle.can ? `<label class="pm-free"><input type="checkbox" id="pm-free" ${d.freestyle.on ? "checked" : ""}> <b>Freestyle</b> <span class="muted small">this match: unlimited rolling substitutions, and a side's 10th foul of a half gives the other a 35-yard shootout</span></label>`
         : d.freestyle && d.freestyle.career ? `<div class="muted small pm-free">Freestyle career: unlimited rolling substitutions; the 10th foul of a half gives a 35-yard shootout</div>` : ""}
-      <div class="pm-go"><button class="primary big" id="pm-ko">Kick off ▸</button>${d.u20 ? `<button id="pm-u20">Let the U20 coach play it</button>` : ""}<span class="muted small">${d.u20 ? `Your U20 side: set its eleven, bench, formation and style below, or leave the match to ${esc(d.coach)}.` : d.national ? `You coach ${esc(d.me.name)}: set the eleven, bench, formation and style below first.${d.club_today ? " Your club has played today already." : ""}` : "Set your eleven, bench, formation and style below first."}</span></div></div>
+      <div class="pm-go"><div class="pm-play"><button class="big" id="pm-qs" title="Play the match at once, without watching it. The assistant makes your substitutions.">Quick sim</button><button class="primary big" id="pm-ko">Kick off ▸</button></div>${d.u20 ? `<button id="pm-u20">Let the U20 coach play it</button>` : ""}<span class="muted small">${d.u20 ? `Your U20 side: set its eleven, bench, formation and style below, or leave the match to ${esc(d.coach)}.` : d.national ? `You coach ${esc(d.me.name)}: set the eleven, bench, formation and style below first.${d.club_today ? " Your club has played today already." : ""}` : "Set your eleven, bench, formation and style below first."}</span></div></div>
     <div class="grid pm-grid">
       <div class="card"><h3>Form · last five</h3>
         <div class="pm-form"><b>${esc(d.me.name)}</b> ${form(d.me_recent)}</div>${comps(d.me_comps)}${where(d.me_where)}
@@ -57,6 +57,7 @@ async function viewPrematch() {
     </div>
     <div id="pm-lineup"><p class="muted">Loading your line-up…</p></div>`;
   $("#pm-ko").onclick = kickOff;
+  $("#pm-qs").onclick = quickSim;
   if ($("#pm-free")) $("#pm-free").onchange = async e => { const r = await api("/api/prematch/freestyle", { on: e.target.checked }); if (r && r.on != null) { PM.freestyle = r; e.target.checked = r.on; } };
   view.querySelectorAll(".pm-kitpick button").forEach(b => b.onclick = async () => {
     const r = await api("/api/prematch/kit", { kit: b.dataset.kit });
@@ -65,10 +66,20 @@ async function viewPrematch() {
   wireHist(view);
   LU_2 = false;
   LU_NAT = !!d.national;
-  LU_U20 = !!d.u20;
+  LU_U20 = !!(d.u20 || d.youth);                    // youth: a first-team match given to the U20 side
   if (d.u20) $("#pm-u20").onclick = u20Delegate;
   LU_HOST = $("#pm-lineup");
   await viewLineup();
+}
+
+// the match played out at once: its result and report, as after a match watched to the end
+async function quickSim() {
+  if (typeof luSave === "function" && LU && LU.custom) { try { await luSave(); } catch (e) {} }
+  const r = await busy("Playing the match…", () => api("/api/live/quick", {}));
+  LU_HOST = null; PM = null; LU_U20 = false; LU_NAT = false; TAB = "club";
+  if (r && r.msg) toast(r.msg);
+  await refresh();
+  if (r && r.match && !S.unemployed) showMatch(r.match);
 }
 
 async function kickOff() {

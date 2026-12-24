@@ -1,12 +1,13 @@
 // Match sounds: the referee's whistle (penalties, shootouts, red cards, half time, full time), the crowd (a cheer for the user's goals, boos for the
 // other side's) and, while the ball rolls, a torcida's drums (sounds/*.m4a; where each comes from: sounds/CREDITS.txt).
+// A title won has its own: a crowd singing "campeones", and a bang for every firework on the screen (celebrate.js).
 // The song playlist (music.js) stops at kick-off, and a new song starts when the match is over.
 const SND_KEY = "brfut-sounds", SND_FILES = { whistle: 1, whistle_long: 1, whistle_half: 1, whistle_end: 1, goal: 3, boo: 2, batucada: 3 };       // how many takes of each
 const SND_GAIN = { whistle: .55, whistle_long: .6, whistle_half: .6, whistle_end: .6, goal: 1, boo: .9, batucada: .5 };
 const SND_LOOP = [24, 28.8, 29.76];                               // each drum take repeats after so many seconds (whole bars: 40, 48 and 48 beats)
 const SND = { on: localStorage.getItem(SND_KEY) !== "0", ctx: null, buf: {}, out: null, bed: null, last: {}, red: 0, phase: "" };
 
-function sndStart() {                                             // called on a click (kick-off, ...): browsers let sound begin only then
+function sndWake() {                                              // called on a click: browsers let sound begin only then
   if (!SND.on) return;
   if (!SND.ctx) {
     const C = window.AudioContext || window.webkitAudioContext;
@@ -15,10 +16,13 @@ function sndStart() {                                             // called on a
     SND.out = SND.ctx.createGain(); SND.out.connect(SND.ctx.destination);
   }
   if (SND.ctx.state !== "running") SND.ctx.resume().then(sndBed).catch(() => 0);
-  for (const k in SND_FILES) for (let i = 1; i <= SND_FILES[k]; i++) sndLoad(k + i);
+}
+function sndStart() {                                             // kick-off: the match's sounds are made ready
+  sndWake();
+  if (SND.on && SND.ctx) for (const k in SND_FILES) for (let i = 1; i <= SND_FILES[k]; i++) sndLoad(k + i);
 }
 function sndLoad(name) {
-  return SND.buf[name] ||= fetch(`/sounds/${name}.m4a?v=2`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+  return SND.buf[name] ||= fetch(`/sounds/${name}.m4a?v=4`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
     .then(b => new Promise((ok, no) => SND.ctx.decodeAudioData(b, ok, no))).catch(e => { delete SND.buf[name]; throw e; });
 }
 function sndTake(kind) {                                          // one of the takes, never the same twice running
@@ -83,8 +87,42 @@ function sndPhase(phase, hold) {
   if (sndDrums()) sndBed(); else sndBedOff();
 }
 setInterval(() => { if (SND.bed && !sndMatchOn()) sndStop(); else if (SND.bed && !sndDrums()) sndBedOff(); else if (!SND.bed && sndDrums()) sndBed(); }, 400);
-// a match opened again without its kick-off (the page reloaded, ...): the sound begins with the first click or key
-for (const e of ["pointerdown", "keydown"]) document.addEventListener(e, () => { if (sndDrums() && !SND.bed) sndStart(); }, true);
+// a match opened again without its kick-off (the page reloaded, ...): the sound begins with the first click or key;
+// the first click anywhere also makes sound possible for a title won without a match on the screen
+for (const e of ["pointerdown", "keydown"]) document.addEventListener(e, () => { if (sndDrums() && !SND.bed) sndStart(); else if (!SND.ctx) sndWake(); }, true);
+
+// ------------------------------------------------------------------ a title won (celebrate.js)
+const SND_BANGS = 6;
+function sndTitle() {                                             // the crowd sings; the bangs follow the fireworks. off(seconds): all of it fades
+  sndWake();
+  if (!SND.on || !SND.ctx) return { bang() {}, off() {} };
+  const c = SND.ctx, all = c.createGain(), bangs = [];
+  let last = 0, prev = -1, over = false;
+  all.connect(SND.out);
+  for (let i = 1; i <= SND_BANGS; i++) sndLoad("firework" + i).then(b => bangs.push(b)).catch(() => 0);
+  sndLoad("title1").then(b => {
+    if (over) return;
+    const src = c.createBufferSource(), g = c.createGain();
+    src.buffer = b; g.gain.value = .78; src.connect(g); g.connect(all); src.start();
+  }).catch(() => 0);
+  return {
+    bang(x) {                                                     // x: where on the screen, 0 left to 1 right
+      if (over || !bangs.length || c.state !== "running" || c.currentTime - last < .11) return;
+      last = c.currentTime;
+      let i; do i = Math.floor(Math.random() * bangs.length); while (bangs.length > 1 && i === prev);
+      prev = i;
+      const src = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : null;
+      src.buffer = bangs[i]; src.playbackRate.value = .85 + Math.random() * .3; g.gain.value = .25 + Math.random() * .25;
+      src.connect(g); if (p) { p.pan.value = (x * 2 - 1) * .7; g.connect(p); p.connect(all); } else g.connect(all);
+      src.start();
+    },
+    off(s) {
+      if (over) return;
+      over = true;
+      all.gain.setTargetAtTime(0, c.currentTime, s / 4); setTimeout(() => all.disconnect(), s * 1000 + 500);
+    },
+  };
+}
 
 // the button beside the match's speeds
 const sndButton = () => `<button id="lv-sound" aria-pressed="${SND.on}" title="Match sounds">${ic(SND.on ? "sound" : "mute")}</button>`;

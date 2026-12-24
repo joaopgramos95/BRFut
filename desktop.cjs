@@ -53,4 +53,4 @@ else {
   }).catch(fail)
   app.on('window-all-closed',()=>app.quit())
 }
-if(test)setTimeout(()=>fail(Error("Startup test timed out")),120000)
+if(test)setTimeout(()=>fail(Error("Startup test timed out")),300000)

@@ -34,6 +34,12 @@ def _num(x) -> Optional[float]:
 _MODEL = None
 
 
+def restart_model():
+    """A new world is about to be read: every model rating is there to be handed out again."""
+    global _MODEL
+    _MODEL = None
+
+
 def model_rating(row: dict) -> Optional[float]:
     """Model rating for an unrated ledger row; namesakes in one club are served in file order."""
     global _MODEL

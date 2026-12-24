@@ -21,7 +21,7 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import quote, parse_qs, urlparse
 
-from .. import academy, commercial, scouting, u20, editor, faces, intl, market, messages, search, transfers, world
+from .. import academy, commercial, creator, scouting, u20, editor, faces, intl, market, messages, search, transfers, world
 from datetime import timedelta
 from .. import morale as _morale
 from ..competition import KnockoutStage, RoundRobinStage
@@ -253,6 +253,8 @@ class App:
             d.pop("wages", None)
         d["capacity"] = c.capacity
         d["mine"] = cid == g.user
+        from .. import honours as _hon             # its trophies, before and during the career (fm/honours.py)
+        d["honours"] = _hon.club(g, cid)
         from .. import fans as _fans
         d["fans"] = _fans.club_json(g, c)          # fan base: size and loyalty out of 5 (fm/fans.py)
         from .. import rivalry as _riv
@@ -387,7 +389,9 @@ class App:
         from .. import rivalry as _riv
         from . import history as _wh
         from .. import freestyle as _fs
+        from .. import secondteam as _st
         return {"fixture": self.fixture_json(f), "home": home, "date": g.date.isoformat(), "derby": self.derby_json(f),
+                "youth": _st.u20_plays(g, f),              # the user's U20 side plays it (fm/extras.py)
                 "referee": referees.json_for(g, g.comps.get(f.comp), f),
                 "history": _wh.prematch(g, f), "freestyle": _fs.json(g, g.comps.get(f.comp), f),
                 "opp": self.club_json(opp, True), "me": self.club_json(g.user, True),
@@ -710,6 +714,14 @@ class App:
             d = editor.club_json(self.base_world(), q["id"][0])
             d["sponsors"] = self.real_sponsors(q["id"][0])
             return d
+        if path == "/api/editor/options":
+            return creator.options(self.base_world())
+        if path == "/api/editor/created":
+            return creator.created(self.base_world())
+        if path == "/api/editor/player":
+            return creator.player_form(q["id"][0])
+        if path == "/api/editor/typical":
+            return creator.typical(q["pos"][0], float(q["rating"][0]), float((q.get("age") or ["25"])[0]))
         if path == "/api/editor/search":
             return [{"id": c.id, "name": c.name, "country": c.country, "badge": f"/img/badge?club={c.id}" if c.badge else None}
                     for c in search.clubs(self.base_world(), (q.get("q") or [""])[0])[:20]]
@@ -739,7 +751,7 @@ class App:
                 w = self.game.w if self.game else (self.world or self.base_world())
                 self.world = w
             hits = search.clubs(w, text)
-            return [{"id": c.id, "name": c.name, "country": c.country, "state": c.state,
+            return [{"id": c.id, "name": c.name, "country": c.country, "state": c.state, "city": c.city,
                      "players": len(c.player_ids), "strength": round(world.strength(w, c.id), 1)} for c in hits]
         if path == "/api/state":
             if not self.game:
@@ -798,6 +810,17 @@ class App:
             c = g.w.clubs.get(p.club_id)
             return dict(self.player_json(p), club={"name": c.name, "badge": f"/img/badge?club={c.id}" if c.badge else None,
                                                    "kit": kits_mod.to_json(c.kits["home"]) if "home" in c.kits else None} if c else None)
+        if path == "/api/numbers":         # who wears which number in the user's squad
+            from .. import numbers
+            return numbers.json(g)
+        if path == "/api/player/career":   # the Career page of a player's card (fm/careers.py)
+            from .. import careers
+            p = g.w.players.get(q["id"][0]) or u20.lookup(g, q["id"][0])
+            if p is None:
+                return {"error": "unknown player"}
+            d = careers.json(g, p)
+            d["names"] = {i: self.club_json(i) for i in d.pop("ids") + d.pop("nations")}
+            return d
         if path == "/api/training":        # the plan, the emphasis options of each focus, the style familiarity
             c = g.w.clubs[g.user]
             tr = c.training
@@ -938,7 +961,12 @@ class App:
             from .. import managers as _mg
             _mg.ensure(g)
             if path == "/api/manager":
-                return _mg.profile(g, (q.get("id") or [""])[0]) or {"error": "No such manager."}
+                d = _mg.profile(g, (q.get("id") or [""])[0])
+                if not d:
+                    return {"error": "No such manager."}
+                d["badges"] = {x["club"]: self.club_json(x["club"]) for x in d["career"]
+                               if x["club"] in g.w.clubs or x.get("national")}
+                return d
             if path == "/api/managers/rivals":
                 return _mg.rivals_json(g)
             return {"results": _mg.search(g, (q.get("q") or [""])[0])}
@@ -1062,7 +1090,8 @@ class App:
                 no = challenges.check(w, challenge.get("id"), body["club"], challenge.get("rival"))
                 if no:
                     return {"error": no}
-                body = dict(body, mode="rags" if challenge["id"] == "out-of-red" else "realism")
+                body = dict(body, mode=challenges.MODES.get(challenge["id"], "realism"))
+                changed = challenges.R.prepare(w, challenge["id"], body["club"])      # (a giant relegated: fm/rebuilds.py)
             self.game = Game(w, body["club"], seed=int(body.get("seed", 0)))
             legends.pad(self.game)
             women.pad(self.game)
@@ -1072,7 +1101,7 @@ class App:
             extras.setup(self.game, bool(body.get("extras")))
             self.game.freestyle = bool(body.get("freestyle"))   # Freestyle mode for the whole career (fm/freestyle.py)
             if challenge:
-                challenges.setup(self.game, challenge["id"], challenge.get("rival"))
+                challenges.setup(self.game, challenge["id"], challenge.get("rival"), changed)
             self.world = w
             self.last_match = None
             self._reload_base()
@@ -1089,6 +1118,28 @@ class App:
             return editor.save_club(self.base_world(), body)
         if path == "/api/editor/move":
             return editor.move_player(self.base_world(), body["player"], body["to"])
+        if path in ("/api/editor/preview", "/api/editor/player", "/api/editor/create"):
+            try:                                   # what the user still has to fill in comes back as a message
+                if path == "/api/editor/preview":
+                    return creator.preview(body)
+                if path == "/api/editor/player":
+                    return creator.save_player(self.base_world(), body)
+                return {"id": creator.create_club(self.base_world(), body)}
+            except ValueError as e:
+                return {"error": str(e)}
+        if path == "/api/editor/player/delete":
+            return creator.delete_player(self.base_world(), body["id"])
+        if path == "/api/editor/badge":
+            try:
+                creator.set_badge(self.base_world(), body["id"], body.get("badge") or "")
+            except ValueError as e:
+                return {"error": str(e)}
+            return editor.club_json(self.base_world(), body["id"])
+        if path == "/api/editor/club/delete":
+            creator.delete_club(body["id"])
+            with self.base_lock:
+                self.base = world.load()
+            return {"ok": True}
         if path == "/api/editor/reset":
             editor.reset_club(body["id"])
             with self.base_lock:
@@ -1147,8 +1198,12 @@ class App:
                     st["next"] = bool(body["next"])
                 mine = {c["id"] for c in secondteam.competitions(g)}
                 if isinstance(body.get("comps"), list):
+                    new = {k for k in body["comps"] if k in mine and k not in st["comps"]}
                     st["comps"] = [k for k in body["comps"] if k in mine]
-                if isinstance(body.get("u20comps"), list):   # optional tournaments the U20 side plays (fm/extras.py)
+                    from .. import extras                    # a competition goes to one of the two sides only
+                    if new and any(extras.user_u20(g, k) for k in new):
+                        extras.set_u20(g, [k for k in extras.state(g)["u20"] if k not in new], mine)
+                if isinstance(body.get("u20comps"), list):   # the competitions the U20 side plays (fm/extras.py)
                     from .. import extras
                     u = extras.set_u20(g, body["u20comps"], mine)
                     st["comps"] = [k for k in st["comps"] if k not in u]
@@ -1284,11 +1339,17 @@ class App:
             if body.get("watch") is not None:          # another match the user has open
                 out["watch"] = live.game_detail(g, int(body["watch"]))
             return out
-        if path.startswith("/api/live/") and path != "/api/live/finish":
+        if path.startswith("/api/live/") and path not in ("/api/live/finish", "/api/live/quick"):
             msg = live.live_action(g, path, body)
             return dict(live.live_json(g, lite=True), msg=msg)
-        if path == "/api/live/finish":
-            f = g.live_finish()
+        if path == "/api/live/quick" and g.next_user_fixture() is None:
+            r = season_step(g)
+            if g.next_user_fixture() is None:
+                return r
+        if path in ("/api/live/finish", "/api/live/quick"):      # quick: the match played out unseen
+            f = g.live_finish() if path == "/api/live/finish" else g.live_quick()
+            if f is None:
+                return {"error": "no match"}
             self.last_match = self.fixture_json(f)
             msg = replay.close(g)
             return {"match": self.last_match, "msg": msg} if msg else {"match": self.last_match}
@@ -1408,6 +1469,9 @@ class App:
             if msg:
                 r["stopped"] = messages.message_json(g, msg)
             return r
+        if path == "/api/number":          # a shirt number for one of his players (fm/numbers.py)
+            from .. import numbers
+            return numbers.choose(g, body.get("pid"), body.get("number"))
         if path == "/api/position":        # the manager moves one of his players to another position
             return editor.career_position(g, body["pid"], body["pos"])
         if path == "/api/academy/promote":
@@ -1465,6 +1529,8 @@ class App:
                 f = women.crests().get(q["club"][0])            # New game: a women's club of another world
                 return Path(f) if f else None
             return Path(c.badge) if c and c.badge else None
+        if path == "/img/own":                          # the Club editor: a picture the user gave (fm/creator.py)
+            return creator.own_picture((q.get("club") or [""])[0], (q.get("player") or [""])[0])
         if path == "/img/face":   # player photo, or the silhouette (fm/faces.py)
             p = (self.world or self.g().w).players.get(q["player"][0])
             return faces.image_for(p) if p else faces.silhouette_file()

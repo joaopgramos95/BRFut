@@ -27,7 +27,7 @@ function musicHold() {
   musicSend("pause");
 }
 function musicRelease() {
-  if (!musicHeld()) return;
+  if (!musicHeld() || (CELEB_ON && SND.on)) return;               // a title's celebration first (celebrate.js)
   sessionStorage.removeItem(MUSIC_HOLD);
   if (MUSIC.service) musicSend("next").then(() => setTimeout(() => { if (!musicHeld() && MUSIC.service) musicSend("play"); }, 1200)).catch(() => 0);
 }

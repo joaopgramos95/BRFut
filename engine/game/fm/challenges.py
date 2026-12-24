@@ -15,6 +15,9 @@ calendar year elsewhere. "Unbeaten" means no defeat over 90 or 120 minutes: a sh
 tournaments (fm/extras.py), friendlies and the titles of a league's stages (Taça Guanabara, ...) do not count, except
 the Apertura and Clausura where each is a national title of its own (TWO_A_YEAR).
 
+The rebuild challenges (back to back, basement to throne, relegated and bankrupt...) are in fm/rebuilds.py: their rows, their clubs
+and their rules. The difficulty of some of those follows the club chosen.
+
 A challenge won leaves a trophy on the main menu for good, whatever becomes of the save: record() writes it to
 saves/challenge_trophies.json. The career goes on after a win or a failure.
 """
@@ -27,7 +30,7 @@ import traceback
 import uuid
 from datetime import date, timedelta
 
-from . import challenge_data as D
+from . import challenge_data as D, rebuilds as R
 
 LEVELS = ("easy", "medium", "hard")
 MAIN_CONTINENTAL = {"CHAMPIONS": "UEFA", "LIBERTADORES": "CONMEBOL", "CONCACAF": "CONCACAF", "AFC": "AFC", "CAF": "CAF"}
@@ -164,6 +167,9 @@ _ROWS = [
 ]
 CATALOGUE = [dict(id=i, level=lv, title=t, trophy=tr, blurb=b, rules=r, limit=lim, free=fr)
              for i, lv, t, tr, b, r, lim, fr in _ROWS]
+CATALOGUE += [dict(id=i, level=lv, title=t, trophy=tr, blurb=b, rules=r, limit=lim, free=fr, rebuild=True,
+                   levels=R.levels(i)) for i, lv, t, tr, b, r, lim, fr in R.ROWS]
+MODES = {"out-of-red": "rags", "relegated-giant": "rags"}      # the career's start mode (fm/startmode.py); else realism
 BY_ID = {c["id"]: c for c in CATALOGUE}
 
 
@@ -246,6 +252,8 @@ def _pick(W, key: str, c: str):
     r, n = W.rank.get(c), W.size.get(c)
     nth = lambda i: "Strongest" if i == 1 else f"{_ord(i)} strongest"
     place = f"{nth(r)} squad of {n}" if r else ""
+    if key in R.IDS:
+        return R.pick(W, key, c, place)
     if key == "first-silver":
         return (place or "State championship only", []) if (r is None or r > 3) else None
     if key == "giant":
@@ -346,6 +354,7 @@ def eligible(w, key: str) -> list:
             me, lg = w.clubs[c], W.league.get(c) or W.state[c]
             out.append({"id": c, "name": me.name, "country": me.country, "state": me.state, "league": w.comps[lg].name,
                         "tier": W.tier(c), "strength": round(me.reputation, 1), "detail": got[0], "rivals": got[1],
+                        "level": R.level(W, key, c) if key in R.IDS else BY_ID[key]["level"],
                         "badge": f"/img/badge?club={c}" if me.badge else None})
         _CACHE[key] = out
     return _CACHE[key]
@@ -364,13 +373,16 @@ def check(w, key: str, club: str, rival: str | None = None) -> str | None:
 
 
 # ------------------------------------------------------------------------------------------------ the career
-def setup(g, key: str, rival: str | None = None):
-    """A new challenge career (server /api/new, after the Game is built and check() has passed)."""
+def setup(g, key: str, rival: str | None = None, info: dict | None = None):
+    """A new challenge career (server /api/new, after the Game is built and check() has passed). info: what
+    rebuilds.prepare changed in the world, if anything."""
     c = BY_ID[key]
+    row = next((x for x in eligible(g.w, key) if x["id"] == g.user), None)      # as listed when the club was chosen
     st = g.challenge = {"v": 1, "id": key, "uid": uuid.uuid4().hex, "club": g.user, "rival": None, "status": "active",
                         "year0": g.year, "started": g.date.isoformat(), "ended": None, "why": "", "seasons": [], "n": 0,
                         "best": 0, "lost": False, "met": 0, "titles": {}, "won": [], "squad0": [], "net": 0.0,
-                        "age": [0.0, 0.0], "due": None, "natseen": 0}
+                        "age": [0.0, 0.0], "due": None, "natseen": 0,
+                        "level": row["level"] if row else c["level"]}
     if key == "derby-king":
         st["rival"] = rival
     if key == "city-mayor":
@@ -378,8 +390,9 @@ def setup(g, key: str, rival: str | None = None):
         inside = {c for comp in g.comps.values() if comp.kind in ("league", "state") for c in comp.clubs}
         st["rivals"] = [x for x in ids if x in inside]
     st["squad0"] = list(g.w.clubs[g.user].player_ids)
+    more = R.setup(g, st, info or {}) if key in R.IDS else ""
     from . import messages
-    extra = f" The rival: {g.w.clubs[rival].name}." if st["rival"] else ""
+    extra = f" The rival: {g.w.clubs[st['rival']].name}." if st["rival"] else more
     if st.get("rivals"):
         extra = f" The rivals of {st['city']}: {_names(g, st['rivals'])}."
     messages.note(g, "history", f"{c['blurb']}{extra} " + " ".join(c["rules"]) + " Follow it on the Challenge tab.",
@@ -418,7 +431,7 @@ def _win(g, st, why: str):
     club = g.w.clubs.get(g.user or st["club"])
     celebrate.queue(g, f"CHALLENGE-{st['id']}", c["title"], c["trophy"],
                     f"/img/badge?club={club.id}" if club is not None and club.badge else None, big=True)
-    g.celebrations[-1].update(word="Challenge complete!", challenge=st["id"])
+    g.celebrations[-1].update(word="Challenge complete!", challenge=st["id"], level=st.get("level") or c["level"])
 
 
 def _fail(g, st, why: str):
@@ -506,6 +519,8 @@ def on_title(g, st, key: str, name: str, comp, winner: str):
     if cid == "city-mayor":
         if winner in [club] + st["rivals"] and _official(key, name, comp):
             st["titles"][winner] = st["titles"].get(winner, 0) + 1
+    if cid in R.B2B:
+        R.on_any_title(g, st, key, name, winner)
     if winner != g.user or not _official(key, name, comp):
         return
     if not BY_ID[cid]["free"] and winner != club:
@@ -516,7 +531,9 @@ def on_title(g, st, key: str, name: str, comp, winner: str):
     st["won"].append({"date": g.date.isoformat(), "year": g.year, "key": key, "name": name, "club": me.name,
                       "country": getattr(comp, "country", "") or me.country, "league": league, "conf": conf, "cup": cup})
     season = [t for t in st["won"] if t["year"] == g.year]
-    if cid == "first-silver":
+    if cid in R.IDS:
+        R.on_title(g, st, name, league, conf)
+    elif cid == "first-silver":
         _win(g, st, f"{me.name} have won the {name}.")
     elif cid == "breaking-spell" and conf:
         _win(g, st, f"The spell is broken: {me.name} are champions of {CONT_WORD[conf]} for the first time.")
@@ -575,7 +592,9 @@ def on_transfer(g, st, entry: dict):
     st["net"] += -fee if came else fee
     if not came or entry["pid"] in st["squad0"]:    # (a player who was already here on loan on day one)
         return
-    if st["id"] == "homegrown" and kind not in NOT_SIGNINGS:
+    if st["id"] in R.IDS and kind not in NOT_SIGNINGS:
+        R.on_signing(g, st, entry)
+    elif st["id"] == "homegrown" and kind not in NOT_SIGNINGS:
         _fail(g, st, f"You signed {entry['name']}.")
     elif st["id"] == "not-a-penny" and fee > 0:
         from .transfers import eur
@@ -656,6 +675,8 @@ def on_season(g, st, comps: dict, rankings: dict, label: str):
         row["text"] += f" · {st['met']} derb{'y' if st['met'] == 1 else 'ies'}" + (", beaten" if st["lost"] else "")
         if st["n"] >= 5:
             _win(g, st, f"Five seasons without losing to {g.w.clubs[st['rival']].name}: the derby is yours.")
+    elif cid in R.IDS:
+        R.on_season(g, st, comps, rankings, me, was, now, row)
     elif cid == "city-mayor":
         _city_season(g, st, comps, rankings, me, row)
     st["lost"], st["met"], st["age"] = False, 0, [0.0, 0.0]
@@ -726,6 +747,8 @@ def _progress(g, st) -> dict:
     out = {"value": None, "of": None, "text": ""}
     if cid == "fortress":
         out.update(value=n, of=FORTRESS, text=f"{n} home matches unbeaten")
+    elif cid in R.IDS:
+        out.update(R.progress(g, st))
     elif cid == "derby-king":
         now = "beaten this season: the count starts with the next one" if st["lost"] else \
             f"{st['met']} derb{'y' if st['met'] == 1 else 'ies'} this season, unbeaten" if st["met"] else \
@@ -781,6 +804,7 @@ def view(g) -> dict | None:
     clubs = lambda ids: [{"id": x, "name": g.w.clubs[x].name, "badge": f"/img/badge?club={x}" if g.w.clubs[x].badge
                           else None} for x in ids if x in g.w.clubs]
     out = {k: c[k] for k in ("id", "level", "title", "trophy", "blurb", "rules", "limit", "free")}
+    out["level"] = st.get("level") or c["level"]
     out.update(status=st["status"], why=st["why"], started=st["started"], ended=st["ended"], best=st["best"],
                club=clubs([st["club"]]), rivals=clubs([st["rival"]] if st["rival"] else st.get("rivals", [])),
                city=st.get("city"), seasons=[{k: s[k] for k in ("label", "text", "ok")} for s in st["seasons"]],
@@ -811,7 +835,7 @@ def record(folder, g):
     from . import jobs
     club = g.w.clubs.get(st.get("club_won") or st["club"])
     c = BY_ID[st["id"]]
-    have.append({"uid": st["uid"], "id": st["id"], "title": c["title"], "trophy": c["trophy"], "level": c["level"],
+    have.append({"uid": st["uid"], "id": st["id"], "title": c["title"], "trophy": c["trophy"], "level": st.get("level") or c["level"],
                  "club": club.name if club else "", "club_id": club.id if club else "",
                  "badge": f"/img/badge?club={club.id}" if club is not None and club.badge else None,
                  "manager": jobs.career(g).get("name") or "", "date": st["ended"], "why": st["why"]})

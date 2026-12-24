@@ -413,6 +413,7 @@ td.acts { white-space: nowrap; } td.acts button { margin-right: 4px; padding: 4p
 .pm-side img { width: 72px; height: 72px; object-fit: contain; }
 .pm-v { font-size: 22px; color: var(--muted); }
 .pm-go { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pm-play { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 button.big { font-size: 17px; padding: 10px 28px; }
 .pm-grid { margin: 14px 0; }
 .pm-form { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; } .pm-form b { margin-right: 8px; }
@@ -467,6 +468,13 @@ label.chk { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
 .mc-shelf { margin: 8px 0 4px; }
 .mc-seasons { width: 100%; margin: 8px 0 6px; }
 .mc-seasons td { vertical-align: top; }
+.num-btn { min-width: 34px; padding: 2px 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.num-ov { z-index: 1200; } .num-box { position: relative; width: min(720px, 94vw); max-height: 90vh; overflow: auto; padding: 20px 22px; }
+.num-box .pc-x { position: absolute; top: 10px; right: 12px; } .num-who { margin: 4px 0 12px; }
+.num-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+.num-grid button { min-width: 0; min-height: 46px; padding: 4px 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+.num-grid small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 400; }
+.num-grid .taken { opacity: .62; } .num-grid .taken:hover, .num-grid .taken:focus { opacity: 1; } .num-grid .on { background: var(--accent, #2e8b57); color: #fff; }
 .pc-pos { margin: 6px 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .pos-good { color: var(--accent); }
 
@@ -968,3 +976,36 @@ button .ic { width: 1.25em; height: 1.25em; }
 #song-card .sc-title { font-size: 16px; font-weight: 700; margin-top: 3px; line-height: 1.25; overflow-wrap: anywhere; }
 @keyframes songwave { 0% { transform: scaleY(.14); } 45% { transform: scaleY(.62); } 70% { transform: scaleY(.34); } 100% { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { #song-card { transition: opacity .9s; transform: translate(0, -50%); } #song-card .waves i { animation: none; transform: scaleY(.5); } }
+/* careers: a player's Career and Titles pages, and the managers' (careers.js) */
+.pc-tabs { margin: 10px 0 12px; }
+.pcard-wrap .pc-info { min-width: 0; }
+.cr-scroll { overflow-x: auto; }
+.cr-table { width: 100%; } .cr-table td, .cr-table th { padding: 6px 7px; vertical-align: top; } .cr-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cr-icons th { vertical-align: middle; } .cr-icons .cr-yellow { color: #e9b93a; } .cr-icons .cr-red { color: #e2553f; }
+.cr-total td { font-weight: 700; border-bottom: 2px solid var(--line); }
+.cr-club { display: inline-flex; align-items: center; gap: 6px; } .cr-club[data-club] { cursor: pointer; } .cr-club .crest { width: 20px; height: 20px; object-fit: contain; }
+.cr-unk { font-style: italic; color: var(--muted); font-weight: 400; } .cr-gap td { color: var(--muted); }
+.cr-cups { color: var(--gold, #c9962b); white-space: nowrap; } .cr-won { margin-top: 2px; color: var(--gold, #c9962b); }
+.cr-tclub h4 { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; }
+.cr-tlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 14px; }
+.cr-title { display: flex; align-items: center; gap: 8px; } .cr-title svg { flex: none; }
+
+/* Club editor: create a club or a player (creator.js) */
+.pcard-wrap.mk { display: block; max-width: 900px; } .pcard-wrap.mk.small-mk { max-width: 380px; } .mk h3 { margin: 0 0 12px; }
+.mk-top { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 22px; align-items: start; }
+.mk-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; } .mk-fields .wide { grid-column: 1 / -1; }
+.mk-fields label { display: grid; gap: 4px; font-size: 13px; align-content: start; } .mk-fields label[hidden] { display: none; }
+.mk-fields input:not([type=color]), .mk-fields select { width: 100%; min-width: 0; }
+.mk-picbox { display: grid; gap: 8px; justify-items: center; text-align: center; border-radius: 12px; } .mk-picbox.over { outline: 2px dashed var(--accent); outline-offset: 6px; }
+.mk-pic { width: 160px; height: 160px; border-radius: 12px; border: 1px dashed var(--muted); touch-action: none; } .mk-pic.pic-face { cursor: grab; }
+.mk-zoom { width: 160px; } .mk-picb { justify-content: center; }
+.mk-file { cursor: pointer; } .mk-file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mk-file span { display: inline-block; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); font-weight: 600; font-size: 13px; }
+.mk-file:hover span, .mk-file input:focus-visible + span { border-color: var(--accent); }
+.mk-ovr { text-align: center; margin-top: 12px; } .mk-ovr > b { display: block; font-size: 38px; line-height: 1.1; }
+.mk-six { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 2px 12px; font-size: 12px; margin-top: 6px; }
+.mk-alt { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; } .mk-alt .chip { cursor: pointer; border: 1px solid transparent; } .mk-alt .chip.on { background: var(--accent); color: var(--accent-ink, #fff); }
+.mk-ah { margin: 20px 0 8px; } .mk-ah h3 { margin: 0; } .mk .w3 { width: 64px; }
+.mk-a { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0; } .mk-a input { width: 62px; padding: 4px 6px; text-align: right; }
+.mk-foot { margin: 16px -22px -22px; position: sticky; bottom: -22px; background: var(--panel); padding: 12px 22px; border-top: 1px solid var(--line); z-index: 1; }
+@media (max-width: 640px) { .mk-top { grid-template-columns: 1fr; } }

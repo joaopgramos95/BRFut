@@ -118,6 +118,8 @@ class Player:
     legend: str = ""
     legend_nat: str = ""
     woman: bool = False               # a player of a women's club (fm/women.py)
+    seasons: Optional[list] = None    # his career, a row per year and club, and his titles (fm/careers.py)
+    honours: Optional[list] = None
 
     def hurt(self, days: int, year: int):
         """An injury of `days` days: keeps the longer of this and any current one, and logs it."""

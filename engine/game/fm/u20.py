@@ -298,6 +298,10 @@ def build(g, mid_season: bool = False):
         parent[comp.id] = "INTERCONTINENTAL"
     s["comps"], s["parent"], s["year"] = out, parent, g.year
     s["stats"], s["susp"] = {}, {}
+    for c in g.w.clubs.values():
+        for j in getattr(c, "academy", None) or ():      # cards in the first team's competitions (fm/extras.py)
+            j.pop("bans", None)
+            j.pop("cards", None)
 
 
 def _copinha(g, rng, mid_season: bool):
@@ -449,12 +453,15 @@ def allowed_pros(g, cid: str) -> list:
     return ps
 
 
-def ok(g):
-    """Who can play a U20 match today."""
-    susp = state(g)["susp"]
+def ok(g, comp=None, juniors=()):
+    """Who can play a U20 match today; with comp, a first-team competition the U20 side plays (fm/extras.py): its own
+    suspensions count there, the professionals' and the juniors' (juniors: the academy records)."""
+    susp = state(g)["susp"] if comp is None else {j["id"]: (j.get("bans") or {}).get(comp, 0) for j in juniors}
 
     def f(p):
         if p.injured_days or susp.get(p.id, 0):
+            return False
+        if comp is not None and p.id in g.w.players and p.ban_in(comp):
             return False
         if p.rating_source != "academy" or p.id in g.w.players:
             return p.energy >= PRO_MIN_ENERGY and p.last_played != g.date
@@ -483,15 +490,22 @@ def set_formation(g, formation: str):
     state(g)["tactic"]["formation"] = formation
 
 
-def side_lineup(g, cid: str, squad=None):
-    """The line-up of a club's U20 side: the U20 coach's choice (juniors and the professionals allowed), or the
-    user's own U20 line-up (fm/web/live.py: set_lineup with nat="u20")."""
+def side_lineup(g, cid: str, squad=None, comp=None):
+    """The line-up of a club's U20 side (comp: for a match of that first-team competition):
+    the U20 coach's choice (juniors and the professionals allowed), or the user's own U20 line-up (fm/web/live.py:
+    set_lineup with nat="u20"). Juniors who played for the club today already rest, when enough others can play."""
     from .engine import pick_lineup
     from .season import auto_tactic, user_lineup
     c = g.w.clubs[cid]
     juniors = [junior_player(g, c, j) for j in c.academy]
     auto_pool = juniors + allowed_pros(g, cid)
-    good = ok(g)
+    good = ok(g, comp, c.academy)
+    today = {j["id"] for j in c.academy if j.get("day") == g.date.isoformat()}
+    if today:
+        fresh = [p for p in auto_pool if p.id not in today and good(p)]
+        if len(fresh) >= 13 and any(p.position == "GK" for p in fresh):
+            can = good
+            good = lambda p: p.id not in today and can(p)
     if cid == g.user:
         tac = tactic(g, auto_pool)
     else:
@@ -507,7 +521,16 @@ def side_lineup(g, cid: str, squad=None):
 
 
 def lineup(g, squad):
-    return side_lineup(g, g.user, squad)
+    """The user's U20 line-up as its screen shows it; before a first-team match given to the U20 side, for that one."""
+    given = given_today(g)
+    return side_lineup(g, g.user, squad, comp=given.comp if given else None)
+
+
+def given_today(g):
+    """Today's first-team match, when the user gave its competition to the U20 side (fm/extras.py), or None."""
+    from . import secondteam
+    f = secondteam.next_fixture(g)
+    return f if f is not None and f.date == g.date and secondteam.u20_plays(g, f) else None
 
 
 # ---------------------------------------------------------------------------------------------- matches
@@ -958,6 +981,8 @@ def u20_json(g, server) -> dict:
                      "susp": s["susp"].get(p.id, 0), "why": why, "num": p.number,
                      "apps": st.get("apps", 0), "goals": st.get("goals", 0), "assists": st.get("assists", 0),
                      "avg": round(st["rating_sum"] / st["apps"], 2) if st.get("apps") else None})
+    from . import secondteam
+    pro = secondteam.status(g)
     nxt = next_fixture(g, any_mode=True)
     pro_days = {f.date for f in g.user_fixtures() if not f.played}
     mine = []
@@ -973,6 +998,7 @@ def u20_json(g, server) -> dict:
             "policies": list(POLICIES), "academy": len(c.academy), "academy_max": academy.ACADEMY_MAX["user"],
             "next": dict(server.fixture_json(nxt), clash=nxt.date in pro_days,
                          i_play=bool(s["manage"] and nxt.date not in pro_days)) if nxt else None,
+            "pro_comps": pro["second_comps"], "pro_next": pro["next_match"] if pro["u20_next"] else None,
             "comps": mine, "squad": rows, "fixtures": [server.fixture_json(f) for f in fixtures],
             "honours": sorted(honours, key=lambda h: -h["year"]),
             "seasons": sorted(s["archive"], reverse=True), "custom": bool(s["lineup"])}

@@ -428,6 +428,8 @@ def bank_titles(g):
             celebrate.title_won(g, key, name, g.comps[base_id(key)].kind, w)     # the board's message, the fireworks
         from . import challenges
         challenges.on_title(g, key, name, g.comps[base_id(key)], w)              # (fm/challenges.py)
+        from . import careers
+        careers.on_title(g, key, name, g.comps[base_id(key)], w)                 # the players' titles (fm/careers.py)
 
 
 def repair(g):

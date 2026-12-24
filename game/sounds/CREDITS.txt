@@ -12,5 +12,9 @@ batucada1                "230923_2550_FR_Batucada_in_public_garden.wav" by kevp8
 batucada2                "190921_0667_FR_Batucada.wav" by kevp888, CC BY 4.0, https://freesound.org/people/kevp888/sounds/485968/
 batucada3                "190921_0669_FR_Batucada.wav" by kevp888, CC BY 4.0, https://freesound.org/people/kevp888/sounds/485970/
                          all three slowed, put on an even beat, looped, and laid over the crowd of felix.blume's 611816 (above)
+title1                   a crowd singing "Campeones", a recording supplied by the owner of the game (Campeones.wav), cleaned up; its source and licence are not recorded here
+firework1, firework2, firework3, firework4
+                         "fireworks_final_sequence.wav" by afaict, CC0, https://freesound.org/people/afaict/sounds/58331/
+firework5, firework6     "Fireworks-2017-Finale.wav" by demichael, CC0, https://freesound.org/people/demichael/sounds/436488/
 
 https://creativecommons.org/licenses/by/3.0/  https://creativecommons.org/licenses/by/4.0/  https://creativecommons.org/publicdomain/zero/1.0/

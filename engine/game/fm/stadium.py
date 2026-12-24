@@ -431,11 +431,11 @@ def plain_place(name):
 
 
 def migrate(game):
-    """Older saves: stadium names and capacities from the data (world.load), the fans' mood."""
+    """Older saves: cities, stadium names and capacities from the data (world.load), the fans' mood."""
     from . import world
-    data = world.stadium_data()
+    data, cities = world.stadium_data(), world.club_cities()
     for cid, c in game.w.clubs.items():
-        c.city, c.stadium = plain_place(c.city), plain_place(c.stadium)
+        c.city, c.stadium = plain_place(c.city) or cities.get(cid), plain_place(c.stadium)
         if not c.stadium or not c.capacity:
             st = data.get(cid)
             if st:

@@ -250,6 +250,9 @@ def lineup_json(g, nat: bool = False) -> dict:
         extra = {"nat": False, "u20": True, "team": club_brief(g, g.user, True), "takers": dict(U.state(g)["takers"]),
                  "kit": kit(g.w.clubs[g.user], g), "custom": bool(ul), "fixed": False, "coach": U.coach(g),
                  "next": {"date": nxt.date.isoformat(), "comp": U.comp_name(g, nxt.comp)} if nxt else None}
+        given = U.given_today(g)             # a first-team match the U20 side plays today
+        if given:
+            extra["next"] = {"date": given.date.isoformat(), "comp": g.comps[given.comp].name}
     elif nat:
         team = NJ.state(g)["team"]
         nxt = g.next_national_fixture()

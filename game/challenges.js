@@ -30,9 +30,33 @@ Object.assign(trophyBook, {
   "CHALLENGE-long-shot": ["The Long Shot", "classic", "G", "500", "flute", "square", "wood", "player", "S", "", 1],
   "CHALLENGE-cup-dreams": ["The Cup of Dreams", "classic", "G", "CUP", "bowl", "scroll", "blue", "", "C", "N", 1.05],
   "CHALLENGE-kids": ["The Golden Cradle", "modern", "G", "U23", "cradle", "G", "wood", "C", 14, 1],
-  "CHALLENGE-anthem": ["The Anthem", "classic", "G", "WC", "urn", "ear", "green", "player", "G", "G", 1]
+  "CHALLENGE-anthem": ["The Anthem", "classic", "G", "WC", "urn", "ear", "green", "player", "G", "G", 1],
+  // the rebuilds (fm/rebuilds.py)
+  "CHALLENGE-back-to-back-20": ["The Twin Cups of Patience", "classic", "B", "×2", "urn", "high", "marble", "ball", "G", "E", 1],
+  "CHALLENGE-long-climb": ["The Ice Axe", "modern", "B", "↑", "spire", "S", "marble", "N", 12, 0.9],
+  "CHALLENGE-realistic": ["The Balance Sheet", "modern", "B", "50/50", "fork", "S", "wood", "E", 15, 0.95],
+  "CHALLENGE-back-to-back-10": ["The Twin Cups", "classic", "S", "×2", "urn", "swan", "blue", "ball", "G", "N", 1],
+  "CHALLENGE-low-20": ["The Basement Key", "modern", "S", "–1", "column", "S", "wood", "G", 15, 0.95],
+  "CHALLENGE-fallen-giant": ["The Dusted Crown", "classic", "S", "OLD", "slab", "scroll", "wood", "crown", "G", "", 1],
+  "CHALLENGE-little-brother": ["The Big Brother's Chair", "classic", "S", "No 2", "vase", "low", "red", "player", "G", "R", 0.95],
+  "CHALLENGE-one-per-nation": ["The Stamped Atlas", "modern", "S", "1×1", "sweep", "map", "blue", "G", 18, 0.95],
+  "CHALLENGE-a-to-z": ["The Dictionary", "classic", "S", "A–Z", "bowl", "square", "ebony", "", "G", "N", 1],
+  "CHALLENGE-compatriots": ["The Homeland Cup", "classic", "S", "HOME", "chalice", "ear", "green", "spire", "G", "E", 1],
+  "CHALLENGE-old-guard": ["The Grandfather Clock", "modern", "S", "30+", "pillars", "G", "wood", "W", 13, 1],
+  "CHALLENGE-back-to-back-5": ["The Twin Cups of Haste", "classic", "G", "×2", "urn", "horn", "red", "ball", "S", "R", 1],
+  "CHALLENGE-low-10": ["The Golden Lift", "modern", "G", "–1", "beams", "G", "steel", "S", 14, 0.95],
+  "CHALLENGE-speed-rebuild": ["The Stopwatch", "modern", "G", "3", "vessel", "S", "steel", "R", 17, 1],
+  "CHALLENGE-relegated-giant": ["The Phoenix", "modern", "G", "RISE", "flame", "G", "ebony", "R", 16, 1.05],
+  "CHALLENGE-sell-the-star": ["The Price Tag", "classic", "G", "SOLD", "flute", "curl", "red", "spire", "S", "", 1]
 });
-const chTrophy = (id, size) => trophySvg("cup", size, "gold", "CHALLENGE-" + id);
+// A challenge whose difficulty follows the club gives a trophy of that level's metal.
+const CH_METAL = { easy: "B", medium: "S", hard: "G" };
+const chTrophy = (id, size, level) => {
+  const base = trophyBook["CHALLENGE-" + id], key = `CHALLENGE-${id}@${level}`;
+  if (!base || !CH_METAL[level] || base[2] === CH_METAL[level]) return trophySvg("cup", size, "gold", "CHALLENGE-" + id);
+  trophyBook[key] ||= base.with(2, CH_METAL[level]);
+  return trophySvg("cup", size, "gold", key);
+};
 const chLevel = l => `<span class="ch-level ${l}" data-ctx="challenge">${CH_LEVELS[l]}</span>`;
 
 // The trophies won stay on this device even if the save is deleted; the page keeps its own copy for the browser version.
@@ -45,27 +69,30 @@ function chTrophies(list) {
   return all.sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 // "Derby King" with its club: one per trophy won
-const chShelf = won => `<div class="ch-shelf">${won.map(t => `<figure title="${esc(t.why || "")}">${chTrophy(t.id, 74)}
+const chShelf = won => `<div class="ch-shelf">${won.map(t => `<figure title="${esc(t.why || "")}">${chTrophy(t.id, 74, t.level)}
   <figcaption><b>${esc(t.trophy)}</b><span class="muted small">${esc([t.club, t.manager].filter(Boolean).join(" · "))}<br>${fmtDate(t.date)}</span></figcaption></figure>`).join("")}</div>`;
 
 let CH_LEVEL = "all";
+// "Easy to hard, by club": the challenges whose difficulty follows the club
+const chSpan = c => c.levels && c.levels.length > 1 ? `${CH_LEVELS[c.levels[0]]} to ${c.levels[c.levels.length - 1]}, by club` : "";
 async function challengesView(cur) {
   atHome(true);
   view.innerHTML = `<div class="card">${backHome}<p class="muted">Loading…</p></div>`;
   const D = await api("/api/challenges"), won = chTrophies(D.trophies);
   const times = id => won.filter(t => t.id === id).length;
   const draw = () => {
-    const shown = l => D.challenges.filter(c => c.level === l);
+    const only = CH_LEVEL === "rebuilds", all = D.challenges.filter(c => !only || c.rebuild);
+    const shown = l => all.filter(c => c.level === l), many = l => D.challenges.filter(c => c.level === l).length;
     const card = c => `<button class="ch-card${times(c.id) ? " won" : ""}" data-id="${c.id}">
       <span class="ch-cup">${chTrophy(c.id, 72)}</span>
       <span class="ch-body"><b>${esc(c.title)}</b><span class="ch-blurb">${esc(c.blurb)}</span>
-        <span class="ch-foot muted small">${times(c.id) ? `<span class="ch-done">Won${times(c.id) > 1 ? ` ${times(c.id)} times` : ""}</span> · ` : ""}${esc(c.trophy)}</span></span></button>`;
+        <span class="ch-foot muted small">${times(c.id) ? `<span class="ch-done">Won${times(c.id) > 1 ? ` ${times(c.id)} times` : ""}</span> · ` : ""}${esc(c.trophy)}${chSpan(c) ? `<br><span>${chSpan(c)}</span>` : ""}</span></span></button>`;
     view.innerHTML = `<div class="ch-page"><div class="card">${backHome}<h2>Challenges</h2>
       <p class="muted">A career built around one goal. Reach it and its trophy stays on the main menu for good: bronze for the easy ones, silver for medium, gold for hard.</p>
-      <div class="ch-filter" data-ctx="challenge" role="group" aria-label="Difficulty">${[["all", "All", D.challenges.length], ...D.levels.map(l => [l, CH_LEVELS[l], shown(l).length])]
+      <div class="ch-filter" data-ctx="challenge" role="group" aria-label="Difficulty">${[["all", "All", D.challenges.length], ...D.levels.map(l => [l, CH_LEVELS[l], many(l)]), ["rebuilds", "Rebuilds", D.challenges.filter(c => c.rebuild).length]]
         .map(([k, n, x]) => `<button data-l="${k}" class="${CH_LEVEL === k ? "on" : ""}" aria-pressed="${CH_LEVEL === k}">${n} <span>${x}</span></button>`).join("")}</div></div>
       ${won.length ? `<div class="card"><h3>Trophies won</h3>${chShelf(won)}</div>` : ""}
-      ${D.levels.filter(l => CH_LEVEL === "all" || CH_LEVEL === l).map(l => `<section class="ch-sec"><header>${chLevel(l)}</header>
+      ${D.levels.filter(l => only || CH_LEVEL === "all" || CH_LEVEL === l).map(l => `<section class="ch-sec"><header>${chLevel(l)}</header>
         <div class="ch-grid">${shown(l).map(card).join("")}</div></section>`).join("")}</div>`;
     view.querySelectorAll(".ch-filter button").forEach(b => b.onclick = () => { CH_LEVEL = b.dataset.l; draw(); });
     view.querySelectorAll(".ch-card").forEach(b => b.onclick = () => { window.scrollTo(0, 0); challengeView(cur, D.challenges.find(c => c.id === b.dataset.id)); });
@@ -77,7 +104,7 @@ const chFold = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g,
 async function challengeView(cur, c) {
   const used = JSON.parse(localStorage.getItem("brfut-managers") || "[]");
   view.innerHTML = `<div class="ch-page"><div class="card ch-head"><button class="linkbtn" id="ch-back">‹ Challenges</button>
-      <div class="ch-intro"><span class="ch-cup big">${chTrophy(c.id, 130)}</span><div>${chLevel(c.level)}<h2>${esc(c.title)}</h2><p>${esc(c.blurb)}</p>
+      <div class="ch-intro"><span class="ch-cup big">${chTrophy(c.id, 130)}</span><div>${(c.levels || [c.level]).map(chLevel).join(" ")}<h2>${esc(c.title)}</h2><p>${esc(c.blurb)}</p>
         <ul>${c.rules.map(r => `<li>${esc(r)}</li>`).join("")}
           <li>${c.free ? "The challenge follows you from club to club." : "Leaving the club, or being sacked, ends the challenge. The career goes on."}</li></ul>
         <p class="muted small">Trophy: ${esc(c.trophy)}</p></div></div></div>
@@ -89,21 +116,23 @@ async function challengeView(cur, c) {
   view.querySelectorAll(".ng-used").forEach(b => b.onclick = () => { $("#ch-name").value = b.dataset.n; });
   const all = await api("/api/challenges/clubs?id=" + encodeURIComponent(c.id));
   if (!$("#ch-clubs")) return;                       // left the page meanwhile
+  const lvls = Object.keys(CH_LEVELS).filter(l => all.some(x => x.level === l)), vary = (c.levels || []).length > 1;
   const by = {}; all.forEach(x => { by[x.country] = (by[x.country] || 0) + 1; });
   let shown = 48;
   $("#ch-clubs").innerHTML = `<div class="row"><input id="ch-q" placeholder="Search a club…" aria-label="Search a club"><select id="ch-country" aria-label="Country"><option value="">Every country (${all.length})</option>
-    ${Object.keys(by).sort().map(k => `<option value="${esc(k)}">${esc(k)} (${by[k]})</option>`).join("")}</select></div><div id="ch-list" class="cp-list"></div><p id="ch-more"></p>`;
+    ${Object.keys(by).sort().map(k => `<option value="${esc(k)}">${esc(k)} (${by[k]})</option>`).join("")}</select>${vary ? `<select id="ch-lv" aria-label="Difficulty" data-ctx="challenge"><option value="">Every difficulty</option>${lvls.map(l => `<option value="${l}">${CH_LEVELS[l]}</option>`).join("")}</select>` : ""}</div><div id="ch-list" class="cp-list"></div><p id="ch-more"></p>`;
   const draw = () => {
-    const q = chFold($("#ch-q").value.trim()), co = $("#ch-country").value;
-    const hits = all.filter(x => (!co || x.country === co) && (!q || chFold(x.name).includes(q)));
+    const q = chFold($("#ch-q").value.trim()), co = $("#ch-country").value, lv = vary ? $("#ch-lv").value : "";
+    const hits = all.filter(x => (!co || x.country === co) && (!lv || x.level === lv) && (!q || chFold(x.name).includes(q)));
     $("#ch-list").innerHTML = hits.slice(0, shown).map(x => `<button class="cp-club" data-id="${esc(x.id)}">${x.badge ? `<img src="${x.badge}" alt="" loading="lazy">` : `<span class="nobadge"></span>`}
-      <span class="cp-n">${esc(x.name)}</span><span class="muted small">${esc(x.league)}${x.detail ? `<br>${esc(x.detail)}` : ""}</span><span class="cp-act">Choose ›</span></button>`).join("")
+      <span class="cp-n"><span data-raw>${esc(x.name)}</span>${vary ? ` ${chLevel(x.level)}` : ""}</span><span class="muted small">${esc(x.league)}${x.detail ? `<br>${esc(x.detail)}` : ""}</span><span class="cp-act">Choose ›</span></button>`).join("")
       || '<p class="muted">No club here can take this challenge.</p>';
     $("#ch-more").innerHTML = hits.length > shown ? `<button class="linkbtn">Show ${Math.min(48, hits.length - shown)} more of ${hits.length}</button>` : "";
     if (hits.length > shown) $("#ch-more button").onclick = () => { shown += 48; draw(); };
     $("#ch-list").querySelectorAll(".cp-club").forEach(b => b.onclick = () => pick(all.find(x => x.id === b.dataset.id)));
   };
   $("#ch-q").oninput = $("#ch-country").onchange = () => { shown = 48; draw(); };
+  if (vary) $("#ch-lv").onchange = $("#ch-q").oninput;
   const pick = x => {
     const name = $("#ch-name").value.trim().replace(/\s+/g, " ");
     if (name.length < 2) { toast("Write the manager's name first."); $("#ch-name").scrollIntoView({ block: "center" }); return $("#ch-name").focus(); }
@@ -139,7 +168,7 @@ const chMeter = p => p.of ? `<div class="meter" role="progressbar" aria-valuemin
 function challengeCard() {
   const c = S.challenge;
   if (!c || c.status === "failed") return "";
-  return `<button class="card ch-home ${c.status}" onclick="show('challenge')"><span class="ch-cup">${chTrophy(c.id, 58)}</span><span class="ch-body">
+  return `<button class="card ch-home ${c.status}" onclick="show('challenge')"><span class="ch-cup">${chTrophy(c.id, 58, c.level)}</span><span class="ch-body">
     <span class="overline">Challenge${c.status === "won" ? " complete" : ""}</span><b>${esc(c.title)}</b>
     ${c.status === "won" ? `<span class="muted small">${esc(c.why)}</span>` : `${chMeter(c.progress)}<span class="muted small">${esc([c.progress.text || c.blurb, c.left].filter(Boolean).join(" · "))}</span>`}</span></button>`;
 }
@@ -147,7 +176,7 @@ function viewChallenge() {
   const c = S.challenge;
   if (!c) return show("club");
   const badge = x => `<span class="club">${x.badge ? `<img class="crest" src="${x.badge}" alt="">` : ""}${esc(x.name)}</span>`;
-  view.innerHTML = `<div class="ch-page"><div class="card ch-head"><div class="ch-intro"><span class="ch-cup big ${c.status}">${chTrophy(c.id, 130)}</span><div>
+  view.innerHTML = `<div class="ch-page"><div class="card ch-head"><div class="ch-intro"><span class="ch-cup big ${c.status}">${chTrophy(c.id, 130, c.level)}</span><div>
       ${chLevel(c.level)} <span class="ch-status ${c.status}">${CH_STATUS[c.status]}</span><h2>${esc(c.title)}</h2><p>${esc(c.blurb)}</p>
       ${c.status === "active" ? `<div class="ch-now">${chMeter(c.progress)}${c.progress.text ? `<b>${esc(c.progress.text)}</b>` : ""}${c.left ? `<span class="muted small">${esc(c.left)}</span>` : ""}</div>`
         : `<p><b>${esc(c.why)}</b> <span class="muted">${fmtDate(c.ended)}</span></p>`}

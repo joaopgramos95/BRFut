@@ -117,7 +117,7 @@ def load(ledger: Path = LEDGER, women: bool = False) -> World:
     for row in clubs_rows:
         w.clubs[row["key"]] = Club(
             id=row["key"], name=row["name"], country=row["country"], state=row["state"] or None,
-            city=row["city"] or None,
+            city=row["city"] or club_cities().get(row["key"]),
             colors=(_color(row.get("color"), "#dddddd"), _color(row.get("alt_color"), "#222222")),
             badge=_badge(manifest, row["key"], crests),
             stadium=row.get("stadium") or None)
@@ -131,6 +131,7 @@ def load(ledger: Path = LEDGER, women: bool = False) -> World:
             c.capacity = st.get("capacity") or c.capacity
 
     # players
+    ratings.restart_model()
     anchors = ratings.competition_anchors(player_rows)
     ea = attributes.load_ea_rows()
     estimator = attributes.Estimator(ea, women=women)
@@ -204,6 +205,18 @@ def load(ledger: Path = LEDGER, women: bool = False) -> World:
 
 
 _STADIUMS = None
+
+
+_CITIES = None
+
+
+def club_cities() -> dict:
+    """club key -> city, for the clubs whose ledger row has none (data/scope/club_cities.json)."""
+    global _CITIES
+    if _CITIES is None:
+        fn = Path(__file__).resolve().parents[2] / "data" / "scope" / "club_cities.json"
+        _CITIES = json.loads(fn.read_text(encoding="utf-8")) if fn.exists() else {}
+    return _CITIES
 
 
 def stadium_data() -> dict:

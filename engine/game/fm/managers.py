@@ -54,6 +54,7 @@ W_MEET, W_TIE, W_FINAL, W_RACE = 0.35, 0.9, 2.6, 2.0
 W_DRAMA = {"rout": 0.35, "late": 0.4, "comeback": 0.5, "pens": 0.3}
 DRAMA_MAX = 0.7
 COOL = 0.8
+ME = "me"                        # the user, in the pages (as in fm/mgrrank.py)
 RIVAL = 4.0                      # a rating from which the meetings are told as a rivalry
 
 
@@ -809,25 +810,65 @@ def _told_left(g, p, club, reason):
 def profile(g, mid: str) -> dict | None:
     from .web import server
     m = state(g)
+    if mid == ME:
+        return my_profile(g)
     p = m["people"].get(mid)
     if not p:
         return None
-    car = list(p["career"])
+    car = [dict(x) for x in p["career"]]
     if p["club"]:
         car.append({"club": p["club"], "name": g.w.clubs[p["club"]].name, "from": p["since"], "to": None,
                     "reason": "", "rec": list(p["rec"]), "current": True})
+    totals = _totals(car, p["titles"])
     h = m["h2h"].get(mid) or {"meet": [], "races": []}
     clubs = {c: g.w.clubs[c].name for c in {x["club"] for x in car} | {x[5] for x in h["meet"]} | {x[6] for x in h["meet"]}
              if c in g.w.clubs}
     return {"id": mid, "name": p["name"], "nat": p.get("nat"), "age": age(g, p), "rep": p["rep"],
             "retired": p.get("retired"), "club": p["club"], "club_name": clubs.get(p["club"]),
             "former_player": bool(p.get("pid")), "pid": p.get("pid"),
-            "career": list(reversed(car)), "titles": list(reversed(p["titles"])), "clubs": clubs,
+            "totals": totals, "career": list(reversed(car)), "titles": list(reversed(p["titles"])), "clubs": clubs,
             "record": record(g, mid), "rating": rating(g, mid),
             "meetings": [{"date": x[0], "comp": x[1], "round": x[2], "gf": x[3], "ga": x[4], "mine": x[5],
                           "his": x[6], "kind": x[7], "pens": x[8]} for x in reversed(h["meet"])],
             "races": [{"year": r[0], "comp": r[1], "gap": r[4], "won": r[2] == 1} for r in reversed(h["races"])],
             "play": _play(g, p)}
+
+
+def _totals(car: list, titles: list) -> dict:
+    """All his jobs together; and in each job (oldest first) the titles won in it, as "won"."""
+    rec = [sum(x["rec"][i] for x in car) for i in range(3)]
+    for x in car:
+        x["won"] = []
+    for t in titles:
+        jobs = [x for x in car if x["club"] == t["club"]]
+        y = str(t["year"])
+        job = next((x for x in jobs if x["from"] and x["from"][:4] <= y <= (x["to"] or "9999")[:4]), None)
+        if job is not None:
+            job["won"].append({"year": t["year"], "comp": t["comp"]})
+    return {"rec": rec, "played": sum(rec), "clubs": len({x["club"] for x in car}), "titles": len(titles)}
+
+
+def my_profile(g) -> dict:
+    """The user's own career as a manager, his clubs and his national teams, in the form of profile()."""
+    from . import history as H, jobs, natjob
+    m, s = jobs.career(g), natjob.state(g)
+    car = [{"club": x["club"], "name": x["name"], "from": x["from"], "to": x["to"], "reason": x.get("reason") or "",
+            "rec": list(x["record"]), "current": bool(x.get("current"))} for x in H._spells(g)]
+    nat = [dict(x) for x in s.get("history") or ()]
+    if s.get("team"):
+        n = natjob.mine(g)
+        nat.append({"team": s["team"], "name": n.name if n else s["team"], "from": s["since"], "to": None, "record": s["record"]})
+    car += [{"club": x["team"], "name": x["name"], "from": x["from"], "to": x["to"], "reason": x.get("reason") or "",
+             "rec": list(x["record"]), "current": x["to"] is None, "national": True} for x in nat]
+    car.sort(key=lambda x: (str(x["from"] or ""), bool(x.get("national"))))
+    titles = [{"year": t["year"], "comp": t["comp"], "club": t.get("club_id"), "club_name": t.get("club")}
+              for t in m.get("titles") or ()]
+    clubs = {x["club"]: x["name"] for x in car}
+    clubs.update({t["club"]: t["club_name"] for t in titles if t["club"] and t["club"] not in clubs})
+    return {"id": ME, "me": True, "name": m.get("name") or "You", "nat": None, "age": None, "rep": m["prestige"],
+            "retired": None, "club": g.user, "club_name": clubs.get(g.user), "former_player": False, "pid": None,
+            "totals": _totals(car, titles), "career": list(reversed(car)), "titles": list(reversed(titles)),
+            "clubs": clubs, "record": {"played": 0}, "rating": 0.0, "meetings": [], "races": [], "play": None}
 
 
 def _play(g, p):

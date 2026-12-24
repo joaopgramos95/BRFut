@@ -39,6 +39,8 @@ def move(game, pid: str, to_club: str, fee: float):
     src.money += fee
     dst.money -= fee
     p.club_id = to_club
+    from . import numbers
+    numbers.on_join(game, to_club, p)
     game.news.append(f"{game.date}: {p.name} moves from {src.name} to {dst.name} for €{fee:,.0f}.")
 
 

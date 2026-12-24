@@ -1,5 +1,6 @@
 // A title won (fm/celebrate.py): confetti, fireworks, and "Champions!" with the badge floating over the screen, then
 // fading away. Each title is celebrated once: the page remembers what it has played (localStorage). A click ends it.
+// A crowd celebrates and every firework bangs (sounds.js), unless the match sounds are off; the songs wait until it is over (music.js).
 
 const CELEB_KEY = "brfut-celebrated";
 let CELEB_ON = false;
@@ -12,7 +13,8 @@ function maybeCelebrate(list) {
   if (!todo.length) return;
   seen = seen.concat(todo.map(c => c.id)).slice(-60);
   try { localStorage.setItem(CELEB_KEY, JSON.stringify(seen)); } catch (e) {}
-  const run = i => { if (i < todo.length) celebrate(todo[i], () => run(i + 1)); };
+  if (SND.on) musicHold();
+  const run = i => { if (i < todo.length) celebrate(todo[i], () => run(i + 1)); else musicRelease(); };
   run(0);
 }
 
@@ -22,10 +24,11 @@ function celebrate(c, done) {
   const ov = document.createElement("div");
   ov.className = "celeb";
   ov.innerHTML = `<canvas></canvas><div class="celeb-card">
-      ${c.challenge ? `<div class="celeb-cup">${chTrophy(c.challenge, 190)}</div>` : c.badge ? `<img class="celeb-badge" src="${c.badge}" alt="">` : c.flag ? `<div class="celeb-flag">${flagImg(c.flag)}</div>` : ""}
+      ${c.challenge ? `<div class="celeb-cup">${chTrophy(c.challenge, 190, c.level)}</div>` : c.badge ? `<img class="celeb-badge" src="${c.badge}" alt="">` : c.flag ? `<div class="celeb-flag">${flagImg(c.flag)}</div>` : ""}
       <div class="celeb-word">${esc(c.word || "Champions!")}</div>
       <div class="celeb-comp">${esc(c.comp)}</div><div class="celeb-team">${esc(c.team)}</div></div>`;
   document.body.appendChild(ov);
+  const sound = sndTitle();
   const cv = ov.querySelector("canvas"), cx = cv.getContext("2d");
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   let W = 0, H = 0;
@@ -44,7 +47,7 @@ function celebrate(c, done) {
     w: rnd(6, 10), h: rnd(8, 14), a: rnd(0, 6.3), va: rnd(-0.2, 0.2), col: pick(COLORS), sway: rnd(0, 6.3) }); };
   const launch = () => rockets.push({ x: rnd(W * 0.12, W * 0.88), y: H, vx: rnd(-1.2, 1.2), vy: -rnd(H / 70, H / 52),
     col: pick(COLORS), fuse: rnd(0.28, 0.55) * H });
-  const burst = (x, y, col) => { const n = 70 + Math.floor(Math.random() * 40), two = Math.random() < 0.4 ? pick(COLORS) : col;
+  const burst = (x, y, col) => { sound.bang(x / W); const n = 70 + Math.floor(Math.random() * 40), two = Math.random() < 0.4 ? pick(COLORS) : col;
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + rnd(-0.05, 0.05), s = rnd(2.5, 8.5);
       sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, decay: rnd(0.011, 0.02), col: i % 2 ? col : two }); } };
   cannon(0, 1); cannon(W, -1);
@@ -76,7 +79,7 @@ function celebrate(c, done) {
       cx.save(); cx.translate(p.x, p.y); cx.rotate(p.a); cx.scale(1, Math.abs(Math.cos(p.sway * 0.7)) + 0.15);
       cx.fillStyle = p.col; cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); cx.restore();
     }
-    if (el > LIFE) ov.classList.add("out");
+    if (el > LIFE) { ov.classList.add("out"); sound.off(2.4); }
     if (el > LIFE + 900) return end();
     raf = requestAnimationFrame(frame);
   }
@@ -84,6 +87,6 @@ function celebrate(c, done) {
     cancelAnimationFrame(raf); removeEventListener("resize", size); ov.remove(); CELEB_ON = false;
     if (done) done();
   }
-  ov.onclick = () => { ov.classList.add("out"); setTimeout(end, 500); };
+  ov.onclick = () => { ov.classList.add("out"); sound.off(.8); setTimeout(end, 500); };
   raf = requestAnimationFrame(frame);
 }

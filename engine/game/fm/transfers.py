@@ -164,6 +164,8 @@ def _joined(g, club_id: str, pid: str):
     if pid not in c.player_ids:
         c.player_ids.append(pid)
     g.w.players[pid].club_id = club_id
+    from . import numbers
+    numbers.on_join(g, club_id, g.w.players[pid])
 
 
 def _log(g, p, src, dst, fee, kind):

@@ -49,12 +49,14 @@ async function womenTexts(n) {
 
 async function refresh() {
   S = await api("/api/state");
-  if (!S.live) musicRelease();                      // no match on: a song held back at kick-off plays again
-  if (!S.game) { I18N.women(0); return home(); }
+  if (!S.game) { musicRelease(); I18N.women(0); return home(); }
   await womenTexts(S.women);
   atHome(false);
   document.body.classList.toggle("haschallenge", !!S.challenge);       // the Challenge tab (challenges.js)
-  if (!S.live) maybeCelebrate(S.celebrate);           // a title won: confetti and fireworks (celebrate.js)
+  if (!S.live) {
+    maybeCelebrate(S.celebrate);                    // a title won: confetti and fireworks (celebrate.js)
+    musicRelease();                                 // no match on: a song held back at kick-off plays again, after the celebration
+  }
   OPT = OPT || await api("/api/options");
   if (S.unemployed && S.live && !LV) { LV = await api("/api/live"); SEEN_EVENTS = LV.match.events.length; drawLive(); return; }
   if (S.unemployed) return unemployedView();
@@ -288,10 +290,10 @@ async function viewSquad() {
   SQUAD_CACHE = sq;
   const A = ["pace", "shooting", "passing", "technique", "defending", "physical", "stamina", "aerial", "goalkeeping"];
   const ab = { pace: "PAC", shooting: "SHO", passing: "PAS", technique: "TEC", defending: "DEF", physical: "PHY", stamina: "STA", aerial: "AER", goalkeeping: "GK" };
-  view.innerHTML = `<div class="card scroll"><h3>Squad · ticked players are in the starting eleven (see Lineup)</h3><table><tr><th></th><th>Pos</th><th>Player</th><th class="num">Age</th>
+  view.innerHTML = `<div class="card scroll"><h3>Squad · ticked players are in the starting eleven (see Lineup)</h3><table><tr><th></th><th title="Shirt number: click one to change it">No.</th><th>Pos</th><th>Player</th><th class="num">Age</th>
     <th class="num">Rating</th><th class="num">Pot.</th><th class="num">Renown</th>${A.map(a => `<th class="num">${ab[a]}</th>`).join("")}
     <th class="num">Energy</th><th class="num" title="match sharpness: rises with minutes played, fades without them; sharp players play above their rating">Sharp</th><th class="num">Apps</th><th class="num">Gls</th><th class="num">Avg</th><th>Status</th></tr>` +
-    sq.map(p => `<tr><td><input type="checkbox" data-id="${esc(p.id)}" ${p.starter ? "checked" : ""}></td><td>${p.pos}</td>
+    sq.map(p => `<tr><td><input type="checkbox" data-id="${esc(p.id)}" ${p.starter ? "checked" : ""}></td><td><button class="num-btn" data-num="${esc(p.id)}" title="Change the shirt number">${p.num ?? "–"}</button></td><td>${p.pos}</td>
       <td><a class="pname" data-card="${esc(p.id)}">${esc(p.name)}</a> ${p.src === "model" ? '<span class="chip prov" title="no EA rating: estimated from the club\'s results and the player\'s place in the squad">est.</span>' : p.src === "provisional" ? '<span class="chip prov" title="rating is a placeholder">prov.</span>' : ""}</td>
       <td class="num">${p.age ?? "?"}</td><td class="num"><b>${p.rating}</b></td><td class="num">${p.potential}</td><td class="num">${p.renown}</td>
       ${A.map(a => `<td class="num">${p.attrs[a]}</td>`).join("")}<td class="num">${p.energy}</td><td class="num">${sharpTxt(p.sharp)}</td><td class="num">${p.apps}</td>
@@ -304,6 +306,8 @@ async function viewSquad() {
     SQ_CHAIN = SQ_CHAIN.catch(() => {}).then(async () => { LU = null; await squadToggle(c.dataset.id); })
       .finally(() => { if (--SQ_PENDING === 0 && TAB === "squad") viewSquad(); });
   });
+  view.querySelectorAll("[data-num]").forEach(b => b.onclick = () => { const p = sq.find(x => x.id === b.dataset.num);
+    numberPicker(p.id, p.name, p.num, r => { if (r.msg) toast(r.msg); viewSquad(); }); });
   $("#savestart").onclick = () => show("lineup");
   $("#clearstart").onclick = async () => { await api("/api/lineup/auto", {}); viewSquad(); };
 }

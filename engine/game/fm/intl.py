@@ -698,6 +698,8 @@ def finish(g, t: Tournament):
                            "runner_up": r.name if r else None, "host": t.host_label,
                            "finished": g.date.isoformat()})
     w.titles.append({"year": t.year, "comp": t.name})
+    from . import careers
+    careers.on_international_title(g, t, w)
     _release(g, t)
     from . import natjob
     natjob.tournament_over(g, t)

@@ -36,6 +36,8 @@ function u20Side(body, d) {
       <label class="u20-opt">First-team players under 20 in the U20 side <select id="u20-pros">${d.policies.map(k => `<option value="${k}" ${k === d.use_pros ? "selected" : ""}>${POL[k]}</option>`).join("")}</select></label>
       ${hint(`A first-team player who plays for the U20 side spends energy and can get injured like in any match: a U20 match on the eve of a first-team one costs him.
         Nobody plays both on the same day, nor a U20 match when tired (energy under 70). Your own U20 line-up may pick any of them.`)}
+      <h3 style="margin-top:14px">First-team competitions your U20 side plays${hint(U20_COMPS_HINT)}</h3>
+      <div class="row lu-fixed">${u20CompTicks(d.pro_comps)}</div>${d.pro_next ? `<div class="small">Next: ${esc(d.pro_next.comp)}, ${fmtDate(d.pro_next.date)}</div>` : ""}
       <h3 style="margin-top:14px">Next U20 match</h3><div>${nextTxt}</div></div>
     <div class="card"><h3>Competitions${hint("The U20 sides play their own national league, cup and (in Brazil) state championship, and the best of last season's U20 leagues meet in continental cups, for the same trophies as the first teams.")}</h3>${d.comps.length ? `<table class="mtable">${d.comps.map(c => `<tr>
         <td><div class="u20-cup">${trophySvg(c.kind === "continental" ? "big" : c.kind === "league" ? "plate" : c.kind === "state" ? "shield" : "cup", 30, c.champion ? "gold" : "silver", c.parent)}</div></td>
@@ -50,6 +52,7 @@ function u20Side(body, d) {
         <td class="num">${p.apps || ""}</td><td class="num">${p.goals || ""}</td><td class="num">${p.assists || ""}</td><td class="num">${p.avg ?? ""}</td></tr>`).join("")}</table></div></div>`;
   body.querySelectorAll('input[name="u20m"]').forEach(r => r.onchange = async () => {
     await api("/api/u20/settings", { manage: r.value === "1" }); S = await api("/api/state"); $("#btn-next").textContent = nextLabel(); viewU20(); });
+  body.querySelectorAll("[data-u20-comp]").forEach(c => c.onchange = async () => { await api("/api/lineup2/plan", { u20comps: u20CompsOn() }); viewU20(); });
   $("#u20-pros").onchange = async e => { await api("/api/u20/settings", { use_pros: e.target.value }); viewU20(); };
   body.querySelectorAll("[data-table]").forEach(a => a.onclick = e => { e.preventDefault(); TABLE_YEAR = null; viewU20("tables", a.dataset.table); });
 }

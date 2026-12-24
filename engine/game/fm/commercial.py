@@ -27,7 +27,8 @@ promotion by 1.5 * (prestige of the new league / 100)^2, and a relegation lowers
 left / 100)^1.5 times (the club's exposure / 60)^2, at most 1.5 (a big club going down is news, a small one is
 not: Premier League, exposure 60: -3.9). Over a season the world's titles and its relegations roughly balance;
 every season each reputation also drifts 12% back towards where it started, so nothing runs away. The tier decides which clubs
-a kit maker courts (KIT_NEED: a top-tier brand only well-exposed clubs) and the reputation what it pays. The makers in KIT_ANY_CLUB (Joma) court clubs of any size.
+a kit maker courts (KIT_NEED: a top-tier brand only well-exposed clubs) and the reputation what it pays.
+The makers in KIT_ANY_CLUB (Joma) court clubs of any size.
 """
 from __future__ import annotations
 

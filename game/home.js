@@ -31,7 +31,7 @@ async function home() {
     <div class="htiles">${tile("h-new", "plus", "New game", "Pick a club by country and league, or search")}
       ${tile("h-chal", "cup", "Challenges", "A career with one goal, easy, medium or hard")}
       ${tile("h-load", "folder", "Load game", `${d.saves.length} saved career${d.saves.length === 1 ? "" : "s"}`)}
-      ${tile("h-edit", "edit", "Club editor", "Names, stadiums, colours, kits, squads and ratings")}
+      ${tile("h-edit", "edit", "Club editor", "Clubs, kits, squads and ratings; create your own clubs and players")}
       ${tile("h-music", "note", "Music", MUSIC.service ? "Connected" : "FIFA classics while you play")}</div></div>`;
   if (!cur && d.resume) {
     const last = d.resume;
@@ -66,7 +66,7 @@ I18N.add("Download BRFut", {pt:"Baixar BRFut", es:"Descargar BRFut"});
 I18N.add("Other Linux distributions", {pt:"Outras distribuições Linux", es:"Otras distribuciones Linux"});
 
 function showDownloads() {
-  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.2/BRFut-1.0.2-";
+  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.3/BRFut-1.0.3-";
   const link = (name, file) => `<a href="${base}${file}" target="_blank" rel="noopener noreferrer">
     <span>${name}</span><b data-raw>${file.split(".").pop().toUpperCase()} ↓</b></a>`;
   const box = document.createElement("dialog");
@@ -153,7 +153,7 @@ function newGameView(cur, step = 1, pick = {}) {
   if (step === 1) {
     const used = JSON.parse(localStorage.getItem("brfut-managers") || "[]");
     view.innerHTML = `<div class="card ng-card">${backHome}<h2>New game</h2>
-      <p class="muted">Who is the manager? Their name is used in the news, the history and the autobiography.</p>
+      <p class="muted">Who is the manager? Their name is used in the news and the history.</p>
       <div class="row ng-name"><input id="ng-name" maxlength="40" placeholder="First name and surname" value="${esc(pick.name || "")}" autofocus>
         <button class="primary" id="ng-next">Next ▸</button></div>
       <div class="ng-who">${WHO.map(([k, t, sub]) => `<button class="ng-whob${(pick.women ? "women" : "men") === k ? " on" : ""}" data-w="${k}"><b>${t}</b><span class="muted small">${sub}</span></button>`).join("")}</div>
@@ -285,8 +285,10 @@ function loadView(cur, saves) {
 // ------------------------------------------------------------------------------- club editor
 function editorView() {
   atHome(true);
-  view.innerHTML = `<div class="card">${backHome}<h2>Club editor${hint("Changes are saved at once and apply to every <b>new game</b>; careers already in progress keep their clubs as they were.")}</h2>
-    <div id="picker"></div></div><div id="ed"></div>`;
+  view.innerHTML = `<div class="card">${backHome}<div class="row"><h2>Club editor${hint("Changes are saved at once and apply to every <b>new game</b>; careers already in progress keep their clubs as they were.")}</h2><div class="spacer"></div><button class="primary" id="ed-create">Create a club</button></div>
+    <div id="ed-own"></div><div id="picker"></div></div><div id="ed"></div>`;
+  $("#ed-create").onclick = () => clubForm(id => { drawCreated(); editClub(id); });
+  drawCreated();
   clubPicker($("#picker"), c => editClub(c.id), "Edit", { fresh: true });
 }
 
@@ -309,7 +311,7 @@ async function editClub(id) {
     const k = E.kits[curKit];
     $("#ed").innerHTML = `<div class="card edcard">
       <div class="row" style="gap:12px">${E.badge ? `<img src="${E.badge}" class="hcrest" alt="">` : ""}<h2 style="margin:0">${esc(E.name)}</h2>
-        <span class="muted">${esc(E.country)}${E.state ? " · " + esc(E.state) : ""}</span>${E.edited ? '<span class="chip">edited</span>' : ""}
+        <span class="muted">${esc(E.country)}${E.state ? " · " + esc(E.state) : ""}</span>${E.created ? '<span class="chip">created by you</span><button class="linkbtn" id="ed-badge">Change the badge…</button><button class="linkbtn" id="ed-del">Delete this club…</button>' : E.edited ? '<span class="chip">edited</span>' : ""}
         <div class="spacer"></div><span class="muted small" id="ed-msg">${msg || ""}</span><button id="ed-reset">Undo all edits of this club</button><button class="primary" id="ed-save">Save changes</button></div>
       <div class="edgrid">
         <div><h3>Club</h3>
@@ -325,9 +327,13 @@ async function editClub(id) {
             <label>Pattern <select data-f="pattern">${patterns.map(p => patternOption(p, k.pattern)).join("")}</select></label>
             ${emblemSelect(k)}</div></div>${logoPanelHtml(logos.concat(emblemLogo(k)))}</div>
       </div>
-      <h3>Squad <span class="muted small">${E.players.length} players · a new overall moves all the player's attributes by the same amount</span></h3>
+      <div class="row"><h3>Squad <span class="muted small">${E.players.length} players · a new overall moves all the player's attributes by the same amount</span></h3>
+        <div class="spacer"></div><button class="primary" id="ed-newp">Create a player</button></div>
       <table class="edsquad"><tr><th>Pos</th><th>Name</th><th class="num">No.</th><th class="num">Age</th><th class="num">Overall</th><th></th></tr>
-      ${E.players.map((p, i) => `<tr class="${p.edited ? "edited" : ""}"><td><select data-p="${i}" data-f="pos">${E.positions.map(x => `<option ${x === p.pos ? "selected" : ""}>${x}</option>`).join("")}</select></td>
+      ${E.players.map((p, i) => p.created ? `<tr class="edited"><td>${p.pos}</td>
+        <td><b>${esc(p.name)}</b> <span class="muted small">${esc(p.nat || "")}</span> <span class="chip">created by you</span></td>
+        <td class="num">${p.num ?? ""}</td><td class="num">${p.age ?? ""}</td><td class="num">${p.rating}</td>
+        <td><button class="linkbtn" data-ch="${i}">Change…</button> <button class="linkbtn" data-mv="${i}">Move to another club…</button> <button class="linkbtn" data-rmp="${i}">Delete</button></td></tr>` : `<tr class="${p.edited ? "edited" : ""}"><td><select data-p="${i}" data-f="pos">${E.positions.map(x => `<option ${x === p.pos ? "selected" : ""}>${x}</option>`).join("")}</select></td>
         <td><input data-p="${i}" data-f="name" value="${esc(p.name)}"> <span class="muted small">${esc(p.nat || "")}</span></td>
         <td class="num"><input data-p="${i}" data-f="number" type="number" min="1" max="99" value="${p.num ?? ""}" class="w3"></td>
         <td class="num"><input data-p="${i}" data-f="age" type="number" min="15" max="45" value="${p.age ?? ""}" class="w3"></td>
@@ -345,6 +351,10 @@ async function editClub(id) {
     $("#ed").querySelectorAll("[data-p]").forEach(x => x.oninput = () => { const p = E.players[+x.dataset.p];
       p[x.dataset.f === "number" ? "num" : x.dataset.f] = x.value; p.changed = true; });
     $("#ed").querySelectorAll("[data-mv]").forEach(b => b.onclick = () => movePlayer(E, E.players[+b.dataset.mv]));
+    $("#ed").querySelectorAll("[data-ch]").forEach(b => b.onclick = () => playerForm(E, E.players[+b.dataset.ch].id));
+    $("#ed").querySelectorAll("[data-rmp]").forEach(b => b.onclick = () => deleteCreated(E, E.players[+b.dataset.rmp]));
+    $("#ed-newp").onclick = () => playerForm(E);
+    if (E.created) { $("#ed-badge").onclick = () => badgeForm(E); $("#ed-del").onclick = () => deleteClub(E); }
     $("#ed-save").onclick = async () => {
       const body = { id: E.id, name: E.name, city: E.city, stadium: E.stadium, capacity: E.capacity, colors: E.colors,
         players: E.players.filter(p => p.changed).map(p => ({ id: p.id, name: p.name, number: p.num, age: p.age, pos: p.pos, rating: p.rating })) };
@@ -352,7 +362,7 @@ async function editClub(id) {
       const r = await api("/api/editor/save", body);
       Object.assign(E, r); E.kitsChanged = false; draw("Saved. New games will use these changes.");
     };
-    $("#ed-reset").onclick = async () => { if (!confirm(`Undo every edit of ${E.name} and its players?`)) return;
+    $("#ed-reset").onclick = async () => { if (!confirm(`Undo every edit of ${E.name} and its players? Players you created stay.`)) return;
       await busy("Reloading the original data…", async () => { Object.assign(E, await api("/api/editor/reset", { id: E.id })); E.kitsChanged = false; }); draw("Back to the original data."); };
   };
   draw();
