@@ -235,7 +235,7 @@ function logoMarkup(fid, k, slot, url, name, x, y, w, h, fab) {
   if (url && (res || !e)) {
     const img = `<image href="${escapeXml(res ? res.src : url)}" x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" filter="url(#${fid})"/>`;
     const thin = Math.max(.25, h / 40).toFixed(2);
-    if (res && res.mono) {
+    if (res && (res.mono || (OPTIONAL_PRINTS.has(slot) && k.logo_colors?.[slot]))) {
       const col = logoColour(k, slot, res, fab);
       const ring = fab.mixed ? outline(thin, Math.abs(luma(col) - 128) > 60 && luma(col) > 128 ? "#111111" : "#ffffff") : "";
       return `<defs><filter id="${fid}" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
@@ -338,6 +338,7 @@ function kitCrest(id, k, url) {
 function escapeXml(s) { return String(s).replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c])); }
 
 // where each print sits (x, y, width, height, and the kit part that is its fabric when it is not the shirt's chest)
+const OPTIONAL_PRINTS = new Set(["shoulder","hem","side","nape","shorts_back","socks"]);
 const LOGO_SLOTS = { supplier: [51, 26, 15, 10], sponsor: [73, 56, 55, 19], back: [73, 27, 52, 13],
                      sleeve: [126, 34, 17, 9, "sleeves"], shorts: [97, 179, 24, 11, "shorts"],
                      shoulder: [46, 11, 19, 7], hem: [73, 112, 38, 9], side: [109, 92, 24, 7], nape: [73, 12, 24, 6],
@@ -347,7 +348,7 @@ async function logoChoice(k, slot, url) {
   const res = url ? await logoAnalysis(url) : null;
   const [x, y, w, h, part] = LOGO_SLOTS[slot];
   const fab = fabricUnder(k, x, y, w, h, part ? k[part] : null);
-  return { mono: !res || res.mono, colour: logoColour(k, slot, res, fab), chosen: !!(k.logo_colors && k.logo_colors[slot]) };
+  return { mono: OPTIONAL_PRINTS.has(slot) || !res || res.mono, colour: logoColour(k, slot, res, fab), chosen: !!(k.logo_colors && k.logo_colors[slot]) };
 }
 
 const logoCount = url => +(((url || "").match(/[?&]n=(\d+)/) || [])[1] || 1);
@@ -376,7 +377,7 @@ function logoPanelHtml(logos) {
       ${logoCount(url) > 1 ? `<span class="logo-vers"><small>Which logo</small>${Array.from({ length: logoCount(url) }, (_, v) => `<button type="button" data-lver="${slot}" data-v="${v}"
         aria-label="Logo ${v + 1}"><img src="${escapeXml(url)}${v ? "&amp;v=" + v : ""}" alt=""></button>`).join("")}</span>` : ""}</div>`).join("")}
     <p class="small">${hint(`Drag the crest or a logo on the shirt to move it; the slider sets its size. Single-colour logos and names take any colour (Auto: their own colour where it
-      stands out on the fabric, otherwise white or black); multicoloured logos are printed as they are, with a thin outline.`)} <span class="muted">How to place the logos</span></p></div>`;
+      stands out on the fabric, otherwise white or black); multicoloured logos are printed as they are, with a thin outline.`)} <span class="muted">How to place the logos</span> <span class="muted">Optional sponsors can also be recoloured. Auto restores the original logo.</span></p></div>`;
 }
 function wireLogoPanel(root, k, logos, redraw, alive = () => true) {
   const ctl = () => logos.forEach(async ([slot, , name, url0]) => {

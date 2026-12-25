@@ -62,6 +62,10 @@
     if(I18N.t('Monday')!==({pt:'Segunda-feira',es:'Lunes',en:'Monday'})[lang]) throw Error('Weekday translation')
   }
   console.log('Verified training, prizes, 2D view and language switching')
+  const month = await api('/api/calendar?month=3')
+  if(month.days.length!==31 || !month.days[0].date.endsWith('-03-01')) throw Error('Calendar month missing')
+  if(!el('#game-nav') || !el('[data-tab="natcall"]') || !prizeArt({n:"Ballon d'Or"}).includes('#br-aw-a')) throw Error('Navigation or prize artwork missing')
+  console.log('Verified calendar, navigation and award artwork')
   const answer=window.prompt('Save name','career')
   el('dialog input').value='Smoke'
   el('dialog button.primary').click()

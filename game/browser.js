@@ -1,4 +1,4 @@
-const engineWorker = new Worker('/runtime.js?v=edb44f6e3a6e')
+const engineWorker = new Worker('/runtime.js?v=e96afcafd382')
 const requests = new Map()
 let seq=0,clubBadges={}
 const bootBadge=fetch('/badges.json?v=6fdb47b7e142').then(r=>r.json()).then(map=>clubBadges=map)

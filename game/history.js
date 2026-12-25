@@ -74,7 +74,7 @@ async function histFame(body) {
         <tr class="muted small"><th></th><th class="num">goals for you</th><th class="num" title="seasons as a regular, as far as the players' records reach back">seasons</th><th>at</th></tr>
         ${d.greatest.map((p, i) => `<tr><td>${i + 1}. ${p.pid ? `<a class="pname" data-card="${esc(p.pid)}">${esc(p.name)}</a>` : esc(p.name)} <span class="muted small">${esc(p.pos)}</span>${p.with_you ? ' <span class="chip">with you</span>' : ""}</td>
           <td class="num">${p.goals}</td><td class="num">${p.regular || ""}</td><td class="muted small">${p.clubs.map(esc).join(", ")}</td></tr>`).join("")}</table></div>
-      <div class="card"><h3>Best signings</h3><table class="mtable">
+      <div class="card best-signings"><h3>Best signings</h3><table class="mtable">
         ${d.signings.map(s => `<tr><td><a class="pname" data-card="${esc(s.pid)}">${esc(s.name)}</a> <span class="muted small">${esc(s.pos)}</span></td>
           <td class="muted small">${esc(s.from)} → ${esc(s.club)}, ${s.year}</td><td class="num muted small">${s.fee ? "€" + (s.fee / 1e6).toFixed(1) + "m" : ""}</td><td class="num">${s.seasons} season${s.seasons > 1 ? "s" : ""}</td></tr>`).join("") || '<tr><td class="muted">None yet.</td></tr>'}</table></div>
     </div>` : '<p class="muted">Your record starts with your first match.</p>';
@@ -246,8 +246,11 @@ function teamPage(d) {
   const c = d.compare;
   return `<div class="card team-page">
     <h3>${esc(d.name)}</h3>
-    <p class="muted">${d.manager ? `Under ${esc(d.manager)}. ` : ""}${r.played} matches: ${r.won} won, ${r.drawn} drawn, ${r.lost} lost (${pct}%), goals ${r.gf}–${r.ga}.
-      ${d.internationals ? `${d.internationals} of its ${d.members} players have played for their country.` : ""}</p>
+    <p class="muted">${d.manager ? `<span>Under ${esc(d.manager)}.</span> ` : ""}<span data-raw>${esc({
+      pt: `${r.played} jogos: ${r.won} vitórias, ${r.drawn} empates, ${r.lost} derrotas (${pct}%), gols ${r.gf}–${r.ga}.`,
+      es: `${r.played} partidos: ${r.won} ganados, ${r.drawn} empatados, ${r.lost} perdidos (${pct}%), goles ${r.gf}–${r.ga}.`
+    }[I18N.lang] || `${r.played} matches: ${r.won} won, ${r.drawn} drawn, ${r.lost} lost (${pct}%), goals ${r.gf}–${r.ga}.`)}</span>
+      ${d.internationals ? `<span>${d.internationals} of its ${d.members} players have played for their country.</span>` : ""}</p>
     <div class="grid tm-grid">
       <div><h4>The eleven ${d.shape ? `<span class="muted small">· ${esc(d.shape)}, the most-used players</span>` : ""}</h4>
         ${d.lineups_known ? lines : '<p class="muted small">The line-ups of these seasons were not recorded: the players\' records reach back seven seasons.</p>'}

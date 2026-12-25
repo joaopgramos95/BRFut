@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/match2d/match2d.css?v=6813c84edf66">
 <link rel="stylesheet" href="/night.css?v=a0fccadc9b25" media="screen">
 <link rel="stylesheet" href="/plus.css?v=5a76d2e8919c">
+<link rel="stylesheet" href="/finish.css?v=f8e9fd1cded2">
 <style>
   #kickoff { position:fixed; inset:0; z-index:10000; width:100%; margin:0; height:100%; overflow:hidden; background:#001416 url(/night.jpg) center top / 100% 100% no-repeat; color:white; font-family:"Avenir Next",system-ui,sans-serif }
   #kickoff canvas,#kickoff #hud { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
@@ -345,6 +346,7 @@ window.brfutSplash={
   <button id="btn-next" class="primary">Next match ▸</button>
   <div id="lang" data-raw></div>
 </header>
+<div id="game-nav">
 <nav id="groups" aria-label="Game sections">
   <button data-group="pitch">On the pitch</button>
   <button data-group="youth">Academy &amp; Scouts</button>
@@ -356,6 +358,7 @@ window.brfutSplash={
   <button data-tab="lineup" data-g="pitch">Lineup</button>
   <button data-tab="lineup2" data-g="pitch">Second team</button>
   <button data-tab="natlineup" data-g="pitch">National team</button>
+  <button data-tab="natcall" data-g="pitch">Call-ups</button>
   <button data-tab="squad" data-g="pitch">Squad</button>
   <button data-tab="tactics" data-g="pitch">Tactics</button>
   <button data-tab="training" data-g="pitch">Training</button>
@@ -389,6 +392,7 @@ window.brfutSplash={
   <button data-tab="jobs" data-g="office">Jobs</button>
   <button data-tab="challenge" data-g="office">Challenge</button>
 </nav>
+</div>
 <main id="view" inert><div class="home"><div class="hero"><div class="overline">Football manager</div><h1><span>BR</span>Fut</h1><p role="status" id="launch">Starting BRFut…</p></div><progress aria-label="Starting game"></progress></div></main>
 <div id="overlay" hidden><div class="spinner"></div><div id="overlay-text" role="status">Simulating…</div></div>
 <script src="/icons.js?v=4ccb6a14cde7"></script>
@@ -402,25 +406,25 @@ window.brfutSplash={
 <script>I18N.start();</script>
 <script src="/progress.js?v=e2775222acf5"></script>
 <script src="/voice.js?v=7c69c7695304"></script>
-<script src="/browser.js?v=b6c211313c12"></script>
-<script src="/kit.js?v=52591b37b3f5"></script>
+<script src="/browser.js?v=1952cccc669d"></script>
+<script src="/kit.js?v=45bca56ba5b7"></script>
 <script src="/match2d/movement.js?v=27611005ea69"></script>
 <script src="/match2d/draw.js?v=456c3fbbca24"></script>
 <script src="/match2d/words.js?v=1af38cbcd580"></script>
 <script src="/match2d/live2d.js?v=130732a0efaa"></script>
-<script src="/live.js?v=32757ee5784d"></script>
-<script src="/career.js?v=29952fbb6912"></script>
+<script src="/live.js?v=49791e70555f"></script>
+<script src="/career.js?v=eaba0e43d709"></script>
 <script src="/trophies.js?v=cae4d6c350ba"></script>
-<script src="/world.js?v=80120fad16c6"></script>
+<script src="/world.js?v=6531e735e116"></script>
 <script src="/academy.js?v=dc0629ae8f69"></script>
 <script src="/scouting.js?v=47001da21ab3"></script>
-<script src="/u20.js?v=f8da509b1247"></script>
+<script src="/u20.js?v=975e75589327"></script>
 <script src="/referees.js?v=76b9bc38e6b1"></script>
 <script src="/rivalries.js?v=4535b448a0fb"></script>
 <script src="/challenges.js?v=b01902fc215b"></script>
 <script src="/music-web.js?v=f424d9dc2d5a"></script>
 <script src="/sounds.js?v=3c41ab1d5877"></script>
-<script src="/home.js?v=10144e61028c"></script>
+<script src="/home.js?v=8b301bf08c70"></script>
 <script src="/creator.js?v=338f136b1aaa"></script>
 <script src="/playersearch.js?v=c068159fff5c"></script>
 <script src="/clubs.js?v=920977c25d5b"></script>
@@ -428,19 +432,21 @@ window.brfutSplash={
 <script src="/prematch.js?v=9dc482c012cc"></script>
 <script src="/stadium.js?v=1ee4c7d3a357"></script>
 <script src="/sponsors.js?v=6cde9934b917"></script>
-<script src="/calendar.js?v=186fb1cf4964"></script>
-<script src="/messages.js?v=732a9b689b1e"></script>
-<script src="/history.js?v=228ab67c3189"></script>
-<script src="/awards.js?v=4bd416b9fa8c"></script>
+<script src="/display.js?v=d20856231891"></script>
+<script src="/calendar.js?v=c94234b9cbca"></script>
+<script src="/messages.js?v=dd97e5d685e8"></script>
+<script src="/history.js?v=5eac83b216de"></script>
+<script src="/prize-art.js?v=7073f357f10a"></script>
+<script src="/awards.js?v=bcd17b8b4f69"></script>
 <script src="/careers.js?v=7a571f2a88e0"></script>
 <script src="/numbers.js?v=5aa21c9180c0"></script>
 <script src="/celebrate.js?v=ddb04365822f"></script>
-<script src="/board.js?v=f04bf7f39559"></script>
+<script src="/board.js?v=d4106fc29c4a"></script>
 <script src="/dressing.js?v=eca8929acfec"></script>
 <script src="/camp.js?v=09337b9de0df"></script>
 <script src="/deals.js?v=9538ce8d9258"></script>
-<script src="/money.js?v=8f6b2716156b"></script>
-<script src="/world2.js?v=04973ee8483f"></script>
-<script src="/app.js?v=55549cb6ddaf"></script>
+<script src="/money.js?v=2eb43af4f167"></script>
+<script src="/world2.js?v=fa4dcf346f3d"></script>
+<script src="/app.js?v=ce1e38eec468"></script>
 </body>
 </html>

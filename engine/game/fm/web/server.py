@@ -969,7 +969,7 @@ class App:
             return trophies.intl_json(g)
         if path == "/api/calendar":
             from .calendar import calendar_json
-            return calendar_json(self, g, int((q.get("days") or ["15"])[0]))
+            return calendar_json(self, g, int((q.get("days") or ["15"])[0]), int(q["month"][0]) if q.get("month") else None)
         if path == "/api/mycareer":
             from .mycareer import career_json
             from .. import awards, jobs as _jobs

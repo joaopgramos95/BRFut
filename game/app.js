@@ -147,7 +147,7 @@ function show(tab) {
   if (LV) { pause(); document.body.classList.remove("inlive"); LV = null; PANEL = false; }
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   ({ club: viewClub, challenge: () => viewChallenge(), squad: viewSquad, tactics: viewTactics, training: viewTraining, sponsors: viewSponsors, stadium: () => viewStadium(),
-     kits: () => viewKits(), tables: () => viewTables(), fixtures: () => viewFixtures(), market: viewMarket, lineup: viewLineup, lineup2: viewLineup, natlineup: viewLineup, jobs: () => viewJobs(),
+     kits: () => viewKits(), tables: () => viewTables(), fixtures: () => viewFixtures(), market: viewMarket, lineup: viewLineup, lineup2: viewLineup, natlineup: viewLineup, natcall: () => viewCallups(), jobs: () => viewJobs(),
      world: viewWorld, referees: () => viewReferees(), trophies: viewTrophies, awards: () => viewAwards(), inbox: () => viewInbox(), mycareer: viewMyCareer, history: () => viewHistory(), calendar: () => viewCalendar(), academy: viewAcademy, u20: () => viewU20(), rivalries: () => viewRivalries(), scouting: viewScouting, clubs: () => { CLUB_BACK = null; viewClubs(); }, fans: () => viewFanRanking(), room: () => viewRoom(), staff: () => viewStaff(), members: () => viewMembers(), partners: () => viewPartners(), roundup: () => viewRoundup(), money: () => viewMoney(), vision: () => viewVision(), deadline: () => viewDeadline(), prematch: viewPrematch })[tab]();
 }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => show(b.dataset.tab));
@@ -236,7 +236,7 @@ function viewClub() {
           ${n ? `<div class="fixture-teams">${team(n.home, "home")}<em>VS</em>${team(n.away, "away")}</div><b>${esc(n.comp_name)}</b>${n.derby ? `<div class="derby-line">${derbyChip(n.derby)}</div>` : ""}`
             : `<p>${S.season_break ? "Season over. Renew contracts, then start the new season." : S.still_in ? "Your next match will be set when the round ends." : "No more matches this season. The calendar stops on 30 December."}</p>`}
         </div>
-        <div class="match-links">${n && S.nat_tactic ? `<button onclick="show('jobs')"><small>${esc(S.nat_tactic.team)} tactic</small>${[S.nat_tactic.formation && esc(S.nat_tactic.formation), S.nat_tactic.style && styleName(S.nat_tactic.style)].filter(Boolean).join(" · ") || "the assistant's choice"}</button>`
+        <div class="match-links">${n && S.nat_tactic ? `<button onclick="show('natlineup')"><small>${esc(S.nat_tactic.team)} tactic</small>${[S.nat_tactic.formation && esc(S.nat_tactic.formation), S.nat_tactic.style && styleName(S.nat_tactic.style)].filter(Boolean).join(" · ") || "the assistant's choice"}</button>`
           : `<button onclick="show('tactics')"><small>Tactic</small>${esc(S.tactic.formation)} · ${styleName(S.tactic.style)}</button>`}
         <button onclick="show('training')"><small>Training</small>${esc(S.training.focus)} · ${esc(S.training.intensity)}</button></div>
       </section>
@@ -379,9 +379,9 @@ function viewKits(msg) {
     const logos = [...(k.crest_on !== false && c.badge ? [["crest", "Club crest", c.name, c.badge]] : []), ...emblemLogo(k), ["supplier", "Kit maker", ks.supplierName, ks.supplier], ["sponsor", "Master sponsor", ks.sponsor, ks.sponsorLogo],
       ["sleeve", "Sleeve sponsor", ks.sleeveName, ks.sleeveLogo], ["shorts", "Shorts sponsor", ks.shortsName, ks.shortsLogo],
       ["back", "Back sponsor", sh.back?.name, sh.back?.logo],
-      // the extra spots only when their company has more than one logo to choose from
+      // Every occupied optional slot supports size and colour controls.
       ...[["shoulder", "Shoulder"], ["hem", "Hem (lower front)"], ["side", "Side of the shirt"], ["nape", "Nape"], ["shorts_back", "Shorts (back)"], ["socks", "Socks"]]
-        .filter(([s]) => logoCount(sh[s]?.logo) > 1).map(([s, label]) => [s, label, sh[s].name, sh[s].logo])].filter(x => x[2] || x[3]);
+        .filter(([s]) => sh[s]?.name || sh[s]?.logo).map(([s, label]) => [s, label, sh[s].name, sh[s].logo])].filter(x => x[2] || x[3]);
     // the big drawing: front or back (the back shows the back sponsor and the number)
     const prevOpts = () => ({ ...kitSponsors(c), backName: sh.back?.name, backLogo: sh.back?.logo, back: !!viewKits.back, width: 250 });
     view.innerHTML = `<div class="page-title"><h1>Kits</h1><span>${esc(c.name)}</span></div><div class="card kits-card">

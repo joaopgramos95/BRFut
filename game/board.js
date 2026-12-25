@@ -16,7 +16,7 @@ function bdSlider(s, v) {
 // a shape drawn small: a dot and the position in each place
 function bdShape(formation, roles, names) {
   const pos = slotPositions(formation, roles);
-  return `<div class="bd-pitch">${pos.map((p, i) => `<div class="bd-dot" style="left:${p.x}%;top:${p.y}%"><b>${roles[i]}</b>${names[i] ? `<span data-raw>${esc(shortName(names[i]))}</span>` : ""}</div>`).join("")}</div>`;
+  return `<div class="bd-pitch">${miniLines()}${pos.map((p, i) => `<div class="bd-dot" style="left:${p.x}%;top:${p.y}%"><b>${roles[i]}</b>${names[i] ? `<span data-raw>${esc(shortName(names[i]))}</span>` : ""}</div>`).join("")}</div>`;
 }
 const bdFit = n => n == null || !n ? "" : ` (${bdNum(n)})`;
 
@@ -58,7 +58,7 @@ function bdChem() {
   const dots = n => `<span class="chemdots" title="${n} / 3">${[0, 1, 2].map(i => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
   const pos = slotPositions(BD.formation, BD.roles);
   return `<div class="bd-two"><div><h3>Chemistry ${c.total} / ${c.max}${hint("As in Ultimate Team: each player has up to 3 points. Team-mates in the eleven from the same country, those who grew up at the same club or came from the same league, and time together at your club earn them. A player out of position has none. Good chemistry lifts the whole side.")}</h3>
-      <div class="bd-pitch tall">${pos.map((p, i) => { const q = BD.slots[i]; return `<div class="bd-dot" style="left:${p.x}%;top:${p.y}%">${q ? dots((by[q.id] || {}).pts ?? 0) : ""}<b>${BD.roles[i]}</b>${q ? `<span data-raw>${esc(shortName(q.name))}</span>` : ""}</div>`; }).join("")}</div></div>
+      <div class="bd-pitch tall">${miniLines()}${pos.map((p, i) => { const q = BD.slots[i]; return `<div class="bd-dot" style="left:${p.x}%;top:${p.y}%">${q ? dots((by[q.id] || {}).pts ?? 0) : ""}<b>${BD.roles[i]}</b>${q ? `<span data-raw>${esc(shortName(q.name))}</span>` : ""}</div>`; }).join("")}</div></div>
     <div><h3>Effect on the match</h3><p class="big">${c.effect > 0 ? "+" : ""}${c.effect}%</p>
       <h3>Captain${hint("A real leader with the armband lifts the side; the squad notices who gets it, and who loses it.")}</h3>
       <div class="row"><label>Captain <select data-cap="captain">${bdCapOpts(c.captain, c.suggest, 1)}</select></label></div>

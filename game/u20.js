@@ -39,7 +39,7 @@ function u20Side(body, d) {
       ${hint(`A first-team player who plays for the U20 side spends energy and can get injured like in any match: a U20 match on the eve of a first-team one costs him.
         Nobody plays both on the same day, nor a U20 match when tired (energy under 70). Your own U20 line-up may pick any of them.`)}
       <h3 style="margin-top:14px">First-team competitions your U20 side plays${hint(U20_COMPS_HINT)}</h3>
-      <div class="row lu-fixed">${u20CompTicks(d.pro_comps)}</div>${d.pro_next ? `<div class="small">Next: ${esc(d.pro_next.comp)}, ${fmtDate(d.pro_next.date)}</div>` : ""}
+      <div class="row lu-fixed comp-checks">${u20CompTicks(d.pro_comps)}</div>${d.pro_next ? `<div class="small">Next: ${esc(d.pro_next.comp)}, ${fmtDate(d.pro_next.date)}</div>` : ""}
       <h3 style="margin-top:14px">Next U20 match</h3><div>${nextTxt}</div></div>
     <div class="card"><h3>Competitions${hint("The U20 sides play their own national league, cup and (in Brazil) state championship, and the best of last season's U20 leagues meet in continental cups, for the same trophies as the first teams.")}</h3>${d.comps.length ? `<table class="mtable">${d.comps.map(c => `<tr>
         <td><div class="u20-cup">${trophySvg(c.kind === "continental" ? "big" : c.kind === "league" ? "plate" : c.kind === "state" ? "shield" : "cup", 30, c.champion ? "gold" : "silver", c.parent)}</div></td>
@@ -69,7 +69,7 @@ function u20Matches(body, d) {
 
 async function u20Honours(body) {
   const h = await api("/api/u20/honours");
-  body.innerHTML = `<div class="card"><h3>Your U20 trophies</h3>${h.club.length ? `<div class="shelf">${h.club.map(t => `<div class="trophy">${trophySvg(t.shape, 68, "gold", t.parent)}
+  body.innerHTML = `<div class="card"><h3>Your U20 trophies</h3>${h.club.length ? `<div class="shelf youth-shelf">${h.club.map(t => `<div class="trophy">${trophySvg(t.shape, 68, "gold", t.parent)}
       <div class="tname small">${esc(t.comp)}</div><div class="muted small">${t.year}</div></div>`).join("")}</div>`
     : '<p class="muted">No U20 title yet.</p>'}</div>
     <div class="card"><h3>U20 champions</h3>${h.comps.length ? `<table class="mtable">${h.comps.map(e => `<tr><td><div class="u20-cup">${trophySvg(e.shape, 30, "gold", e.parent)}</div></td>

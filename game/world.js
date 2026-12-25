@@ -49,12 +49,38 @@ async function viewTrophies() {
     <section class="honours"><div class="archive-head"><h2>Champions</h2>
       ${sections.map(([k,label]) => `<button data-section="${k}">${label}</button>`).join("")}
       ${countries.length ? `<select aria-label="Country" id="tcountry">${countries.map(c => `<option value="${esc(c)}" ${c === S.club?.country ? "selected" : ""}>${esc(c || "Other")}</option>`).join("")}</select>` : ""}
+      <select id="tlevel" aria-label="Competition level"></select>
+      <select id="tcup" aria-label="Competition"></select>
     </div><div class="champs-grid" id="winners"></div></section>`;
-  const change = key => {
+  const level = (key,e) => {
+    if (key === "domestic") {
+      if (e.shape === "shield" || /^BRA-[A-Z]{2}-\d/.test(e.id) || e.id === "X-STATES") return "State competitions";
+      if (/^X-(SULMINAS|RIOSP|CITY-)/.test(e.id)) return "Regional competitions";
+      return e.shape === "plate" ? "National leagues" : "National cups";
+    }
+    if (e.shape === "globe" || e.category === "world" || /^(W-)?(WORLDCUP|CLUBWC|CONFED)$/.test(e.id)) return "World competitions";
+    if (e.id === "FINALISSIMA") return "Intercontinental";
+    return "Continental competitions";
+  };
+  const options = (select, title, list) => {
+    select.replaceChildren(new Option(title, ""), ...list.map(([v,t]) => new Option(t,v)));
+  };
+  const change = (key, reset = true) => {
     view.querySelectorAll("[data-section]").forEach(b => b.setAttribute("aria-pressed", b.dataset.section === key));
     if ($("#tcountry")) $("#tcountry").hidden = key !== "domestic";
-    $("#winners").innerHTML = key ? d[key].filter(e => key !== "domestic" || e.country === $("#tcountry").value).map(winners).join("")
-      : '<p class="muted">Results appear as competitions finish.</p>';
+    const pool = (d[key] || []).filter(e => key !== "domestic" || e.country === $("#tcountry")?.value);
+    const levels = [...new Set(pool.map(e => level(key,e)))];
+    if (reset) options($("#tlevel"), "All levels", levels.map(l => [l,l]));
+    const filtered = pool.filter(e => !$("#tlevel").value || level(key,e) === $("#tlevel").value);
+    options($("#tcup"), "All competitions", filtered.map(e => [e.id, e.name]));
+    $("#tcup").hidden = $("#tlevel").hidden = !pool.length;
+    const render = () => {
+      $("#winners").innerHTML = filtered.filter(e => !$("#tcup").value || e.id === $("#tcup").value).map(winners).join("")
+        || '<p class="muted">Results appear as competitions finish.</p>';
+    };
+    $("#tlevel").onchange = () => change(key,false);
+    $("#tcup").onchange = render;
+    render();
   };
   view.querySelectorAll("[data-section]").forEach(b => b.onclick = () => change(b.dataset.section));
   if ($("#tcountry")) $("#tcountry").onchange = () => change("domestic");

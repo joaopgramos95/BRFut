@@ -268,12 +268,12 @@ function drawLineup(msg) {
   const styleName = (LU.styles.find(s => s.id === LU.style) || {}).en || "";
   const empty = LU.slots.filter(x => !x).length;
   const natNote = LU.nat ? `<div class="card nat-lu-head"><h3 style="margin:0">${flagImg(LU.team.flag)} ${esc(LU.team.name)}</h3>
-     <span class="muted">${LU.next ? `Next: ${esc(LU.next.comp)}, ${fmtDate(LU.next.date)}. ` : "No match drawn yet. "}${LU.called ? "These are the players called up." : "Not called up yet: this is the squad you would call up now (pick the 26 on Office › Jobs)."}
+     <span class="muted">${LU.next ? `Next: ${esc(LU.next.comp)}, ${fmtDate(LU.next.date)}. ` : "No match drawn yet. "}${LU.called ? "These are the players called up." : "Not called up yet: this is the squad you would call up now."}
      Your eleven, bench, formation, style and takers here are the ones the team plays.</span></div>`
     : LU.u20 ? `<div class="card nat-lu-head"><h3 style="margin:0">${esc(LU.team.name)}</h3>
      <span class="muted">${LU.next ? `Next: ${esc(LU.next.comp)}, ${fmtDate(LU.next.date)}. ` : "No U20 match left this season. "}Academy juniors and first-team players under 20.
      Leave it to the assistant and the U20 coach (${esc(LU.coach)}) picks, using first-team players only as the U20 tab allows; your own eleven here may pick any of them.</span></div>` : "";
-  (LU_HOST || view).innerHTML = `${natNote}<div class="lineup">
+  (LU_HOST || view).innerHTML = `${natNote}${LU.nat && !LU_HOST ? `<button class="primary nat-pick" onclick="show('natcall')">Pick the squad</button>` : ""}<div class="lineup">
    <div class="card pitchcard"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${LU.second ? "Second team" : "Starting eleven"}</h3>
      <span class="muted">${LU.custom ? "your line-up" : LU.second ? "assistant's choice: the best players outside the first eleven" : "assistant's choice"}${empty ? `<span> · </span><b style="color:var(--warn)">${empty} empty</b> (the assistant fills them)` : ""}${LU.bench_open ? ` · the bench is yours to pick` : LU.custom && !LU.benchSlots.some(Boolean) ? `<span> · </span><b style="color:var(--warn)">empty bench</b>` : ""}</span></div>
      <div class="pitchwrap">${pitchHtml(LU.slots, LU.roles, LU.formation, k, "p", { pos: luPos() })}
@@ -320,8 +320,8 @@ function luSecondRow() {
   return `<div class="row lu-fixed${LU.second_active ? " on" : ""}"><b>Plays</b>
     <label><input type="checkbox" id="sec-next" ${LU.second_next ? "checked" : ""} ${n ? "" : "disabled"}> the next match${n ? ` (${nextTxt(n)})` : ""}</label>
     ${LU.second_active ? '<span class="chip ok">picked for the next match</span>' : ""}${hint("After its match the first team comes back. An injured or suspended player is replaced from outside the first eleven when anyone else can play there. The style is the club's, for both teams.")}</div>
-    <div class="row lu-fixed"><b>Every match of</b>${LU.second_comps.map(c => `<label class="sec-comp"><input type="checkbox" data-sec-comp="${esc(c.id)}" ${c.on ? "checked" : ""}> ${esc(c.name)}</label>`).join("")}</div>
-    <div class="row lu-fixed"><b>U20 side plays</b>${u20CompTicks(LU.second_comps)}
+    <div class="row lu-fixed comp-checks"><b>Every match of</b>${LU.second_comps.map(c => `<label class="sec-comp"><input type="checkbox" data-sec-comp="${esc(c.id)}" ${c.on ? "checked" : ""}> ${esc(c.name)}</label>`).join("")}</div>
+    <div class="row lu-fixed comp-checks"><b>U20 side plays</b>${u20CompTicks(LU.second_comps)}
       ${hint(U20_COMPS_HINT)}</div>`;
 }
 // the competitions given to the U20 side (fm/extras.py): on the Second team tab and the U20 tab
@@ -835,7 +835,7 @@ function drawShootout() {
   $("#lv-panel").innerHTML = `<div class="card shootout"><h3>Penalty shoot-out</h3>
     <p class="muted">Level on aggregate. Choose your kickers in order.${hint("Click players to add or remove them (five, then sudden death in the same order). The rest kick after them, the keeper last.")}</p>
     <div class="so-grid"><ol class="so-order">${pick.map(id => { const p = so.on.find(x => x.id === id); return `<li data-id="${esc(id)}">${esc(p.name)} <span class="muted">pen ${p.pen}</span></li>`; }).join("")}</ol>
-    <div class="so-pool">${so.on.map(p => `<button class="so-p ${pick.includes(p.id) ? "on" : ""}" data-id="${esc(p.id)}">${p.num ?? ""} ${esc(p.short)} <span class="muted">${p.pos} · pen ${p.pen}</span></button>`).join("")}</div></div>
+    <div class="so-pool">${so.on.map(p => `<button aria-pressed="${pick.includes(p.id)}" class="so-p ${pick.includes(p.id) ? "on" : ""}" data-id="${esc(p.id)}">${p.num ?? ""} ${esc(p.short)} <span class="muted">${p.pos} · pen ${p.pen}</span></button>`).join("")}</div></div>
     <p><button class="primary" id="so-go" ${pick.length ? "" : "disabled"}>Take the penalties ▸</button></p><div id="so-kicks"></div></div>`;
   view.querySelectorAll(".so-p").forEach(b => b.onclick = () => {
     const id = b.dataset.id, k = pick.indexOf(id);
@@ -848,6 +848,9 @@ function drawShootout() {
     const so2 = LV.match.shootout, kicks = so2.kicks || [];
     $("#so-go").disabled = true; view.querySelectorAll(".so-p").forEach(b => b.disabled = true);
     const box = $("#so-kicks"), sc = [0, 0], names = [me.sides[0].club.name, me.sides[1].club.name];
+    box.closest(".shootout").classList.add("so-playing");
+    box.innerHTML = `<div class="so-board"><span data-raw>${esc(names[0])}</span><strong>0–0</strong><span data-raw>${esc(names[1])}</span></div><div class="so-log" aria-live="polite"></div>`;
+    box.scrollIntoView({ block: "nearest" });
     for (let j = 0; j < kicks.length; j++) {
       if (P2D.on()) await P2D.kick(...kicks[j]);
       else {
@@ -857,10 +860,13 @@ function drawShootout() {
       }
       if (!box.isConnected) { SHOOTOUT = null; return; }        // he went on without waiting for the rest
       const [side, who, ok] = kicks[j]; if (ok) { sc[side]++; sndPlay(side === mine ? "goal" : "boo"); }
-      box.insertAdjacentHTML("beforeend", `<div class="so-k ${side === mine ? "mine" : ""}">${ok ? ic("ball") : ic("miss")} <span data-raw>${esc(who)}</span> <span class="muted">${esc(names[side])}</span> <b>${sc[0]}–${sc[1]}</b></div>`);
+      box.querySelector("strong").textContent = sc.join("–");
+      const log = box.querySelector(".so-log");
+      log.insertAdjacentHTML("beforeend", `<div class="so-k ${ok ? "scored" : "missed"} ${side === mine ? "mine" : ""}">${ok ? ic("ball") : ic("miss")} <span data-raw>${esc(who)}</span> <span class="muted">${esc(names[side])}</span> <b>${sc[0]}–${sc[1]}</b></div>`);
+      log.scrollTop = log.scrollHeight;
     }
     const won = so2.result[mine] > so2.result[1 - mine];
-    box.insertAdjacentHTML("beforeend", `<p class="${won ? "good" : "warnline"}"><b>${won ? "Through on penalties!" : "Out on penalties."}</b> ${so2.result[0]}–${so2.result[1]}</p>`);
+    box.querySelector(".so-board").insertAdjacentHTML("afterend", `<p class="so-result ${won ? "good" : "warnline"}"><b>${won ? "Through on penalties!" : "Out on penalties."}</b> ${so2.result[0]}–${so2.result[1]}</p>`);
     SHOOTOUT = null; $("#lv-finish").hidden = false;
   };
 }

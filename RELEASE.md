@@ -1,4 +1,4 @@
-BRFut 1.0.4 includes the latest leagues, individual prizes, 2D match view, training planner and club management screens. This release improves layouts on phones and desktops and corrects English, Brazilian Portuguese and Spanish labels.
+BRFut 1.0.5 adds individual award artwork, a desktop sidebar, a monthly calendar, trophy filters and optional sponsor editing. It also improves national squad selection, penalty shoot-outs, pitch markings and layouts on smaller screens.
 
 [Match recording credits](https://github.com/joaopgramos95/BRFut/blob/main/game/sounds/CREDITS.txt)
 

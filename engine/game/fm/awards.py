@@ -898,5 +898,5 @@ def past(g, cid: str, name: str, by: str, club_json) -> dict:
 def of(p) -> list:
     """A player's (or a manager's) prizes for his card, newest first, the greatest of a season before the others."""
     lst = (p.get("awards") if isinstance(p, dict) else getattr(p, "awards", None)) or ()
-    return [{"year": e[0], "club": e[1], "n": e[2], "own": e[3], "comp": e[4], "fame": e[6]}
+    return [{"year": e[0], "club": e[1], "n": e[2], "own": e[3], "comp": e[4], "competitionId": e[5], "fame": e[6]}
             for e in sorted(lst, key=lambda e: (-e[0], -e[6]))]

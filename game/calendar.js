@@ -1,10 +1,12 @@
 // The Calendar (Office): the next days one by one, as in InfiniChess's career calendar. The card on top moves the
 // calendar a single day, or on a match day takes you to the match; each day lists your match or what else happens.
-let CAL_DAYS = 15;
+let CAL_DAYS = 15, CAL_MONTH = null, CAL_REQUEST = 0;
 const nextDay = iso => { const t = new Date(iso + "T12:00:00"); t.setDate(t.getDate() + 1); return t.toISOString().slice(0, 10); };
 
 async function viewCalendar(msg) {
-  const d = await api("/api/calendar?days=" + CAL_DAYS);
+  const request = ++CAL_REQUEST;
+  const d = await api("/api/calendar?" + (CAL_MONTH ? "month=" + CAL_MONTH : "days=" + CAL_DAYS));
+  if (request !== CAL_REQUEST || TAB !== "calendar" || document.body.classList.contains("athome")) return;
   const icon = { training: ic("training"), window: ic("sub"), money: ic("coin"), intl: ic("globe"), season: ic("star") };
   const res = e => e.played ? ` <b class="cal-res ${e.res}">${e.score}</b>` : "";
   const match = e => `<div class="cal-ev cal-match">${e.opp.badge ? `<img src="${e.opp.badge}" alt="">` : '<span class="nobadge"></span>'}
@@ -23,13 +25,19 @@ async function viewCalendar(msg) {
   view.innerHTML = `<div class="card advance-card">${card}${until}
     <label class="chk small"><input type="checkbox" id="cal-home" ${homeAfterAdvance() ? "checked" : ""}> show Home after advancing</label>
     ${msg ? `<p class="muted small">${esc(msg)}</p>` : ""}</div>
-    <div class="card" style="margin-top:16px"><h3>Next ${CAL_DAYS} days
+    <div class="card" style="margin-top:16px"><div class="row cal-controls">
+      <div class="subtabs"><button id="cal-agenda" aria-pressed="${!CAL_MONTH}">Agenda</button><button id="cal-month" aria-pressed="${!!CAL_MONTH}">Month view</button></div>
+      <div id="cal-month-nav"></div></div>
+      <div id="cal-grid"></div><h3 ${CAL_MONTH ? "hidden" : ""}>Next ${CAL_DAYS} days
       <select id="cal-n" style="margin-left:10px">${[15, 30, 60].map(n => `<option ${n === CAL_DAYS ? "selected" : ""}>${n}</option>`).join("")}</select></h3>
-    <div class="calendar-list">${d.days.map(day => `<div class="calendar-day ${day.today ? "today" : ""} ${day.events.length ? "has-match" : ""}">
+    <div class="calendar-list" ${CAL_MONTH ? "hidden" : ""}>${(CAL_MONTH ? [] : d.days).map(day => `<div class="calendar-day ${day.today ? "today" : ""} ${day.events.length ? "has-match" : ""}">
       <div class="cal-date"><b>${day.weekday}</b> ${fmtDate(day.date)}${day.today ? ' <span class="chip">today</span>' : ""}</div>
       <div class="cal-body">${day.events.map(match).join("")}
         ${day.notes.map(n => `<div class="cal-note"><span class="cal-i">${icon[n.kind] || ic("dot")}</span> ${esc(n.text)}</div>`).join("")}
         ${!day.events.length && !day.notes.length ? '<div class="muted">Training / rest</div>' : ""}</div></div>`).join("")}</div></div>`;
+  $("#cal-agenda").onclick = () => { CAL_MONTH = null; viewCalendar(); };
+  $("#cal-month").onclick = () => { CAL_MONTH = CAL_MONTH || +d.date.slice(5,7); viewCalendar(); };
+  if (CAL_MONTH) drawCalendarMonth(d, match);
   $("#cal-n").onchange = e => { CAL_DAYS = +e.target.value; viewCalendar(); };
   if ($("#cal-go")) $("#cal-go").onclick = () => d.live ? $("#btn-next").click() : goToMatch();
   if ($("#cal-next")) $("#cal-next").onclick = () => advanceToNextMatch();

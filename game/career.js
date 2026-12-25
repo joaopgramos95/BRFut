@@ -81,7 +81,14 @@ async function viewJobs(msg) {
 // ------------------------------------------------------------------------------------------ the national team
 // A national team job comes with or without a club (fm/natjob.py): its offers, the squad for the next window
 // (26 of the nation's players; the assistant fills the rest), the formation and style, resigning.
-function natCard(N) {
+async function viewCallups(msg) {
+  const { national } = await api("/api/jobs");
+  if (TAB !== "natcall" || document.body.classList.contains("athome")) return;
+  view.innerHTML = `<div class="page-title"><h1>Call-ups</h1></div>${natCard(national, true)}`;
+  wireNat(national, true);
+  if (msg) toast(msg);
+}
+function natCard(N, selection = false) {
   if (!N) return "";
   const offers = N.offers.length ? `<table>${N.offers.map(o => `<tr><td class="flag">${flagImg(o.flag)}</td><td><b>${esc(o.name)}</b>
       <div class="muted small">strength ${o.strength} · asks a prestige of ${o.need} · open until ${fmtD(o.expires)}</div></td>
@@ -89,11 +96,16 @@ function natCard(N) {
   const T = N.team;
   if (!T) return `<div class="card" style="grid-column:1/-1"><h3>National team${hint("Now and then a federation changes coach; one whose job is open and that rates you (it asks for a prestige of about its strength minus 7) may call. You can coach a nation and a club at the same time.")}</h3>${offers ||
     '<p class="muted">You do not manage a national team.</p>'}</div>`;
+  if (!selection) return `<div class="card nat-card" style="grid-column:1/-1">
+    <div class="row"><h3>${flagImg(T.flag)} ${esc(T.name)} · <span>National team</span></h3>
+    <button class="primary" onclick="show('natcall')">Pick the squad</button>
+    <button class="danger" id="nat-resign" ${T.in_window ? "disabled" : ""}>Resign</button></div>
+    ${offers ? `<h4>Other offers</h4>${offers}` : ""}</div>`;
   const n = T.pool.filter(p => p.picked).length;
   const lines = { GK: "Goalkeepers", DF: "Defenders", MF: "Midfielders", FW: "Forwards" };
   return `<div class="card nat-card" style="grid-column:1/-1"><div class="row" style="justify-content:space-between">
       <h3 style="margin:0"><span class="flag">${flagImg(T.flag)}</span> ${esc(T.name)} <span class="muted small">national team</span></h3>
-      <button class="danger" id="nat-resign" ${T.in_window ? "disabled title=\"not during a tournament\"" : ""}>Resign</button></div>
+      <button onclick="show('natlineup')" ${S.unemployed ? "hidden" : ""}>Lineup</button></div>
     <p>World ranking <b>#${T.rank}</b> (Elo ${T.elo}, strength ${T.strength}) · in charge since ${fmtD(T.since)} · ${T.record[0]}W ${T.record[1]}D ${T.record[2]}L
       ${T.titles.length ? `<br><span class="muted small">Titles: ${T.titles.map(t => `${t.year} ${esc(t.comp)}`).join(" · ")}</span>` : ""}</p>
     <p>${T.next ? `Next: <b>${esc(T.next.name)}</b> from ${fmtD(T.next.date)} · call-up ${fmtD(T.next.callup)}.` : '<span class="muted">No tournament ahead for now.</span>'}
@@ -106,14 +118,20 @@ function natCard(N) {
       <td><input type="checkbox" data-np="${esc(p.id)}" ${p.picked ? "checked" : ""}></td><td><span class="pos ${l}">${p.pos}</span></td>
       <td><a class="pname" data-card="${esc(p.id)}">${esc(p.name)}</a><div class="muted small">${esc(p.club || "free agent")} · ${p.age ?? "?"}</div></td>
       <td class="num"><b>${p.rating}</b></td><td>${p.injured ? `<span class="chip inj">inj ${p.injured}d</span>` : ""}</td></tr>`).join("")}</table></div>`).join("")}</div>
-    ${offers ? `<h4>Other offers</h4>${offers}` : ""}</div>`;
+    </div>`;
 }
-function wireNat(N) {
+function wireNat(N, selection = false) {
   if (!N) return;
-  const go = async (path, body) => viewJobs((await api(path, body)).msg);
+  const go = async (path, body) => {
+    const r = await api(path, body);
+    if (selection && TAB === "natcall") return viewCallups(r.msg);
+    if (!selection && TAB === "jobs") return viewJobs(r.msg);
+  };
   view.querySelectorAll("[data-nat-accept]").forEach(b => b.onclick = () => go("/api/natjob/accept", { team: b.dataset.natAccept }));
   view.querySelectorAll("[data-nat-decline]").forEach(b => b.onclick = () => go("/api/natjob/decline", { team: b.dataset.natDecline }));
   const T = N.team; if (!T) return;
+  if ($("#nat-resign")) $("#nat-resign").onclick = () => { if (confirm(`Resign as ${T.name}'s manager?`)) go("/api/natjob/resign", {}); };
+  if (!selection) return;
   const boxes = () => [...view.querySelectorAll("[data-np]")];
   const count = () => { const k = boxes().filter(c => c.checked).length; $("#nat-n").textContent = k;
     boxes().forEach(c => c.disabled = !c.checked && k >= T.squad_max); };
@@ -123,7 +141,6 @@ function wireNat(N) {
   $("#nat-clr").onclick = () => { boxes().forEach(c => c.checked = false); count(); };
   const tac = () => api("/api/natjob/tactic", { formation: $("#nat-form").value, style: $("#nat-style").value }).then(r => toast(r.msg));
   $("#nat-form").onchange = tac; $("#nat-style").onchange = tac;
-  $("#nat-resign").onclick = () => { if (confirm(`Resign as ${T.name}'s manager?`)) go("/api/natjob/resign", {}); };
 }
 
 function unemployedView() {
@@ -131,7 +148,7 @@ function unemployedView() {
   $("#date").textContent = S.date;
   const n = S.next;                        // the national team he still coaches
   $("#btn-next").textContent = n && n.date === S.date ? "Next match ▸" : "Wait a week ▸";
-  document.querySelectorAll("#tabs button").forEach(b => b.disabled = !["jobs", "inbox", "history", "trophies", "awards", "mycareer", "challenge"].includes(b.dataset.tab));
+  document.querySelectorAll("#tabs button").forEach(b => b.disabled = !["jobs", "natcall", "inbox", "history", "trophies", "awards", "mycareer", "challenge"].includes(b.dataset.tab));
   updateMsgBadge(S.messages || 0);
   if (TAB === "inbox") { markTab("inbox"); return viewInbox(); }
   TAB = "jobs";

@@ -48,7 +48,7 @@ async function msgAct(m, x) {
   if (x === "go") { MSG_OPEN = null; return MSG_GO[a.kind][1](a); }
   if (x === "deadline") { MSG_OPEN = null; return viewDeadline(); }
   if (x === "deadline-skip") { await busy("The last hours…", () => api("/api/deadline/finish", {})); return refresh(); }
-  if (x === "nat-squad") { MSG_OPEN = null; return show("jobs"); }
+  if (x === "nat-squad") { MSG_OPEN = null; return show("natcall"); }
   if (x === "nat-accept") r = await api("/api/natjob/accept", { team: a.ref });
   else if (x === "nat-decline") r = await api("/api/natjob/decline", { team: a.ref });
   else if (x === "job-decline") r = await api("/api/jobs/decline", { club: a.ref });

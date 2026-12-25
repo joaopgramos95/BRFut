@@ -42,9 +42,13 @@ def _match(app, g, f) -> dict:
     return d
 
 
-def calendar_json(app, g, days: int = 15) -> dict:
+def calendar_json(app, g, days: int = 15, month: int | None = None) -> dict:
     days = max(1, min(60, days))
     start = g.date
+    if month is not None and 1 <= month <= 12:
+        from calendar import monthrange
+        start = date(g.date.year, month, 1)
+        days = monthrange(start.year, month)[1]
     end = start + timedelta(days - 1)
     fx = {}
     if g.user:
@@ -65,7 +69,7 @@ def calendar_json(app, g, days: int = 15) -> dict:
         d = start + timedelta(k)
         ev = [_match(app, g, f) for f in fx.get(d, [])]
         notes = []
-        if d.weekday() == 0 and g.user:
+        if d.weekday() == 0 and g.user and d >= g.date:
             notes.append(("training", _training(g)))
         if land and market.window_open(d, land) and not market.window_open(d - timedelta(1), land):
             notes.append(("window", "The transfer window opens"))
@@ -89,7 +93,7 @@ def calendar_json(app, g, days: int = 15) -> dict:
                     notes.append(("intl", f"International break over ({t.name})"))
         if d == date(d.year, 12, 30):
             notes.append(("season", "Season break: contracts, loans and the academy tryouts before the new season"))
-        out.append({"date": d.isoformat(), "weekday": WEEKDAYS[d.weekday()], "today": k == 0,
+        out.append({"date": d.isoformat(), "weekday": WEEKDAYS[d.weekday()], "today": d == g.date,
                     "events": ev, "notes": [{"kind": a, "text": b} for a, b in notes]})
     nxt = g.next_user_fixture() if g.user else None
     today_match = bool(nxt and nxt.date == g.date and not nxt.played)
