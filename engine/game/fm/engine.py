@@ -23,6 +23,8 @@ from . import matchmodel as MM
 from . import styles as S
 from . import energy as EN
 from . import stylefit
+from . import mind as MD
+from . import tactics as TB
 from .model import Player, Tactic
 from .positions import LINE, slots_of
 
@@ -174,6 +176,48 @@ class Side:
         m = self.__dict__.get("_memo")
         return {} if m is None else m.setdefault(key, {})
 
+    # ---- the head, the day and the board (fm/mind.py, fm/tactics.py); plain defaults: a side without them
+    form = None                 # player id -> his form today; None: everyone at his usual level
+    form_rng = None
+    big = 0.0                   # how big the match is, 0-1
+    lift = 1.0                  # the captain and the team's chemistry (fm/chemistry.py)
+    duty = None                 # player id -> (role with the ball, role without it)
+    board = None
+
+    def pack(self, p) -> tuple:
+        """mind.pack, looked up once a match."""
+        d = self.__dict__.get("_packs")
+        if d is None:
+            d = self.__dict__["_packs"] = {}
+        v = d.get(p.id)
+        if v is None:
+            v = d[p.id] = MD.pack(p)
+        return v
+
+    def day(self, p, slot: str) -> float:
+        """What he is worth today against his usual level: form, head, and how his role suits him."""
+        f = 1.0
+        if self.form is not None:
+            f = self.form.get(p.id)
+            if f is None:
+                k = self.pack(p)
+                f = self.form[p.id] = k[0] * max(0.88, min(1.12, 1.0 + self.form_rng.gauss(0.0, k[1]) + self.big * k[2]))
+        if self.duty:
+            f *= TB.role_factor(p, self.duty.get(p.id))
+        if self.board and p.id in (self.board.get("mark") or ()):
+            f *= 0.985                          # one eye on his man
+        return f
+
+    def set_board(self):
+        """The board of the side's tactic, for the players on the pitch in their places."""
+        self.board = getattr(self.lineup.tactic, "board", None) or None
+        self.duty = TB.duty_of(self.on, self.board) if self.board else None
+
+    def take_place(self, new, old):
+        """new comes on for old: his role on the board, his orders and his man."""
+        if self.duty and old.id in self.duty:
+            self.duty[new.id] = self.duty.pop(old.id)
+
     def weights(self) -> dict:
         """The outfield players on the pitch, and how likely each player on it is to foul or get hurt."""
         m = self.memo("weights")
@@ -183,6 +227,12 @@ class Side:
             m["outfield"] = [(p, r) for p, r in self.on if r != "GK"] or self.on
             m["foul"] = [EN.foul_weight(p.energy) for p, _ in self.on] or [1.0]
             m["hurt"] = [EN.injury_weight(p.energy) for p, _ in self.on]
+            if self.form is not None:
+                m["foul"] = [w * self.pack(p)[3] for w, (p, _) in zip(m["foul"], self.on)] or [1.0]
+                m["hurt"] = [w * self.pack(p)[5] for w, (p, _) in zip(m["hurt"], self.on)]
+            od = (self.board or {}).get("orders")
+            if od:
+                m["foul"] = [w * (1 + .35 * (od.get(p.id) or {}).get("tackle", 0)) for w, (p, _) in zip(m["foul"], self.on)]
             m["fouls"], m["hurts"] = sum(m["foul"]), sum(m["hurt"])
         return m
 
@@ -220,10 +270,74 @@ class Side:
     expect: Optional[dict] = None                     # players per line the side set out with (roles)
 
     def metrics(self) -> dict:
-        return S.team_metrics(self.on, self.expect or self.lineup.tactic.slots(), self.condition,
-                              self.lineup.tactic.style, self.lineup.familiarity,
-                              team_morale=getattr(self.lineup, "morale", 50.0),
-                              boost=getattr(self, "boost", 1.0), memo=self.memo("metrics"))
+        kw = dict(team_morale=getattr(self.lineup, "morale", 50.0), boost=getattr(self, "boost", 1.0) * self.lift,
+                  mind=self.day if (self.form is not None or self.board) else None)
+        m = S.team_metrics(self.on, self.expect or self.lineup.tactic.slots(), self.condition,
+                           self.lineup.tactic.style, self.lineup.familiarity, memo=self.memo("metrics"), **kw)
+        off = (self.board or {}).get("off")
+        if off and off != self.lineup.tactic.formation:      # without the ball the side stands in another shape
+            on = self._off_places(off)
+            if on:
+                d = S.team_metrics(on, Tactic(off).slots(), self.condition, self.lineup.tactic.style,
+                                   self.lineup.familiarity, memo=self.memo("metrics_off"), **kw)
+                for k in ("block", "back_pace", "air_def", "gen_defence", "press", "gk"):
+                    m[k] = d[k]
+        return m
+
+    def _off_places(self, off: str):
+        """Who stands where in the shape without the ball: each man the place that suits him best."""
+        known = self.memo("off_places")
+        if known.get("on") is not self.on or known.get("off") != off:
+            known.clear()
+            gk = next((p for p, r in self.on if r == "GK"), None)
+            known.update(on=self.on, off=off, places=arrange([p for p, _ in self.on], Tactic(off), keeper=gk)
+                         if len(self.on) >= 8 else None)
+        return known["places"]
+
+    def touches(self, other: "Side") -> dict:
+        """player id -> (how often the shot is his, how often the last pass is, how good his shots are): playstyles,
+        weak foot, skill moves, his role and orders, and the opponent who follows him."""
+        known = self.memo("touches")
+        if known.get("on") is self.on and known.get("other") is other.on and known.get("board") is self.board:
+            return known["t"]
+        od, duty = (self.board or {}).get("orders") or {}, self.duty or {}
+        t = {}
+        for p, r in self.on:
+            a = b = q = 1.0
+            if self.form is not None:
+                k = self.pack(p)
+                b, q = k[7], k[6]
+            if duty or od:
+                x = TB.touch(p.id, duty, od)
+                a, b, q = a * x[0], b * x[1], q * x[2]
+            t[p.id] = (a, b, q)
+        mark = (other.board or {}).get("mark")
+        if mark:
+            mine, theirs = {p.id: p for p, r in self.on if r != "GK"}, {p.id: p for p, _ in other.on}
+            for mk, tg in mark.items():
+                if mk in theirs and tg in mine:
+                    s = TB.marking_strength(theirs[mk], mine[tg])
+                    a, b, q = t[tg]
+                    t[tg] = (a * (1 - s), b * (1 - s), q)
+        known.update(on=self.on, other=other.on, board=self.board, t=t)
+        return t
+
+    def followed(self, other: "Side") -> float:
+        """What this side's attack is worth with the opponent's man-markers on its players: more the better the man
+        who is followed is than the rest."""
+        mark = (other.board or {}).get("mark")
+        if not mark:
+            return 1.0
+        mine, theirs = {p.id: p for p, r in self.on if r != "GK"}, {p.id: p for p, _ in other.on}
+        if not mine:
+            return 1.0
+        mean = sum(p.rating for p in mine.values()) / len(mine)
+        f, seen = 1.0, set()
+        for mk, tg in mark.items():
+            if mk in theirs and tg in mine and tg not in seen:
+                seen.add(tg)
+                f *= 1 - TB.marking_strength(theirs[mk], mine[tg]) * max(0.0, min(.30, .08 + .02 * (mine[tg].rating - mean)))
+        return f
 
     def set_expect(self):
         """The players per line the side is set out with now. A side short of players (a red card, an injury with no
@@ -255,6 +369,9 @@ class Result:
     yellows: list = field(default_factory=list)
     scorers: list = field(default_factory=list)
     assists: list = field(default_factory=list)
+
+
+ONES = (1.0, 1.0, 1.0)
 
 
 def _weighted(rng: random.Random, items: list, weights: list):
@@ -300,6 +417,7 @@ def _substitute(side: Side, minute, out: Player, role: str, events: list) -> boo
         return False
     best = max(cands, key=lambda p: p.skill(role) * side.condition.get(p.id, 1.0))
     side.on = [(p, r) if p is not out else (best, role) for p, r in side.on]
+    side.take_place(best, out)
     side.used_bench.add(best.id)
     side.leave(out.id, minute)
     side.enter(best.id, minute)
@@ -351,6 +469,36 @@ PEN_XG = MM.PEN_CONVERSION   # the xG of a penalty
 MISSES = ("wide", "blocked", "post")       # a shot that misses the target: how
 MISS_W = (0.6, 0.3, 0.1)
 
+# what the usual side's playstyles are worth (fm/mind.py), so that the goals of the game stay as measured: found by
+# playing the season's matches with and without them (tests/test_mind.py)
+STOP_USUAL = 0.982
+FINISH_USUAL = 1.028
+
+# The referee's big decisions. With a video referee (Premier League: 0.29 changed decisions a match, 2022-26; 37% of the
+# penalties came from the screen in its first seasons): about one goal in twenty is chalked off, some penalties are
+# given from the monitor and a few taken back, some reds are upgraded or withdrawn.
+VAR_GOAL_OFF = 0.100         # share of the goals chalked off
+VAR_PEN_ON = 0.37            # share of the penalties the monitor gave
+VAR_PEN_OFF = 0.030          # penalties given and taken back, a side and match (x 1/2)
+VAR_RED = 0.25               # share of the straight reds that came from the monitor
+VAR_RED_OFF = 0.012          # reds withdrawn, a side and match
+OFF_REASONS = (("offside", .72), ("foul", .17), ("handball", .11))
+# Freestyle has the coach's challenge instead, as in the NFL (and Madden): one a side and half. The referee is wrong
+# this often in each kind of decision; what the coach sees on the screen is a hint, never certain. The AI's
+# challenges are upheld about half the time, as the NFL's are (38% of them in 2024, 60% early in 2025).
+CALL_WRONG = {"goal": 0.10, "nogoal": 0.36, "pen": 0.22, "nopen": 0.26, "red": 0.20, "tenth": 0.18}
+NOGOAL_RATE = 0.055          # goals the referee does not give, of those that would have been
+FREE_GOAL_OFF = 0.175        # share of the goals lost to the referee and to challenges, given back in the shots
+NOPEN_RATE = 0.17            # penalty appeals waved away, a side and match
+CALL_SPREAD = 0.50           # how unclear the pictures are
+AI_CHALLENGE = 0.60          # an AI coach throws the flag from here on
+
+
+def call_hint(seen: float) -> str:
+    """What the coach sees on the screen, from "clear mistake" to "right decision"."""
+    return "clear" if seen > 1.05 else "wrong" if seen > .68 else "tight" if seen > .34 else "right" if seen > -.15 else "sure"
+
+
 class Match:
     """A match that can be played a minute at a time (live matchday) or all at once (simulate).
 
@@ -369,6 +517,9 @@ class Match:
 
     freestyle = False                          # (a match saved before Freestyle existed)
     referee = None                             # {"name", "strict", ...} (fm/referees.py), None: an average one
+    var = False                                # a video referee looks at goals, penalties and red cards
+    env = None                                 # the weather and the pitch (fm/weather.py)
+    pending_call = None                        # Freestyle: a decision the user may challenge, waiting for his word
     mark = ({"attack": 1.0, "fouls": 1.0, "yellow": 1.0, "red": 1.0},) * 2      # (or before marking intensity)
 
     def __init__(self, home: str, away: str, home_lineup: Lineup, away_lineup: Lineup, rng: random.Random,
@@ -426,20 +577,30 @@ class Match:
         self.pending_pen = None      # {"side", "label", "kind"}: a penalty or shootout waiting for its taker
         self.pending_more: list = [] # others awarded in the same minute
         self.whistle_due = False     # the end of the half was not looked at yet: a kick is still to be taken
+        self.ask_calls: set = set()  # sides whose challenges are the user's to make (live, Freestyle)
+        self.pending_calls: list = []        # ... and other decisions of the same minute
+        self.used_calls: dict = {}           # half -> the sides that have used its challenge
+        self.reviews = [0, 0]                # challenges won and lost, for the statistics
         self.kicks: list = []
         self._style_params()
 
     def _style_params(self):
         st = [s.style for s in self.sides]
         self.st = st
+        for s in self.sides:
+            if getattr(s.lineup.tactic, "board", None) is not s.board or (s.board and s.duty is None):
+                s.set_board()
+        # the style's numbers, with the board's changes for a side that has one (fm/tactics.py)
+        self.par = [TB.params(x, s.board, s.lineup.tactic.formation, s.duty, (s.board or {}).get("orders"))
+                    if s.board else S.STYLES[x] for x, s in zip(st, self.sides)]
         self.fam = [s.lineup.familiarity for s in self.sides]
         # pressing and defending deep both cost more fouls; normalised so the styles average the measured rate
-        self.foul = [(1.0 + 0.25 * S.STYLES[x]["press"] + (0.15 if S.STYLES[x]["line"] < -0.5 else 0.0)) / FOUL_NORM
-                     for x in st]
+        self.foul = [(1.0 + 0.25 * x["press"] + (0.15 if x["line"] < -0.5 else 0.0)) / FOUL_NORM * x.get("fouls", 1.0)
+                     for x in self.par]
         # how hard each side marks (matchmodel.marking_effect): its fouls and cards, the opponent's attack
         self.mark = [MM.marking_effect(getattr(s.lineup.tactic, "marking", MM.MARKING_DEFAULT)) for s in self.sides]
         self.foul = [f * k["fouls"] * self._strict("fouls") for f, k in zip(self.foul, self.mark)]
-        self.inj = [INJURY_PER_MIN * S.STYLES[x]["drain"] for x in st]
+        self.inj = [INJURY_PER_MIN * x["drain"] * (self.env or {}).get("injury", 1.0) for x in self.par]
 
     @property
     def finished(self) -> bool:
@@ -493,6 +654,7 @@ class Match:
             return f"{inn.name} cannot come on."
         p, role = out
         s.on = [(inn, role) if q is p else (q, r) for q, r in s.on]
+        s.take_place(inn, p)
         s.used_bench.add(inn.id)
         if p.id in self.injuries:
             s.gone.add(p.id)                   # hurt: he does not come back (Freestyle)
@@ -521,6 +683,7 @@ class Match:
         s.on = [(p, roles.get(p.id, r)) for p, r in s.on]
         if formation:
             s.lineup.tactic = replace(s.lineup.tactic, formation=formation)
+        s.duty = None                        # (the roles follow the places)
         s.set_expect()
         self._style_params()
         self.dirty = True
@@ -536,6 +699,7 @@ class Match:
         if tactic.formation != old.formation:
             gk = next((p for p, r in s.on if r == "GK"), None)
             s.on = arrange([p for p, _ in s.on], tactic, keeper=gk)
+            s.duty = None
             s.set_expect()
         self._style_params()
         self.dirty = True
@@ -543,6 +707,24 @@ class Match:
     def _strict(self, what: str) -> float:
         """What the referee's strictness does to the fouls, the yellow or the red cards per foul."""
         return MM.STRICTNESS[self.referee["strict"]][what] if self.referee else 1.0
+
+    # ---------------------------------------------------------------- the day (season.start_match)
+    def set_minds(self, big: float = 0.0):
+        """From now on the players have good and bad days, and a head (fm/mind.py). big: how big the match is, 0-1."""
+        for s in self.sides:
+            s.form, s.form_rng, s.big = {}, self.rng, big
+        self.dirty = True
+
+    def set_env(self, env):
+        """The weather and the pitch (fm/weather.py): what they do to the football, the legs and the injuries."""
+        self.env = env
+        self._style_params()
+        self.dirty = True
+
+    def set_lift(self, i: int, lift: float):
+        """The captain and the chemistry of side i (fm/chemistry.py)."""
+        self.sides[i].lift = lift
+        self.dirty = True
 
     def set_referee(self, referee):
         self.referee = referee
@@ -571,7 +753,7 @@ class Match:
                 del s._memo
 
     def step(self):
-        if self._finished or getattr(self, "pending_pen", None):
+        if self._finished or getattr(self, "pending_pen", None) or self.pending_call:
             return
         if self.at_ht:
             if self.hold_ht:
@@ -588,7 +770,7 @@ class Match:
             self.extra += 1
         self.tick += 1
         self._play_minute()
-        if getattr(self, "pending_pen", None):
+        if getattr(self, "pending_pen", None) or self.pending_call:
             self.whistle_due = True         # the kick is taken before the referee may end the half
         else:
             self._whistle()
@@ -626,12 +808,14 @@ class Match:
                         if pid not in on and c < 1.0:
                             s.condition[pid] = min(1.0, c + (self.tick - self.last) * BENCH_RECOVERY)
             mins = self.tick - self.last
+            if self.env:
+                mins *= self.env.get("drain", 1.0)
             for i, s in enumerate(sides):
                 condition, drain = s.condition, s.memo("drain")
                 for p, _ in s.on:
                     d = drain.get(p.id)
                     if d is None:
-                        d = drain[p.id] = (S.fatigue_per_minute(st[i], p.attrs.get("stamina", 60)),
+                        d = drain[p.id] = (S.fatigue_per_minute(self.par[i], p.attrs.get("stamina", 60)),
                                            EN.fatigue_factor(p.energy))
                     condition[p.id] = max(0.6, condition.get(p.id, 1.0) - mins * d[0] * d[1])
             self.last = self.tick
@@ -642,15 +826,139 @@ class Match:
         self.dirty = False
         self.seen_on = [s.on for s in sides]
         m = [s.metrics() for s in sides]
+        goals = 1.0
+        if self.env:
+            for k, f in self.env.get("metrics", {}).items():
+                for x in m:
+                    x[k] *= f
+            goals = self.env.get("goals", 1.0)
+        st = self.par
         self.poss = S.possession(m[0], m[1], st[0], st[1], fam[0], fam[1])
         self.xg_rate = [S.expected_goals(m[0], m[1], st[0], st[1], fam[0], fam[1], self.poss, self.hf) / 90.0,
                         S.expected_goals(m[1], m[0], st[1], st[0], fam[1], fam[0], 1 - self.poss, 1 / self.hf) / 90.0]
-        self.xg_rate = [x * self.mark[1 - i]["attack"] if s.on else 0.0
+        self.xg_rate = [x * self.mark[1 - i]["attack"] * goals * s.followed(sides[1 - i]) if s.on else 0.0
                         for i, (x, s) in enumerate(zip(self.xg_rate, sides))]
+        self.stop = [MD.stopping(sides[1 - i].on) / STOP_USUAL if sides[1 - i].form is not None else 1.0 for i in (0, 1)]
         if self.tick == 1:
             self.kickoff_xg = [x * 90.0 for x in self.xg_rate]   # what the match promised (for the board)
 
+    # ---------------------------------------------------------------- the big decisions: VAR and challenges
+    def _reason(self) -> str:
+        return _weighted(self.rng, [r for r, _ in OFF_REASONS], [w for _, w in OFF_REASONS])
+
+    def _call(self, kind: str, loser: int, name: str, data: dict) -> str:
+        """Freestyle: a big decision against side `loser`, who may challenge it (one a half). "stands" (or the side
+        cannot or does not want to challenge it), "off" (challenged and overturned) or "wait" (for the user's word: then
+        _settle carries on from data)."""
+        half = min(self.half, 3)
+        if loser in self.used_calls.setdefault(half, []) or not self.sides[loser].on:
+            return "stands"
+        wrong = self.rng.random() < CALL_WRONG[kind]
+        seen = (1.0 if wrong else 0.0) + self.rng.gauss(0.0, CALL_SPREAD)
+        c = {"kind": kind, "side": loser, "name": name, "label": self.label, "wrong": wrong, "seen": seen, **data}
+        if loser in getattr(self, "ask_calls", ()):
+            self.pending_calls.append(c)
+            if not self.pending_call:
+                self.pending_call = self.pending_calls.pop(0)
+            return "wait"
+        s, o = self.sides[loser], self.sides[1 - loser]
+        eager = (.12 if s.goals < o.goals else 0.0) + (.12 if self.minute >= HALF_END[self.half] - 10 else 0.0)
+        if seen < AI_CHALLENGE - eager:
+            return "stands"
+        return "off" if self._review(c) else "stands"
+
+    def _review(self, c: dict) -> bool:
+        """The challenge is thrown: is the decision overturned?"""
+        self.used_calls.setdefault(min(self.half, 3), []).append(c["side"])
+        won = bool(c["wrong"])
+        self.reviews[0 if won else 1] += 1
+        self.events.append((c["label"], self.sides[c["side"]].club, "challenge", c["name"], c["kind"], "won" if won else "lost"))
+        return won
+
+    def answer_call(self, challenge: bool):
+        """The user's word on the pending decision: does he challenge it? Returns "won", "lost" or "" (no challenge)."""
+        c = self.pending_call
+        if not c:
+            return ""
+        self.pending_call = self.pending_calls.pop(0) if self.pending_calls else None
+        can = c["side"] not in self.used_calls.setdefault(min(self.half, 3), [])
+        won = self._review(c) if challenge and can else False
+        self._settle(c, stands=not won)
+        while self.pending_call and self.pending_call["side"] in self.used_calls[min(self.half, 3)]:
+            d = self.pending_call                         # no challenge left for the next one: it stands
+            self.pending_call = self.pending_calls.pop(0) if self.pending_calls else None
+            self._settle(d, stands=True)
+        if not self.pending_pen and not self.pending_call and getattr(self, "whistle_due", False):
+            self._whistle()
+        return ("won" if won else "lost") if challenge and can else ""
+
+    def _settle(self, c: dict, stands: bool):
+        """What follows a decision once it is final."""
+        kind, i = c["kind"], c.get("i")
+        who = lambda pid: next((p for s in self.sides for p in [q for q, _ in s.on] + list(s.lineup.bench) +
+                                [q for q, _ in s.lineup.starters] if p.id == pid), None)
+        if kind == "goal":
+            if stands:
+                self._count_goal(i, who(c["scorer"]), c["tag"], who(c["assist"]) if c.get("assist") else None, c.get("xg"), c.get("how"))
+            else:
+                self._no_goal(i, who(c["scorer"]), self._reason(), "challenge")
+        elif kind == "nogoal":
+            if stands:
+                self._no_goal(i, who(c["scorer"]), c["why"], "ref")
+            else:
+                self._count_goal(i, who(c["scorer"]), c["tag"], who(c["assist"]) if c.get("assist") else None, c.get("xg"), c.get("how"))
+        elif kind == "pen":
+            if stands:
+                self._take_pen(i)
+        elif kind == "nopen":
+            if not stands:
+                self._foul(1 - i)
+                self._take_pen(i)
+        elif kind == "red":
+            p = next((q for q, _ in self.sides[i].on if q.id == c["player"]), None)
+            if p is not None:
+                if stands:
+                    self._send_off(i, p, "")
+                else:
+                    self._book(i, p)
+        elif kind == "tenth":
+            if stands:
+                self._tenth_kick(i)
+            else:
+                self.half_fouls.setdefault(self.half, [0, 0])[1 - i] -= 1
+
+    def _no_goal(self, i: int, scorer, why: str, by: str):
+        """A goal that does not count. by: "var", "ref" (his own decision, Freestyle) or "challenge"."""
+        self.shots[i] += 1
+        if why != "offside":
+            self.on_target[i] += 1
+        self.events.append((self.label, self.sides[i].club, "nogoal", scorer.name if scorer else "", why, by))
+
     def _goal(self, i: int, scorer, tag: str = "", assist=None, xg=None, how=None):
+        """The ball is in the net: does it count? Penalties and shootouts always do."""
+        if tag not in ("P", "SO"):
+            if self.freestyle:
+                d = {"i": i, "scorer": scorer.id, "tag": tag, "assist": assist.id if assist is not None else None, "xg": xg, "how": how}
+                if tag != "OG" and self.rng.random() < NOGOAL_RATE:
+                    why = self._reason()
+                    d["why"] = why
+                    said = self._call("nogoal", i, scorer.name, d)
+                    if said == "stands":
+                        self._no_goal(i, scorer, why, "ref")
+                    if said != "off":
+                        return
+                else:
+                    said = self._call("goal", 1 - i, scorer.name, d)
+                    if said == "off":
+                        self._no_goal(i, scorer, self._reason(), "challenge")
+                    if said != "stands":
+                        return
+            elif self.var and self.rng.random() < VAR_GOAL_OFF:
+                self._no_goal(i, scorer, self._reason(), "var")
+                return
+        self._count_goal(i, scorer, tag, assist, xg, how)
+
+    def _count_goal(self, i: int, scorer, tag: str = "", assist=None, xg=None, how=None):
         s = self.sides[i]
         s.goals += 1
         self.counts[self.half]["goal"] += 1
@@ -672,7 +980,8 @@ class Match:
         that is missed makes the commentary."""
         s, rng = self.sides[i], self.rng
         self.xg_total[i] += q
-        if rng.random() < q:
+        # (goals the referee or the screen will take back come on top, so that those that count stay as measured)
+        if rng.random() < q * (1.0 + (FREE_GOAL_OFF if self.freestyle else VAR_GOAL_OFF if self.var else 0.0)):
             self._goal(i, shooter, tag, assist(shooter) if assist else None, q)
             return True
         self.shots[i] += 1
@@ -723,19 +1032,59 @@ class Match:
         self.pending_pen, self.pending_more = (more[0] if more else None), more[1:]
         taker = next((p for p, r in self.sides[i].on if p.id == pid), None) or _taker(self.sides[i], kind)
         how = self._shootout(i, taker) if kind == "so" else self._penalty(i, taker)
-        if not self.pending_pen and getattr(self, "whistle_due", False):
+        if not self.pending_pen and not self.pending_call and getattr(self, "whistle_due", False):
             self._whistle()
         return how
+
+    def _award_pen(self, i: int):
+        """A penalty for side i: with a video referee some come from the monitor; in Freestyle the other side may
+        challenge it."""
+        if self.freestyle:
+            if self._call("pen", 1 - i, "", {"i": i}) != "stands":
+                return                                     # overturned, or waiting for the user
+        elif self.var and self.rng.random() < VAR_PEN_ON:
+            self.events.append((self.label, self.sides[i].club, "var", "", "pen_on", ""))
+        self._take_pen(i)
+
+    def _take_pen(self, i: int):
+        if i in getattr(self, "ask_pen", ()):
+            self._ask(i, "pen")                                    # the user picks the taker
+        else:
+            self._penalty(i, _taker(self.sides[i], "pen"))
+
+    def _send_off(self, i: int, p, why: str):
+        s = self.sides[i]
+        r = next((rr for q, rr in s.on if q is p), "")
+        self.events.append((self.label, s.club, "red", p.name, why))
+        _remove(s, p, self.minute)
+        self.reds.append(p.id)
+        if r == "GK" and s.on:
+            q, _ = max(s.on, key=lambda x: x[0].skill("GK"))
+            s.on = [(x, "GK" if x is q else rr) for x, rr in s.on]
+
+    def _book(self, i: int, p):
+        """A yellow card (the second one: off)."""
+        s = self.sides[i]
+        s.yellows[p.id] = s.yellows.get(p.id, 0) + 1
+        self.booked.append(p.id)
+        if s.yellows[p.id] == 2:
+            self._send_off(i, p, "second yellow")
+        else:
+            self.events.append((self.label, s.club, "yellow", p.name, ""))
 
     def _assist(self, s: "Side", scorer, kind: str):
         pool = [(p, r) for p, r in s.on if p is not scorer]
         if not pool:
             return None
-        return _weighted(self.rng, pool, [ASSIST_WEIGHT[LINE[r]] * p.attrs.get("passing", 50) for p, r in pool])[0]
+        t = self._touch[0 if s is self.sides[0] else 1]
+        return _weighted(self.rng, pool, [ASSIST_WEIGHT[LINE[r]] * p.attrs.get("passing", 50) * t.get(p.id, ONES)[1]
+                                          for p, r in pool])[0]
 
     def _play_minute(self):
         if self.tick % RECOMPUTE_EVERY == 1 or self.dirty or any(s.on is not o for s, o in zip(self.sides, self.seen_on)):
             self._recompute()
+            self._touch = [self.sides[i].touches(self.sides[1 - i]) if (self.sides[i].form is not None or
+                           self.sides[0].board or self.sides[1].board) else {} for i in (0, 1)]
         sides, rng, st = self.sides, self.rng, self.st
         self.poss_sum += self.poss
         # extra time: the late-match goal rate, a little lower (tired legs, cautious sides)
@@ -754,21 +1103,28 @@ class Match:
             if rng.random() < g * MM.SHARE["open"] * w / mean_q:
                 q = rng.uniform(BIG_CHANCE, 0.70) if rng.random() < big else \
                     min(BIG_CHANCE - 0.01, 0.015 + rng.expovariate(1.0 / (OPEN_SMALL_MEAN - 0.015)))
-                shooter, _ = _weighted(rng, outfield, [_scorer_weight(p, r, st[i]) for p, r in outfield])
+                t = self._touch[i]
+                shooter, _ = _weighted(rng, outfield, [_scorer_weight(p, r, st[i]) * t.get(p.id, ONES)[0] for p, r in outfield])
+                if t:
+                    q = min(.85, q * t.get(shooter.id, ONES)[2] / FINISH_USUAL * self.stop[i])
                 self._shot(i, shooter, q, "", lambda sc: self._assist(s, sc, "open") if rng.random() < MM.ASSISTED_OPEN else None)
             # penalty
             if rng.random() < g * MM.SHARE["pen"] / MM.PEN_CONVERSION * w * PEN_TEST:
                 self._foul(1 - i)
-                if i in getattr(self, "ask_pen", ()):
-                    self._ask(i, "pen")                                    # the user picks the taker
-                else:
-                    self._penalty(i, _taker(s, "pen"))
+                self._award_pen(i)
+            if self.var and not self.freestyle and rng.random() < VAR_PEN_OFF / 180.0:
+                events.append((self.label, s.club, "var", "", "pen_off", ""))      # given, looked at, taken back
+            elif self.freestyle and rng.random() < NOPEN_RATE / 90.0:
+                events.append((self.label, s.club, "appeal", "", "", ""))          # an appeal waved away
+                if self._call("nopen", i, "", {"i": i}) == "off":
+                    self._foul(1 - i)
+                    self._take_pen(i)
             # direct free kick
             fks = self.mark[1 - i]["fouls"]                  # the opponent's heavy marking: more free kicks
             if rng.random() < MM.FK_ATTEMPTS_PER_TEAM / 90.0 * attack * w * fks:
                 taker = _taker(s, "fk")
                 if taker is not None:
-                    self._shot(i, taker, MM.fk_conversion(taker, _keeper(o)), "FK")
+                    self._shot(i, taker, min(.9, MM.fk_conversion(taker, _keeper(o)) * (MD.dead_ball(taker) if self._touch[i] else 1.0)), "FK")
             # corners
             if rng.random() < MM.CORNERS_PER_TEAM / 90.0 * max(0.3, attack) ** 0.5 * S.STYLES[st[i]].get("corners", 1.0):
                 self.corners[i] += 1
@@ -778,7 +1134,8 @@ class Match:
                                                 [p for p, r in o.on if r != "GK"]) * w
                     pool = [(p, r) for p, r in s.on if p is not taker and r != "GK"] or [(taker, "")]
                     shooter, _ = _weighted(rng, pool, [MM.CORNER_LINE.get(LINE.get(r, "MF"), .3) *
-                                                       MM.aerial_skill(p) ** 2 for p, r in pool])
+                                                       MM.aerial_skill(p) ** 2 * (MD.pack(p)[8] ** 2 if self._touch[i] else 1.0)
+                                                       for p, r in pool])
                     self._shot(i, shooter, min(0.9, conv / CORNER_SHOT * rng.uniform(0.5, 1.5)), "",
                                lambda sc: taker if sc is not taker and rng.random() < 0.85 else None)
             # other set pieces (free kicks into the box, throw-ins): the free-kick taker delivers, a header
@@ -799,30 +1156,34 @@ class Match:
             if rng.random() < MM.FOULS_PER_TEAM / 90.0 * self.foul[i] * w8["fouls"] / len(tired):
                 self._foul(i)
                 careful = MM.BOOKED_FOUL_WEIGHT * self.mark[i].get("booked", 1.0)
+                hot = 1.0
                 p, r = _weighted(rng, s.on, [(0.4 if rr == "GK" else (1.3 if LINE[rr] == "DF" else 1.0)) *
                                              (careful if s.yellows.get(pp.id) else 1.0) * tw
                                              for (pp, rr), tw in zip(s.on, tired)])
                 u = rng.random()
                 red = MM.STRAIGHT_RED_PER_FOUL * self.mark[i]["red"] * self._strict("red")
-                yellow = MM.YELLOW_PER_FOUL * self.mark[i]["yellow"] * self._strict("yellow")
+                yellow = MM.YELLOW_PER_FOUL * self.mark[i]["yellow"] * self._strict("yellow") * self.par[i].get("yellow", 1.0)
+                if s.form is not None:                       # a hothead's fouls are booked more often
+                    hot = MD.pack(p)[4]
+                    red, yellow = red * hot, yellow * hot
                 if u < red:
                     self.counts[self.half]["card"] += 1
-                    events.append((self.label, s.club, "red", p.name, ""))
-                    _remove(s, p, self.minute)
-                    self.reds.append(p.id)
-                    if r == "GK" and s.on:
-                        q, _ = max(s.on, key=lambda x: x[0].skill("GK"))
-                        s.on = [(x, "GK" if x is q else rr) for x, rr in s.on]
+                    if self.freestyle:
+                        said = self._call("red", i, p.name, {"i": i, "player": p.id})
+                        if said == "stands":
+                            self._send_off(i, p, "")
+                        elif said == "off":
+                            self._book(i, p)                  # the challenge was right: only a yellow
+                    else:
+                        if self.var and rng.random() < VAR_RED:
+                            events.append((self.label, s.club, "var", p.name, "red_on", ""))
+                        self._send_off(i, p, "")
                 elif u < red + yellow:
                     self.counts[self.half]["card"] += 1
-                    s.yellows[p.id] = s.yellows.get(p.id, 0) + 1
-                    self.booked.append(p.id)
-                    if s.yellows[p.id] == 2:
-                        events.append((self.label, s.club, "red", p.name, "second yellow"))
-                        _remove(s, p, self.minute)
-                        self.reds.append(p.id)
-                    else:
-                        events.append((self.label, s.club, "yellow", p.name, ""))
+                    self._book(i, p)
+                elif self.var and not self.freestyle and u > 1.0 - VAR_RED_OFF / MM.FOULS_PER_TEAM:
+                    events.append((self.label, s.club, "var", p.name, "red_off", ""))
+                    self._book(i, p)
             # injuries
             w8 = s.weights()                     # (a red card may have changed who is on)
             hurt = w8["hurt"]
@@ -892,10 +1253,14 @@ class Match:
             self.half_fouls = {}
         hf = self.half_fouls.setdefault(self.half, [0, 0])
         hf[i] += 1
-        if self.freestyle and hf[i] == TENTH_FOUL:
-            self._tenth_fk(1 - i)
+        if self.freestyle and hf[i] == TENTH_FOUL and self.sides[1 - i].on:
+            said = self._call("tenth", i, "", {"i": 1 - i})
+            if said == "stands":
+                self._tenth_kick(1 - i)
+            elif said == "off":
+                hf[i] -= 1                                 # the foul is taken back: nine again
 
-    def _tenth_fk(self, i: int):
+    def _tenth_kick(self, i: int):
         """The tenth foul's shootout for side i: the user picks who takes his (live), any other side's best does."""
         if not self.sides[i].on:
             return
@@ -995,6 +1360,7 @@ class Match:
             if p.id in self.injuries:
                 s.gone.add(p.id)
             s.on = [(q, r) if x is p else (x, rr) for x, rr in s.on]
+            s.take_place(q, p)
             s.leave(p.id, minute)
             s.enter(q.id, minute)
             s.used_bench.add(q.id)
@@ -1022,6 +1388,8 @@ class Match:
                 else:
                     res.player_minutes[pid] = max(1, s.minutes_out.get(pid, full) - m_in)
                 r = 6.3 + 0.25 * max(-2, min(2, diff)) + rng.gauss(0, 0.45)
+                if s.form:                         # how good his day was
+                    r += max(-1.0, min(1.0, 12.0 * (s.form.get(pid, 1.0) - 1.0)))
                 r += 1.0 * self.scorers.count(pid) + 0.5 * self.assists.count(pid)
                 r -= 0.8 * self.own_goals.count(pid) + 0.6 * self.pens_missed.count(pid)
                 if pid in self.reds:

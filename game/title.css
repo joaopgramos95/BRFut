@@ -49,3 +49,20 @@ body:has(#title-screen[open]) { overflow: hidden; }
   #title-play picture::after { display: none; }
   #title-play span { animation: none; }
 }
+
+/* The landscape artwork has an English prompt printed near the bottom. */
+@media (aspect-ratio > 1/1) {
+ html:not(:lang(en)) #title-play picture::after {
+   inset:92.7% 26% 0; background:linear-gradient(transparent,#011517 20% 83%,transparent);
+   mask-image:linear-gradient(90deg,transparent,#000 10% 90%,transparent); animation:none;
+ }
+ html:not(:lang(en)) #title-play span {
+   display:block; position:absolute; inset-inline:0; top:calc(50% + min(28.6cqw,46.2cqh,max(26cqw,40cqh)));
+   transform:translateY(-50%); text-align:center; color:white; font:900 min(1.35cqw,2.32cqh)/1.3 system-ui,sans-serif;
+   letter-spacing:.12em; text-shadow:0 1px 6px #000; animation:title-pulse 3s ease-in-out infinite;
+ }
+}
+@media (max-aspect-ratio:1/1) {
+ html:not(:lang(en)) #title-play span { font-size:min(3.35cqw,1.8cqh); letter-spacing:.08em; padding-inline:3% }
+}
+@media (prefers-reduced-motion:reduce) { html:not(:lang(en)) #title-play span { animation:none } }

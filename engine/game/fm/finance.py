@@ -7,7 +7,7 @@ from . import women as W
 # yearly TV/central money by competition (first matching prefix wins)
 TV_MONEY = [("ENG-1", 120e6), ("ESP-1", 60e6), ("GER-1", 55e6), ("ITA-1", 50e6), ("FRA-1", 30e6),
             ("BRA-A", 25e6), ("ENG-2", 10e6), ("BRA-B", 4e6), ("BRA-C", 1.2e6), ("BRA-D", 0.3e6)]
-TV_DEFAULT_TIER = {1: 8e6, 2: 2e6, 3: 0.8e6, 4: 0.4e6, 5: 0.2e6}
+TV_DEFAULT_TIER = {1: 8e6, 2: 2e6, 3: 0.8e6, 4: 0.4e6, 5: 0.2e6, 6: 0.1e6}
 STATE_TV = {1: 60e3, 2: 12e3}          # Brazilian state leagues: BRA-UF-n
 # what a winner takes in all (paid round by round: fm/prizes.py)
 PRIZES = {"BRA-A": 10e6, "BRA-CUP": 15e6, "LIBERTADORES": 20e6, "SUDAMERICANA": 6e6, "CHAMPIONS": 80e6,

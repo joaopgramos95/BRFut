@@ -60,15 +60,18 @@ def calendar_json(app, g, days: int = 15) -> dict:
         lg = jobs.league_of(g, g.user)
         conf = intl.comp_conf(g, lg.id, lg) if lg else None
     out = []
+    land = g.w.clubs[g.user].country if g.user else None
     for k in range(days):
         d = start + timedelta(k)
         ev = [_match(app, g, f) for f in fx.get(d, [])]
         notes = []
         if d.weekday() == 0 and g.user:
             notes.append(("training", _training(g)))
-        if market.window_open(d) and not market.window_open(d - timedelta(1)):
+        if land and market.window_open(d, land) and not market.window_open(d - timedelta(1), land):
             notes.append(("window", "The transfer window opens"))
-        if not market.window_open(d) and market.window_open(d - timedelta(1)):
+        if land and market.window_end(d, land) == d:
+            notes.append(("window", "Transfer deadline day"))
+        if land and not market.window_open(d, land) and market.window_open(d - timedelta(1), land):
             notes.append(("window", "The transfer window has closed"))
         if d.day == 1:
             notes.append(("money", "Month's accounts: wages paid, income in; the juniors grow"))

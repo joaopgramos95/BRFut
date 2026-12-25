@@ -114,6 +114,9 @@ const I18N = (() => {
   // the entry of the dictionary that fits the whole text: the one with most words of its own
   function look(s) {
     if (D.has(s)) return { all: 1e6, text: D.get(s) };
+    // Prefer a named item and its numeric suffix to a generic phrase such as “X and Y”.
+    const counted = s.match(/^(.+) (\([+−-]?[\d.,]+\))$/);
+    if (counted && D.has(counted[1])) return { all: 1e6, text: D.get(counted[1]) + " " + counted[2] };
     const y = s.match(/^(.+) (\d{4}(?:[–/-]\d{2,4})?)$/);                     // "Africa Cup of Nations 2027"
     if (y && D.has(y[1])) return { all: 1e6, text: D.get(y[1]) + " " + y[2] };
     const ids = [];
@@ -234,13 +237,15 @@ const I18N = (() => {
   const t = (s, ctx, about) => {
     if (!s || !(/\p{L}/u.test(s) || /\d[.,-]\d/.test(s))) return s;
     use(about || (women && her(s)) ? 1 : 0);
+    // Translate the position only. The opponent's name is a proper name.
+    if (ctx === "mark") return s.replace(/^([A-Z]{2,3})(?= )/, code => D.get("position|" + code) || tr(code));
     const own = ctx && D.get(ctx + "|" + s.trim());
     if (own) return s.replace(s.trim(), own);
     const out = tr(s);
     return local(/^\s*\p{Lu}/u.test(s) && !/^\s*\d/.test(out) ? up(out) : out);
   };
   const femOf = el => women === "names" && !!el.closest("[data-fem]");
-  const ctxOf = el => { const c = el.closest("[data-ctx]"); return c && c.dataset.ctx; };
+  const ctxOf = el => { if (el.matches(".pos, .aw-pos, .bd-dot b")) return "position"; const c = el.closest("[data-ctx]"); return c && c.dataset.ctx; };
 
   // ---------------------------------------------------------------- the page
   const ATTRS = ["title", "placeholder", "aria-label", "aria-valuetext", "alt", "label"], SKIP = /^(SCRIPT|STYLE|TEXTAREA)$/;
@@ -248,7 +253,7 @@ const I18N = (() => {
   function doText(n) {
     const p = n.parentElement;
     if (!p || SKIP.test(p.tagName) || p.closest("[data-raw]")) return;
-    if ((p.className === "pname" || p.className === "nm") && !/(^| )[a-z]{4,}( |$)/.test(n.data)) return;     // a player's name
+    if (p.classList.contains("nm") && !p.closest(".emptytok") || p.classList.contains("pname") && p.hasAttribute("data-card")) return;     // a player's name
     const old = texts.get(n), src = old && old[1] === n.data ? old[0] : n.data;
     if (p.tagName === "OPTION" && !p.hasAttribute("value")) p.setAttribute("value", src.trim());   // its value stays
     const out = t(src, ctxOf(p), femOf(p));

@@ -542,7 +542,10 @@ def call_ups(g):
 
 def on_duty(g, pid: str, day: date) -> bool:
     d = getattr(g, "duty", {}).get(pid)
-    return bool(d) and d["from"] <= day <= d["to"]
+    if d:
+        return d["from"] <= day <= d["to"]
+    from . import u20nat                     # a youngster at a U20 tournament
+    return day == g.date and u20nat.away(g, pid)
 
 
 def _release(g, t: Tournament, team: Optional[str] = None):
@@ -660,6 +663,8 @@ def record(g, t: Tournament, f, m):
     from . import history
     sides = tuple({p.id for p, _ in s.lineup.starters} | {p.id for p in s.lineup.bench} for s in m.sides)
     history.on_match(g, t.comp, f, res, sides=sides)    # the living history (fm/history.py)
+    from . import awards
+    awards.on_match(g, t.comp, f, res, k=t.k)           # the individual prizes (fm/awards.py)
 
 
 def after_day(g, t: Tournament):
@@ -700,6 +705,9 @@ def finish(g, t: Tournament):
     w.titles.append({"year": t.year, "comp": t.name})
     from . import careers
     careers.on_international_title(g, t, w)
+    from . import awards
+    awards.on_title(g, t.id, t.comp, champ, t.k)
+    awards.finish(g, t.comp, t.base, t.year)       # the Golden Ball, the Golden Boot... (fm/awards.py)
     _release(g, t)
     from . import natjob
     natjob.tournament_over(g, t)

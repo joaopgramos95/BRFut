@@ -254,7 +254,8 @@ def tactic(g, players: list):
     from .model import Tactic
     t = auto_tactic(players)
     mine_t = state(g).get("tactic") or {}
-    return Tactic(mine_t.get("formation") or t.formation, mine_t.get("style") or t.style, mine_t.get("marking", 50))
+    return Tactic(mine_t.get("formation") or t.formation, mine_t.get("style") or t.style, mine_t.get("marking", 50),
+                  mine_t.get("board"))
 
 
 def result(g, t, f):

@@ -15,7 +15,7 @@ async function goPrematch() {
   if (d.season_break || d.season_over || d.sacked || d.stopped) { TAB = "club"; await refresh(); stoppedNote(d); return; }
   S = await api("/api/state");          // the days played up to the match: the date and the next match changed
   PM = d; TAB = "prematch"; markTab(null);
-  $("#date").textContent = d.date;
+  $("#date").textContent = fmtDate(d.date);
   await viewPrematch();
 }
 
@@ -40,10 +40,12 @@ async function viewPrematch() {
       <div class="pm-vs${K ? " with-kits" : ""}">${kitCol("home")}${side(f.home)}<span class="pm-v">v</span>${side(f.away)}${kitCol("away")}</div>
       ${K ? `<div class="pm-kitrow"><span class="muted small">Your kit</span>${picker()}</div>` : ""}
       ${d.referee ? `<div class="ref-line"><span class="muted">Referee</span> ${refName(d.referee)} ${refLevel(d.referee)}${hint("How strict the referee is, from 1 to 5. A strict one shows more cards, so heavy marking costs you more with him; a lenient one lets you mark harder.")}</div>` : ""}
+      ${d.day ? dayLine(d.day.weather, d.day.var) + (d.day.advice ? `<div class="muted small">${d.day.advice}</div>` : "") : ""}
       ${d.derby ? `<div class="derby-line">${derbyChip(d.derby)}</div>` : ""}
       ${d.freestyle && d.freestyle.can ? `<label class="pm-free"><input type="checkbox" id="pm-free" ${d.freestyle.on ? "checked" : ""}> <b>Freestyle</b> <span class="muted small">this match: unlimited rolling substitutions, and a side's 10th foul of a half gives the other a 35-yard shootout</span></label>`
         : d.freestyle && d.freestyle.career ? `<div class="muted small pm-free">Freestyle career: unlimited rolling substitutions; the 10th foul of a half gives a 35-yard shootout</div>` : ""}
       <div class="pm-go"><div class="pm-play"><button class="big" id="pm-qs" title="Play the match at once, without watching it. The assistant makes your substitutions.">Quick sim</button><button class="primary big" id="pm-ko">Kick off ▸</button></div>${d.u20 ? `<button id="pm-u20">Let the U20 coach play it</button>` : ""}<span class="muted small">${d.u20 ? `Your U20 side: set its eleven, bench, formation and style below, or leave the match to ${esc(d.coach)}.` : d.national ? `You coach ${esc(d.me.name)}: set the eleven, bench, formation and style below first.${d.club_today ? " Your club has played today already." : ""}` : "Set your eleven, bench, formation and style below first."}</span></div></div>
+    <div id="press-card"></div>
     <div class="grid pm-grid">
       <div class="card"><h3>Form · last five</h3>
         <div class="pm-form"><b>${esc(d.me.name)}</b> ${form(d.me_recent)}</div>${comps(d.me_comps)}${where(d.me_where)}
@@ -55,7 +57,10 @@ async function viewPrematch() {
         ${d.opp_missing.length ? `<p class="muted small">Missing: ${d.opp_missing.map(p => `${esc(p.name)} (${p.why})`).join(", ")}</p>` : ""}</div>
       ${histPrematch(d.history)}
     </div>
-    <div id="pm-lineup"><p class="muted">Loading your line-up…</p></div>`;
+    <div id="pm-lineup"><p class="muted">Loading your line-up…</p></div>
+    ${d.youth ? "" : `<div class="card" style="margin-top:16px" id="pm-board"><button id="pm-bd">Tactics board…</button> <span class="muted small">mentality, shapes and roles for each phase, player orders, man-marking</span></div>`}`;
+  if ($("#pm-bd")) $("#pm-bd").onclick = () => boardCard($("#pm-board"), d.u20 ? "u20" : d.national ? "nat" : "");
+  if (!d.u20 && !d.national && !d.youth) pressCard($("#press-card"), "pre");
   $("#pm-ko").onclick = kickOff;
   $("#pm-qs").onclick = quickSim;
   if ($("#pm-free")) $("#pm-free").onchange = async e => { const r = await api("/api/prematch/freestyle", { on: e.target.checked }); if (r && r.on != null) { PM.freestyle = r; e.target.checked = r.on; } };

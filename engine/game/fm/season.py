@@ -12,7 +12,7 @@ from typing import Optional
 
 from . import academy, commercial, scouting, confidence, exposure, finance, intl, jobs, matchmodel, stadium, structure, training, transfers
 from . import cupgoals, development, economy, energy, morale, sharpness, spacing
-from . import cups, messages, natjob, prizes, reserves, u20
+from . import cups, gcpause, messages, natjob, prizes, reserves, u20
 try:                                       # the living history (fm/history.py, another session's module)
     from . import history
 except ImportError:
@@ -27,7 +27,7 @@ FIRST_YEAR = 2027
 DEFAULT_FAMILIARITY = 0.8      # AI clubs, and any club with its long-standing style
 
 
-ARCHIVE_EVENTS = ("goal", "yellow", "red", "injury", "pens")
+ARCHIVE_EVENTS = ("goal", "yellow", "red", "injury", "pens", "nogoal")
 
 
 def base_id(key: str) -> str:
@@ -146,6 +146,8 @@ class Game:
         from . import startmode
         startmode.season_start(self)        # a takeover's second payment (fm/startmode.py)
         confidence.season_start(self)
+        from . import life
+        life.season_start(self)
         if getattr(self, "u20", None) is not None:
             u20.build(self)                # the U20 competitions mirror the season just drawn
         self.news.append(f"Season {self.year} begins.")
@@ -155,6 +157,8 @@ class Game:
         Europe plays August-May (fm/eurosplit.py), its competitions are drawn on 1 July instead, and those under way
         carry over New Year."""
         from . import eurosplit
+        from . import extras
+        extras.open_season(self)                # a Confederations Cup in June: the clubs' dates keep off it
         carry = {cid: c for cid, c in getattr(self, "comps", {}).items() if eurosplit.carried(c)}
         split = eurosplit.active(self)
         self.comps = {}
@@ -181,7 +185,6 @@ class Game:
             cups.assign(self, comp, intl.club_exclude(self, cid, "cup", intl.comp_conf(self, cid, comp)))
             self.comps[cid] = comp
         self.comps.update(carry)
-        from . import extras
         extras.season_start(self)               # the optional tournaments the manager chose (fm/extras.py)
         self.add_barrages()
         spacing.resolve(self, news=False)
@@ -293,6 +296,15 @@ class Game:
                              f"then the play-offs.")
 
     def division_factor(self, club_id: str) -> float:
+        """commercial.DIVISION of the club's league; worked out once a day."""
+        known = self.__dict__.get("_mgr_division")
+        if known is None or known[0] != self.date or known[1] != len(self.comps):
+            known = self._mgr_division = (self.date, len(self.comps), {})
+        if club_id not in known[2]:
+            known[2][club_id] = self._division_factor(club_id)
+        return known[2][club_id]
+
+    def _division_factor(self, club_id: str) -> float:
         best = None
         for cid, comp in self.comps.items():
             if club_id not in comp.clubs or comp.kind not in ("league", "pool"):
@@ -523,10 +535,15 @@ class Game:
                 c.reputation = _strength(self.w, c.id)
         if not getattr(self, "replay", None):
             jobs.bank_titles(self)             # titles decided today go to the manager in charge today
+            from . import awards
+            awards.daily(self)                 # the prizes of what ended today, and of the year (fm/awards.py)
         intl.daily(self)                   # national teams' matches, call-ups, the Intercontinental Cup draw
         from . import extras
         extras.daily(self)                 # the State Champions Trophy's draw in April (fm/extras.py)
         rec = {c.id: training.recovery_mult(c.training) for c in self.w.clubs.values()}   # light/hard, Recovery focus
+        from . import staff
+        if self.user in rec:
+            rec[self.user] *= 1 + .04 * staff.edge(self, "fitness")
         lvl = {c.id: sharpness.training_level(c.training) for c in self.w.clubs.values()}
         for p in self.w.players.values():
             energy.recover_day(p, rec.get(p.club_id, 1.0))
@@ -538,15 +555,20 @@ class Game:
                 not getattr(self, "replay", None) and getattr(self, "euro_drawn", None) != self.year:
             self.euro_drawn = self.year
             eurosplit.midyear(self)            # Europe: last season closes, the August-May one is drawn
+        from . import life
         if self.date.day == 1:
             development.monthly(self)
             academy.monthly(self)
+            life.mark(self)                     # (the club's accounts: fm/budgets.py)
             finance.monthly(self)
+            life.mark(self, "wages")
             economy.refresh_values(self)
             for c in self.w.clubs.values():
                 commercial.monthly_income(c)
+            life.mark(self, "sponsors")
             from . import merch
             merch.monthly(self)                 # replica shirt sales (fm/merch.py)
+            life.mark(self, "shirts")
             confidence.monthly(self)
         stadium.daily(self)
         jobs.daily(self)
@@ -556,22 +578,25 @@ class Game:
         aimarket.daily(self)                # AI clubs trade among themselves in the windows (fm/aimarket.py)
         scouting.daily(self)
         u20.daily(self)
+        life.daily(self)                    # training, dressing room, members, loans, awards, U20 nations (fm/life.py)
         messages.daily(self)                # the inbox: injuries, suspensions, offers, contracts (fm/messages.py)
         from . import challenges
         challenges.daily(self)              # the career's challenge, if it has one (fm/challenges.py)
 
     def _weekly(self):
         for c in self.w.clubs.values():
-            from . import coaching
+            from . import coaching, staff
             news = training.weekly(c, self.w.squad(c.id), self.tactic(c.id).style, self.rng,
                                    dict(getattr(self, "set_pieces", None) or {}) if c.id == self.user else None,
-                                   learn=1.0 if c.id == self.user else coaching.learn_rate(self, c.id))
+                                   learn=staff.learn(self) if c.id == self.user else coaching.learn_rate(self, c.id))
             if c.id == self.user:
                 self.news += [f"{self.date}: {n}" for n in news]
         jobs.weekly(self)
         natjob.weekly(self)
         transfers.weekly(self)
         morale.weekly(self)
+        from . import life
+        life.weekly(self)
 
     # ------------------------------------------------------------------ one match
     def tactic(self, club: str) -> Tactic:
@@ -599,7 +624,7 @@ class Game:
         tac = self.tactic(club)
         if club != self.user and opponent:
             tac = ai_match_tactic(self, club, opponent, home, tac)
-        if club != self.user and getattr(tac, "marking", 50) != 50:      # a club the user left: its own marking again
+        if club != self.user and (getattr(tac, "marking", 50) != 50 or getattr(tac, "board", None)):   # a club the user left
             tac = Tactic(tac.formation, tac.style)
         lu = pick_lineup(squad, tac, bench_size=BENCH_MAX if club == self.user else 9,
                          familiarity=self.w.clubs[club].familiarity.get(tac.style, 0.5))
@@ -641,6 +666,8 @@ class Game:
         m.set_referee(referees.appoint(self, comp, f))           # his strictness: fouls and cards (fm/referees.py)
         m.hold_ht = live
         m.et_base = et_base
+        from . import bigday
+        bigday.prepare(self, comp, f, m)                         # form, weather, pitch, VAR, chemistry (fm/bigday.py)
         if comp is not None:                                     # a rivalry narrows the gap (fm/engine.py)
             from . import rivalry as _riv
             m.set_rivalry(_riv.rating(self.w, f.home, f.away))
@@ -665,6 +692,8 @@ class Game:
                    "styles": (lh.tactic.style, la.tactic.style), "shots": list(m.shots), "on_target": list(m.on_target),
                    "fouls": list(m.fouls), "corners": list(m.corners), "added": list(m.added)}
         morale.after_match(self, comp, f, res, neutral=getattr(m, "neutral", False))
+        from . import bigday
+        bigday.after(self, comp, f, m, res)                      # the pitch, the chemistry, the day's room (fm/bigday.py)
         side = "first"                      # who the user sent: first team, second team or U20 side (for confidence)
         if self.user in (f.home, f.away):
             from . import secondteam
@@ -692,6 +721,10 @@ class Game:
         self._apply(res, f.comp or getattr(comp, "id", ""))
         from . import careers
         careers.on_match(self, comp, f, res)        # the players' careers (fm/careers.py)
+        from . import awards
+        awards.on_match(self, comp, f, res)         # the individual prizes (fm/awards.py)
+        from . import roundup
+        roundup.on_match(self, comp, f, res)        # the team of the week, the awards of the month (fm/roundup.py)
         if getattr(comp, "kind", None) == "extra" or self.user in (f.home, f.away):
             from . import extras
             extras.after_match(self, m, res, f.comp or getattr(comp, "id", ""))   # juniors of a U20 side (fm/extras.py)
@@ -778,8 +811,9 @@ class Game:
         games = [g["m"] for g in lv["games"]]
         user_m, uf = games[lv["user"]], lv["games"][lv["user"]]["f"]
         user_m.ask_pen = {self.user_side(uf) or 0}                 # the user picks his penalty takers
+        user_m.ask_calls = {self.user_side(uf) or 0}               # and decides on his challenges (Freestyle)
         for _ in range(max(1, minutes)):
-            if getattr(user_m, "pending_pen", None):
+            if getattr(user_m, "pending_pen", None) or user_m.pending_call:
                 break
             if all(m.finished for m in games):           # (the last kick of all was the user's penalty)
                 lv["phase"] = "FT"
@@ -794,7 +828,7 @@ class Game:
             for m in games:
                 m.step()
             lv["minute"] = user_m.label
-            if getattr(user_m, "pending_pen", None):     # a penalty for the user: wait for his taker
+            if getattr(user_m, "pending_pen", None) or user_m.pending_call:     # a penalty for the user: wait for his taker
                 break
             if user_m.at_et_break:                       # level after 90: the break before extra time
                 lv["phase"] = "ETB"
@@ -820,6 +854,9 @@ class Game:
         m, side = x["m"], self.user_side(x["f"]) or 0
         m.auto_subs[side] = True
         m.ask_pen = set()
+        m.ask_calls = set()
+        while m.pending_call:                           # (a decision left waiting: no challenge)
+            m.answer_call(False)
         while getattr(m, "pending_pen", None):          # (a watched match left at a penalty: its usual taker)
             m.take_penalty(None)
         m.hold_et = False
@@ -962,6 +999,9 @@ class Game:
         closed = set(self.euro_closed)
         euro_moves = self.euro_moves
         yield "Archiving results and youth competitions"
+        jobs.bank_titles(self)             # (titles of matches played out just now)
+        from . import awards
+        awards.season_end(self)            # the prizes not given yet (fm/awards.py)
         self.archive_season()
         u20.season_end(self)
         rankings = {cid: comp.ranking() for cid, comp in self.comps.items()}
@@ -1006,6 +1046,8 @@ class Game:
             jobs.bank_titles(self)          # titles of matches played out just now count for the season that closes
             challenges.on_season(self, self.comps, own, str(self.year))
         verdict = confidence.season_end(self, own, own_champions, relegated, promoted)
+        from . import life
+        life.season_end(self, own, own_champions, relegated, promoted)      # the owners' plan, fair play
         self.news += verdict
         if self.user and verdict:
             messages.post(self, "board", f"The board's verdict on {self.year}",
@@ -1105,6 +1147,7 @@ class Game:
         os.replace(tmp, path)
 
     @staticmethod
+    @gcpause.paused()
     def load(path: str) -> "Game":
         with gzip.open(path, "rb") as fh:
             g = pickle.load(fh)
@@ -1148,7 +1191,8 @@ class Game:
             levels.migrate(g)                     # ratings the old growth rules had inflated (once per save)
             cups.add_midseason(g)                 # the Spanish cups, for a season drawn before they existed
             messages.sync_offers(g)               # offers waiting in the transfer inbox reach the inbox
-            from . import extraspacing
+            from . import extras, extraspacing
+            extras.migrate_confed(g)              # club football stops for the Confederations Cup (older saves)
             extraspacing.ensure(g)                # the optional tournaments away from the other matches (older saves)
             spacing.after_day(g)
             cupgoals.daily(g)
@@ -1161,6 +1205,8 @@ class Game:
             dedupe.retire(g, LEDGER)               # one real person at two clubs (once per save)
         from . import careers
         careers.ensure(g)                          # the players' careers, rebuilt once for older saves
+        from . import awards
+        awards.ensure(g)                           # the individual prizes of the past seasons (once per save)
         from . import numbers
         numbers.ensure(g)                          # shirt numbers: everybody has one, no two the same (once per save)
         return g

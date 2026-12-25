@@ -16,8 +16,8 @@ generated local names (namegen) for small clubs, and international companies (da
 about 1,200 brands in 21 sectors) for clubs exposed enough for them: a share of the offers that grows with exposure
 (none below 30, about a third at 50, three in four at the very top), the biggest brands only near the top. They pay
 a little more than local partners of the same club. No restrictions of law or politics (the user's choice:
-freedom over realism): betting, alcohol and adult brands, and any company in any country its reach covers. One
-company per sector on a club's shirt (one airline, one car maker...).
+freedom over realism): betting, alcohol and adult brands, and any company in any country its reach covers. A shirt
+may carry several companies of one sector (the user's choice, 2026-12-24), but no company twice.
 
 Kit makers (not sponsors) have a reputation (0-100) and a tier (1-5) read from it: 5 from 85, 4 from 70, 3 from 55,
 2 from 40. Each starts from KIT_BASE_REP (or from how many clubs it dresses), and moves at the end of every season
@@ -58,7 +58,7 @@ SLOTS = {"master": 1.0, "back": 0.30, "sleeve": 0.20, "shorts": 0.12}
 EXTRA_SLOTS = {"shoulder": 0.07, "hem": 0.08, "side": 0.05, "shorts_back": 0.05, "nape": 0.04, "socks": 0.03}
 ALL_SLOTS = {**SLOTS, **EXTRA_SLOTS}
 SLOT_LABELS = {"master": "Master (front)", "back": "Back", "sleeve": "Sleeve", "shorts": "Shorts",
-               "kit": "Kit supplier", "shoulder": "Shoulder", "hem": "Hem (lower front)", "side": "Side",
+               "kit": "Kit supplier", "shoulder": "Shoulder", "hem": "Hem (lower front)", "side": "Side of the shirt",
                "shorts_back": "Shorts (back)", "nape": "Nape", "socks": "Socks"}
 MARKET = {"England": 1.0, "Spain": 1.0, "Germany": 1.0, "Italy": 0.95, "France": 0.9, "USA": 1.1,
           "Saudi Arabia": 1.0, "Brazil": 1.0, "Portugal": 0.7, "Netherlands": 0.8, "Turkey": 0.75, "Japan": 0.85,
@@ -67,7 +67,7 @@ MARKET = {"England": 1.0, "Spain": 1.0, "Germany": 1.0, "Italy": 0.95, "France":
           "Chile": 0.45, "Uruguay": 0.4, "Peru": 0.4, "Paraguay": 0.35, "Ecuador": 0.4, "Bolivia": 0.3,
           "Venezuela": 0.25, "South Africa": 0.4, "Egypt": 0.35, "Morocco": 0.35}
 MARKET_DEFAULT = 0.4
-DIVISION = {1: 1.0, 2: 0.75, 3: 0.55, 4: 0.4, 5: 0.32}
+DIVISION = {1: 1.0, 2: 0.75, 3: 0.55, 4: 0.4, 5: 0.32, 6: 0.25}
 STATE_ONLY = 0.3
 KIT_SHARE = 0.45      # kit deals relative to a master deal of the same club
 KIT_BASE_REP = {"Nike": 95, "Adidas": 95, "Puma": 86, "New Balance": 74, "Under Armour": 70, "Umbro": 66,
@@ -126,12 +126,12 @@ REGIONS = {
     "europe": {"England", "Scotland", "Wales", "Republic of Ireland", "Spain", "Portugal", "France", "Italy", "Germany",
                "Netherlands", "Belgium", "Switzerland", "Austria", "Denmark", "Norway", "Sweden", "Finland", "Poland",
                "Czechia", "Slovakia", "Slovenia", "Hungary", "Croatia", "Serbia", "Bosnia and Herzegovina", "Greece",
-               "Turkey", "Ukraine", "Russia"},
+               "Turkey", "Ukraine", "Russia", "Israel"},
     "latam": {"Brazil", "Argentina", "Uruguay", "Paraguay", "Chile", "Bolivia", "Peru", "Colombia", "Venezuela",
               "Ecuador", "Mexico", "Panama", "Costa Rica"},
     "namerica": {"USA", "Canada", "Mexico"},
-    "asia": {"Japan", "China", "South Korea", "India", "Saudi Arabia", "Qatar", "Iran"},
-    "mena": {"Saudi Arabia", "Qatar", "Iran", "Egypt", "Morocco", "Tunisia", "Algeria"},
+    "asia": {"Japan", "China", "South Korea", "India", "Saudi Arabia", "Qatar", "United Arab Emirates", "Iran"},
+    "mena": {"Saudi Arabia", "Qatar", "United Arab Emirates", "Iran", "Egypt", "Morocco", "Tunisia", "Algeria"},
     "africa": {"South Africa", "Egypt", "Morocco", "Tunisia", "Algeria", "Senegal", "DR Congo", "Ivory Coast",
                "Nigeria", "Cameroon", "Mali"},
     "oceania": {"Australia", "New Zealand"},
@@ -199,24 +199,8 @@ def intl_share(exposure: float) -> float:
 
 
 def taken_by(club) -> set:
-    """Names and sectors already on the club's shirt (active deals): a company does not share a shirt with a rival."""
-    out = set()
-    for k in club.contracts:
-        if k.status == "active" and k.kind == "sponsor":
-            out.add(k.partner)
-            sec = sector_of(k.partner)
-            if sec:
-                out.add("sector:" + sec)
-    return out
-
-
-def clash(club, name: str):
-    """The active partner of the same sector, if any (two airlines, two car makers... do not share a shirt)."""
-    sec = sector_of(name)
-    if not sec:
-        return None
-    return next((k for k in club.contracts if k.status == "active" and k.kind == "sponsor" and k.partner != name
-                 and sector_of(k.partner) == sec), None)
+    """The companies already on the club's shirt (active deals): each has one spot. Rivals may share a shirt."""
+    return {k.partner for k in club.contracts if k.status == "active" and k.kind == "sponsor"}
 
 
 def small_club_log_boost(exposure: float) -> float:
@@ -370,7 +354,7 @@ class Market:
             mt = SPONSOR_LOGOS.stat().st_mtime
         except OSError:
             return
-        if mt == getattr(self, "_logos_mtime", None):
+        if mt == getattr(self, "_logos_mtime", None) and hasattr(self, "other_logos"):      # not in older saves
             return
         try:
             man = json.load(open(SPONSOR_LOGOS, encoding="utf-8"))
@@ -379,6 +363,10 @@ class Market:
         self._logos_mtime = mt
         self.sponsor_logos = {name: str(SPONSOR_LOGOS.parent.parent / rec["file"]) for name, rec in man.items()
                               if rec.get("file") and (SPONSOR_LOGOS.parent.parent / rec["file"]).exists()}
+        # companies with more than one logo: the others, in order (the user picks one per kit, Kit.logo_versions)
+        self.other_logos = {name: [str(SPONSOR_LOGOS.parent.parent / f) for f in rec["versions"]
+                                   if (SPONSOR_LOGOS.parent.parent / f).exists()]
+                            for name, rec in man.items() if rec.get("versions") and name in self.sponsor_logos}
 
     def logo(self, brand: str) -> Optional[str]:
         """Kit-maker logo (data/brands/logos) or real sponsor logo (data/brands/sponsor_logos), if we have one."""
@@ -389,6 +377,11 @@ class Market:
                 return str(p)
         self._load_sponsor_logos()
         return self.sponsor_logos.get(brand)
+
+    def logo_versions(self, brand: str) -> list:
+        """Every logo we have of this partner, the usual one first (most have one)."""
+        first = self.logo(brand)
+        return [first] + getattr(self, "other_logos", {}).get(clean_partner(brand) or brand, []) if first else []
 
     # ---- kit makers: reputation and tier (state kept here, so it is saved with the game)
     def kit_reps(self) -> dict:
@@ -435,13 +428,13 @@ class Market:
 
     def intl_candidate(self, country: str, exposure: float, rng: random.Random, slot: str = None, taken=None):
         """An international company for this club, or None: brands its size allows, that reach the country and
-        may legally sponsor there, not already on the shirt (nor a rival of the same sector). Bigger brands and
+        may legally sponsor there, not already on the shirt. Bigger brands and
         those at home in the country are likelier; so are those whose logo we have."""
         taken = taken if taken is not None else set()
         pref = max(1.0, min(5.0, (exposure - 25.0) / 10.0))
         pool, weights = [], []
         for c, w in self._intl_pool(country):
-            if SIZE_NEED[c["size"]] > exposure or c["name"] in taken or ("sector:" + c["sector"]) in taken:
+            if SIZE_NEED[c["size"]] > exposure or c["name"] in taken:
                 continue
             pool.append(c)
             # brands of the club's own stature are the likeliest (a giant club draws giants, a mid club mid-sized ones)
@@ -454,7 +447,7 @@ class Market:
                            taken=None) -> list:
         """k (name, real) pairs: international companies for exposed clubs (intl_share), real companies of the
         country for exposed clubs (most frequent football sponsors first), generated local names further down.
-        taken: names and "sector:..." already on the shirt or already offered; updated."""
+        taken: names already on the shirt or already offered; updated."""
         taken = taken if taken is not None else set()
         real = self.companies.get(country, [])
         p_real = max(0.0, min(0.95, (exposure - 15.0) / 40.0))
@@ -464,7 +457,6 @@ class Market:
                 c = self.intl_candidate(country, exposure, rng, slot, taken)
                 if c:
                     taken.add(c["name"])
-                    taken.add("sector:" + c["sector"])
                     out.append((c["name"], True))
                     continue
             if real and rng.random() < p_real:
@@ -473,18 +465,14 @@ class Market:
                 span = max(3, int(len(real) * (1.15 - exposure / 100.0)))
                 for _try in range(4):
                     c = real[min(len(real) - 1, int(rng.random() ** 1.5 * span))]
-                    sec = sector_of(c["name"])
-                    if c["name"] in taken or (sec and "sector:" + sec in taken):
+                    if c["name"] in taken:
                         continue
                     if self.logo(c["name"]):
                         break
-                sec = sector_of(c["name"])
-                if c["name"] in taken or (sec and "sector:" + sec in taken):
+                if c["name"] in taken:
                     out.append((namegen.company_name(country, rng), False))
                     continue
                 taken.add(c["name"])
-                if sec:
-                    taken.add("sector:" + sec)
                 out.append((c["name"], True))
             else:
                 out.append((namegen.company_name(country, rng), False))
@@ -609,16 +597,9 @@ def sector_pool(market: Market, club, sector: str, exposure: float) -> list:
 
 
 def sector_menu(market: Market, club) -> list:
-    """[{sector, companies, blocked}] for the category picker: how many companies of each sector would make an
-    offer, and the partner already on the shirt from that sector, if any (two of a sector do not share a shirt)."""
-    on_shirt = {sector_of(k.partner): k.partner for k in club.contracts
-                if k.status == "active" and k.kind == "sponsor" and sector_of(k.partner)}
-    secs = list(dict.fromkeys(c["sector"] for c in international().values()))
-    out = [{"sector": LOCAL, "companies": len(sector_pool(market, club, LOCAL, club.exposure)), "blocked": None}]
-    for sec in secs:
-        out.append({"sector": sec, "companies": len(sector_pool(market, club, sec, club.exposure)),
-                    "blocked": on_shirt.get(sec)})
-    return out
+    """[{sector, companies}] for the category picker: how many companies of each sector would make an offer."""
+    secs = [LOCAL, *dict.fromkeys(c["sector"] for c in international().values())]
+    return [{"sector": sec, "companies": len(sector_pool(market, club, sec, club.exposure))} for sec in secs]
 
 
 def sector_offers(market: Market, club, sector: str, year: int, division_factor: float, rng: random.Random,
@@ -649,11 +630,10 @@ def sector_offers(market: Market, club, sector: str, year: int, division_factor:
 
 
 def drop_clashing(offers: dict, club) -> dict:
-    """Open offers that can no longer be signed (a company or a sector already on the shirt) are withdrawn."""
+    """Open offers that can no longer be signed (the company is already on the shirt) are withdrawn."""
     taken = taken_by(club)
     for slot in list(offers):
-        offers[slot] = [o for o in offers[slot] if o.kind != "sponsor" or (o.partner not in taken and not (
-            sector_of(o.partner) and "sector:" + sector_of(o.partner) in taken))]
+        offers[slot] = [o for o in offers[slot] if o.kind != "sponsor" or o.partner not in taken]
         if not offers[slot]:
             del offers[slot]
     return offers
@@ -726,7 +706,7 @@ def season_end(club, year: int, won_title: bool, continental: bool, relegated: b
 def ai_fill(market: Market, club, year: int, division_factor: float, rng: random.Random, uid):
     """AI clubs take the best offer for every free slot."""
     for slot, offers in offers_for(market, club, year, division_factor, rng, per_slot=2).items():
-        offers = [o for o in offers if o.kind == "kit" or not clash(club, o.partner)]
+        offers = [o for o in offers if o.kind == "kit" or o.partner not in taken_by(club)]
         if not offers:
             continue
         best = max(offers, key=lambda c: c.annual)

@@ -121,6 +121,12 @@ def monthly(g):
             focus = training.TARGETS[fname][tgt][1]
         mult = training.INTENSITY.get(plan.get("intensity", "normal"), training.INTENSITY["normal"])[0]
         phys = 1.0 if fname == "physical" else 0.0
+        custom = plan.get("custom")               # the user's day-by-day programme (fm/camp.py)
+        if custom:
+            focus, mult, phys = custom["weights"], custom["mult"], 0.5
+        mine = c.id == g.user
+        if mine:
+            from . import camp
         for pid in c.player_ids:
             p = g.w.players.get(pid)
             if not p or p.retired or getattr(p, "frozen", False):
@@ -137,7 +143,12 @@ def monthly(g):
                 pts *= rng.uniform(0.7, 1.3)
                 if p.injured_days and p.injured_days > 20:      # a long injury stops the clock
                     pts *= 0.3
-                _grow(p, pts if over else min(pts, room), focus, rng)
+                if mine:                           # his own work and the coaches (fm/camp.py, fm/staff.py)
+                    his, k = camp.own_focus(g, p, focus)
+                    pts *= k
+                else:
+                    his = focus
+                _grow(p, pts if over else min(pts, room), his, rng)
             if p.age is not None and p.age > p.decline_age:
                 _decline(p, 1.0, max(0.75, min(1.0, 1.0 - 0.6 * (form - 1.0))), rng, phys)
             p.recompute_rating()

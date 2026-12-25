@@ -35,8 +35,9 @@ def state(g) -> dict:
     return getattr(g, "start_mode", None) or {"mode": "realism"}
 
 
-def income(g, cid: str) -> float:
-    """The club's yearly income, estimated (TV, sponsors and kit, gate)."""
+def income(g, cid: str, crowd: float | None = None) -> float:
+    """The club's yearly income, estimated (TV, sponsors and kit, gate). crowd: what a home match draws, where that is known
+    (a small club in a big ground does not fill it)."""
     from . import finance, stadium
     c = g.w.clubs[cid]
     tv = gate = 0.0
@@ -50,8 +51,9 @@ def income(g, cid: str) -> float:
             tv += finance.central_money(k, info)
         else:
             continue
-        home = max(1, len(comp.clubs) - 1)
-        gate += stadium.capacity_of(c) * 0.75 * stadium.suggested_price(g, cid) * home
+        n = sum(1 for f in comp.fixtures if cid in (f.home, f.away))      # (a division may be split into groups)
+        home = n / 2 if n else max(1, min(19, len(comp.clubs) - 1))
+        gate += min(stadium.capacity_of(c) * 0.75, crowd or 1e9) * stadium.suggested_price(g, cid) * home
     deals = sum(x.annual for x in c.contracts if x.status == "active")
     return tv + gate + deals
 

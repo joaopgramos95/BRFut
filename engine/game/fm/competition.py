@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import random
+import zlib
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Callable, Optional
@@ -240,6 +241,13 @@ class KnockoutStage(Stage):
         order = {c: i for i, c in enumerate(self.clubs)}
         field_ = sorted(field_, key=lambda c: order[c])
         n = len(field_) // 2
+        if getattr(self, "drawn", False) and n > 1:
+            # balls out of two pots: a better-placed club (second leg at home) against a lower one, and the path to the final
+            rng = random.Random(zlib.crc32(f"{self._comp}|{self._dates[0] if self._dates else ''}|{'|'.join(field_)}".encode()))
+            top, low = field_[:n], field_[n:]
+            rng.shuffle(top)
+            rng.shuffle(low)
+            return list(zip(top, low))
         ties = [(field_[i], field_[-1 - i]) for i in range(n)]
         if not getattr(self, "bracket", False) or n < 2 or n & (n - 1):
             return ties
@@ -1008,7 +1016,11 @@ class PhaseStage(RoundRobinStage):
     def slots(self) -> int:
         if getattr(self, "cross", False):
             return max(self.sizes, default=0)
-        return max(((n - 1 if n % 2 == 0 else n) * self.legs for n in self.sizes), default=0)
+        return max(((n - 1 if n % 2 == 0 else n) * self.group_legs(i) for i, n in enumerate(self.sizes)), default=0)
+
+    def group_legs(self, i: int) -> int:
+        """`legs` is one number, or a list with a number for each group (Israel: the top six meet twice more)."""
+        return self.legs[i] if isinstance(self.legs, (list, tuple)) else self.legs
 
     def start(self, comp: str, idx: int, dates: list[date], groups: list[list[str]], prev: list[Fixture],
               prev_points: dict):
@@ -1016,7 +1028,7 @@ class PhaseStage(RoundRobinStage):
         if getattr(self, "cross", False):       # every club against the other group's clubs (Ceará, 2nd phase)
             self._rounds = [cross_schedule(groups, None, random.Random(len(prev) + len(groups[0])))]
         else:
-            self._rounds = [round_robin(g, self.legs) for g in groups]
+            self._rounds = [round_robin(g, self.group_legs(i)) for i, g in enumerate(groups)]
         if self.carry == "all":
             self.prev = list(prev)
         elif self.carry == "half":
@@ -1049,6 +1061,9 @@ class PhasedLeague(Competition):
       ("split", s)               a PhaseStage of stage s's places, sliced by its sizes;
       ("snake", s)               a PhaseStage of stage s's top places dealt into its groups like pots;
       ("winners", s)             a knockout of the group winners of stage s, the better first;
+      ("runners", s, a, b)       a knockout of places a..b of every group of s, by place, then by record;
+      ("group", s, i, a, b)      a knockout of places a..b of group i of stage s;
+      ("series", s, a, b)        a PhaseStage of places a..b of every group of s, dealt into its groups like pots;
       ("cross4", s, k)           Primera Federación's promotion path k: 2nd and 4th of one group, 3rd and 5th
                                  of the other;
       ("decider", kind, [s...])  a deciding knockout between the winners of tournaments (see decider_field).
@@ -1081,7 +1096,8 @@ class PhasedLeague(Competition):
     def field(self, feed) -> list:
         kind = feed[0]
         if kind == "places":
-            return self.order(feed[1])[feed[2] - 1:feed[3]]
+            barred = getattr(self, "barred", ())            # reserve sides, which cannot go up
+            return [c for c in self.order(feed[1]) if c not in barred][feed[2] - 1:feed[3]]
         if kind == "zones":
             tabs = self.stages[feed[1]].tables()
             out = []
@@ -1089,6 +1105,13 @@ class PhasedLeague(Competition):
                 out += [r.club for r in sorted((t[pos] for t in tabs if len(t) > pos),
                                                key=lambda r: (-r.pts, -r.gd, -r.gf, r.club))]
             return out
+        if kind in ("runners", "series"):
+            tabs = self.stages[feed[1]].tables()
+            return [r.club for pos in range(feed[2] - 1, feed[3])
+                    for r in sorted((t[pos] for t in tabs if len(t) > pos),
+                                    key=lambda r: (-r.pts / max(1, r.p), -r.gd, -r.gf, r.club))]
+        if kind == "group":
+            return [r.club for r in self.stages[feed[1]].tables()[feed[2]]][feed[3] - 1:feed[4]]
         if kind == "leaders_plus":               # the group winners and the best feed[2] runners-up
             tabs = self.stages[feed[1]].tables()
             key = lambda r: (-r.pts, -r.w, -r.gd, -r.gf, r.club)
@@ -1166,9 +1189,9 @@ class PhasedLeague(Competition):
             feed = getattr(s, "feed", None)
             if feed is None or s.fixtures or (isinstance(s, KnockoutStage) and s.clubs) or not self._ready(feed):
                 continue
-            if feed[0] in ("split", "snake"):
+            if feed[0] in ("split", "snake", "series"):
                 src = self.stages[feed[1]]
-                order = self.order(feed[1])
+                order = self.field(feed) if feed[0] == "series" else self.order(feed[1])
                 if feed[0] == "split":
                     groups, k = [], 0
                     for n in s.sizes:
@@ -1222,7 +1245,8 @@ class PhasedLeague(Competition):
             _, (t, ko, auto) = self.rank
             table_order = self.order(t)
             w = self.stages[ko].winner
-            out = table_order[:auto] + ([w] if w else []) + table_order[auto:]
+            free = [c for c in table_order if c not in getattr(self, "barred", ())]
+            out = free[:auto] + ([w] if w else []) + table_order
         elif kind == "split":
             out = self.order(self.rank[1][-1]) + self.order(self.rank[1][0])
         elif kind == "annual":
@@ -1235,6 +1259,11 @@ class PhasedLeague(Competition):
             tabs = self.stages[0].tables()
             out = [t[0].club for t in tabs if t] + [s.winner for s in self.stages[1:] if s.winner] + \
                 self.stages[0].overall()
+        elif kind == "groups":                   # the group winners, the play-offs' winners, then place by place
+            out = [r.club for r in sorted((t[0] for t in self.stages[0].tables() if t), key=lambda r: (-r.pts, -r.gd, -r.gf, r.club))]
+            out += [self.stages[j].winner for j in self.rank[1] if self.stages[j].winner] + self.stages[0].overall()
+        elif kind == "pools":                    # Liga 3: the promotion phase, then the other groups place by place
+            out = self.order(self.rank[1][0]) + RoundRobinStage.overall(self.stages[self.rank[1][1]])
         elif kind == "phases":                   # Série C: the final, the second phase, the first phase
             out = [c for j in reversed(self.rank[1]) for c in self.order(j)]
         out += list(self.clubs)

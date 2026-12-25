@@ -4,16 +4,22 @@ The apps are opened hidden and without coming to the front, and told by AppleScr
 the old FIFA games; what is playing is read the same way. macOS asks once whether BRFut may control the app.
 YouTube Music has no Mac app: BRFut's own window plays its site (packaging/macos/MusicPlayer.swift) and this
 module only gives its playlist.
+Each service has a playlist of its own to begin with (SERVICES); the user may choose another by its link, or one of his
+library in Music (`look`, `library`). The page keeps that choice and sends it when the music starts.
 
 Nothing here touches the game or its lock. All the talking to the apps happens in one thread; the page reads the last
 known state (web/static/music.js).
 """
 from __future__ import annotations
 
+import html
+import json
+import re
 import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 SPOTIFY = "5e3EE9WQwYkzAX223wI2wA"
 YOUTUBE = "PL7cYcag24D04KK7GD4raNUWnEXQjzqgup"
@@ -104,6 +110,117 @@ _DO = {"pause": "pause", "play": "play", "next": "next track"}
 _LISTS = '''tell application "Music" to set n to name of playlists
 set AppleScript's text item delimiters to character id 31
 return n as text'''
+# the user's own playlists: not the library itself, its folders or what Music keeps by itself
+_LIBRARY = '''tell application "Music"
+  set n to name of playlists
+  set k to special kind of playlists
+  set c to class of playlists
+end tell
+set out to {}
+repeat with i from 1 to count of n
+  using terms from application "Music"
+    if item i of k is none and item i of c is not library playlist then set end of out to item i of n
+  end using terms from
+end repeat
+set AppleScript's text item delimiters to character id 31
+return out as text'''
+
+
+# ---- another playlist, chosen by the user
+_ID = {"spotify": r"[A-Za-z0-9]{22}", "youtube": r"[\w-]{10,80}", "apple": r"pl\.[\w.-]{4,90}"}
+_LINK = {
+    "spotify": re.compile(rf"(?:https?://)?open\.spotify\.com/(?:intl-[\w-]+/)?(?:embed/)?(playlist|album)/({_ID['spotify']})(?![A-Za-z0-9])"),
+    "youtube": re.compile(rf"(?:https?://)?(?:(?:music|www|m)\.)?(?:youtube\.com|youtu\.be)/\S*[?&]()list=({_ID['youtube']})"),
+    "apple": re.compile(rf"(?:https?|music)://(?:embed\.)?music\.apple\.com/((?:[a-z]{{2}}/)?playlist/(?:[^/?#\s]+/)?)({_ID['apple']})"),
+}
+ERRORS = {"link": "This is not the link of a playlist of this service.",
+          "unknown": "No playlist was found at this link. A private one has to be made public first.",
+          "offline": "The link could not be checked. Look at your internet connection and try again.",
+          "library": "Your playlists could not be read from Music."}
+
+
+def _page(url: str) -> str | None:
+    """A page's text; None when the site has no such page."""
+    try:
+        r = subprocess.run(["/usr/bin/curl", "-sL", "--max-time", "12", "--proto", "=https", "--proto-redir", "=https", "-A", "Mozilla/5.0",
+                            "-w", "\n%{http_code}", "--", url], capture_output=True, text=True, errors="replace", timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError(ERRORS["offline"])
+    text, _, code = r.stdout.rpartition("\n")
+    if r.returncode or not code.isdigit() or int(code) >= 500 or code == "429":
+        raise ValueError(ERRORS["offline"])
+    return text if code == "200" else None
+
+
+def look(service: str, link: str) -> dict:
+    """The playlist at a link: {"playlist": its name, "by", "url", and what is needed to play it}. ValueError: why not."""
+    link = (link or "").strip()
+    if service == "spotify":                                # "spotify:playlist:..." is a link too
+        link = re.sub(r"^spotify:(playlist|album):", r"https://open.spotify.com/\1/", link)
+    m = _LINK[service].match(link)
+    if not m:
+        raise ValueError(ERRORS["link"])
+    kind, key = m.groups()
+    if service == "spotify":
+        url = f"https://open.spotify.com/{kind}/{key}"
+        text = _page(f"https://open.spotify.com/oembed?url={url}")
+        try:
+            name = json.loads(text)["title"] if text else None
+        except (ValueError, KeyError, TypeError):
+            name = None
+        found = {"playlist": name, "by": "", "url": url, "uri": f"spotify:{kind}:{key}"}
+    elif service == "youtube":                              # its feed: the name, who made it and the first 15 songs
+        head, *songs = (_page(f"https://www.youtube.com/feeds/videos.xml?playlist_id={key}") or "").split("<entry>")
+        name, by = re.search(r"<title>(.*?)</title>", head), re.search(r"<name>(.*?)</name>", head)
+        first = [v.group(1) for v in (re.search(r"<yt:videoId>([\w-]{11})</yt:videoId>", x) for x in songs) if v]
+        found = {"playlist": html.unescape(name.group(1)) if name else None, "by": html.unescape(by.group(1)) if by else "",
+                 "url": f"https://music.youtube.com/playlist?list={key}", "list": key, "first": first}
+    else:
+        url = f"https://music.apple.com/{kind if kind[2:3] == '/' else 'us/' + kind}{key}"
+        # Apple's own playlists are called differently in each language, and Music finds them by their name alone
+        with ThreadPoolExecutor(4) as pool:
+            pages = list(pool.map(_page, [url, url + "?l=en-GB", url + "?l=pt-BR", url + "?l=es-MX"]))
+        names = [html.unescape(m.group(1)) for m in (re.search(r'<meta name="apple:title" content="([^"]*)"', t or "") for t in pages) if m]
+        found = {"playlist": names[0] if names else None, "by": "", "url": url, "names": list(dict.fromkeys(names))}
+    if not found["playlist"]:
+        raise ValueError(ERRORS["unknown"])
+    return found
+
+
+def library() -> list:
+    """The names of the user's playlists in Music, which opens hidden when it is closed."""
+    try:
+        _open_hidden("apple")
+        end = time.time() + 40
+        while True:
+            try:
+                names = osascript(_LIBRARY, timeout=120).split(SEP)
+                return sorted({n for n in names if n.strip()}, key=str.casefold)
+            except ScriptError as e:                        # it is still opening
+                if "-1743" in str(e) or "-1744" in str(e) or time.time() > end:
+                    raise
+            time.sleep(1.5)
+    except (ScriptError, OSError, subprocess.SubprocessError):
+        raise ValueError(ERRORS["library"])
+
+
+def _plain(name: str) -> str:
+    return name.replace("\u2019", "'").strip().casefold()
+
+
+def own(service: str, chosen) -> dict | None:
+    """The user's choice as the page sent it, when it can be played; otherwise the service's own playlist plays."""
+    if not isinstance(chosen, dict):
+        return None
+    if service == "spotify":
+        uri = str(chosen.get("uri") or "")
+        return {"uri": uri} if re.fullmatch(rf"spotify:(playlist|album):{_ID['spotify']}", uri) else None
+    name, url = chosen.get("playlist"), str(chosen.get("url") or "")
+    if not isinstance(name, str) or not name.strip():
+        return None
+    more = chosen.get("names")
+    return {"names": {_plain(n) for n in [name, *(more if isinstance(more, list) else [])] if isinstance(n, str)},
+            "url": url if _LINK["apple"].fullmatch(url) else ""}
 
 
 class Player:
@@ -111,6 +228,7 @@ class Player:
 
     def __init__(self):
         self.service = None                 # "spotify" or "apple" while connected
+        self.chosen = None                  # the user's own playlist (see `own`); None: the service's
         self.started = False                # this server made it play: it stops it on quitting
         self.state = {"status": "off"}
         self._have = {}                     # service -> its app is on this Mac
@@ -125,17 +243,17 @@ class Player:
             out.append({"id": k, "available": self._have[k], **{x: s[x] for x in ("name", "playlist", "by", "url", "list", "first", "get") if x in s}})
         return out
 
-    def start(self, service: str, connect: bool = False):
-        """Plays the service's playlist in the background. `connect`: the user has just asked for it, so a step that
-        needs him may show itself."""
+    def start(self, service: str, connect: bool = False, chosen: dict | None = None):
+        """Plays the service's playlist, or the one chosen, in the background. `connect`: the user has just asked for
+        it, so a step that needs him may show itself."""
         if service not in _PLAY:
             raise ValueError(service)
         if self.service and self.service != service:
             self.quit()
         self._serial += 1
-        self.service = service
+        self.service, self.chosen = service, own(service, chosen)
         self.state = {"status": "starting"}
-        threading.Thread(target=self._work, args=(self._serial, service, connect), daemon=True).start()
+        threading.Thread(target=self._work, args=(self._serial, service, connect, self.chosen), daemon=True).start()
 
     def do(self, what: str):
         """pause, play, next."""
@@ -167,15 +285,18 @@ class Player:
         if serial != self._serial:
             return
         text = str(e)
-        self.state = {"status": "denied" if "-1743" in text or "-1744" in text else "error", "error": text[-200:]}
+        self.state = {"status": "denied" if "-1743" in text or "-1744" in text else "error", "detail": text[-200:]}
 
-    def _work(self, serial, service, connect):
+    def _work(self, serial, service, connect, chosen):
         try:
             if not installed(service):
                 self.state = {"status": "missing"}
                 return
             _open_hidden(service)
-            target = f"spotify:playlist:{SPOTIFY}" if service == "spotify" else self._apple_list(serial, connect)
+            if service == "spotify":
+                target = chosen["uri"] if chosen else f"spotify:playlist:{SPOTIFY}"
+            else:
+                target = self._apple_list(serial, connect, chosen)
             if target is None:
                 return
             self._play(serial, service, target)
@@ -207,27 +328,33 @@ class Player:
                 return
             time.sleep(1.5)
 
-    def _apple_list(self, serial, connect):
-        """Music can only be told to play what is in the library: a playlist there with FIFA in its name, one called
-        nostalgia first. When there is none and the user is connecting, its page opens in Music for him to add it."""
+    def _apple_list(self, serial, connect, chosen=None):
+        """Music can only be told to play what is in the library: the playlist chosen, by one of its names, or one there with
+        FIFA in its name, one called nostalgia first. When there is none and the user is connecting, its page opens in
+        Music for him to add it."""
+        wanted = (lambda n: _plain(n) in chosen["names"]) if chosen else (lambda n: "fifa" in n.lower())
         shown, end = False, time.time() + 900
         while serial == self._serial:
             try:
                 with self._lock:
-                    names = [x for x in osascript(_LISTS, timeout=120).split(SEP) if "fifa" in x.lower()]
+                    names = [x for x in osascript(_LISTS, timeout=120).split(SEP) if wanted(x)]
             except ScriptError as e:
                 if "-1743" in str(e) or time.time() > end:
                     raise
                 names = None                      # Music is still opening
             if names:
                 return next((n for n in names if "nostalg" in n.lower()), names[0])
+            if names is not None and chosen and not chosen["url"]:
+                self.state = {"status": "gone"}       # it was taken from the library, and is no longer there
+                return None
             if names is not None:
                 self.state = {"status": "add"}
                 if not connect or time.time() > end:
                     return None
                 if not shown:
                     shown = True
-                    subprocess.run(["/usr/bin/open", f"music://music.apple.com/{_storefront()}/playlist/{APPLE}"], capture_output=True, timeout=20)
+                    page = "music://" + chosen["url"].split("://", 1)[1] if chosen else f"music://music.apple.com/{_storefront()}/playlist/{APPLE}"
+                    subprocess.run(["/usr/bin/open", page], capture_output=True, timeout=20)
             time.sleep(4)
         return None
 
@@ -262,7 +389,12 @@ def get() -> dict:
 def post(body: dict) -> dict:
     what = body.get("do")
     if what in ("connect", "start"):
-        PLAYER.start(body.get("service"), connect=what == "connect")
+        PLAYER.start(body.get("service"), connect=what == "connect", chosen=body.get("playlist"))
+    elif what in ("look", "library"):
+        try:
+            return {"found": look(body.get("service"), body.get("link"))} if what == "look" else {"names": library()}
+        except ValueError as e:
+            return {"error": str(e)}
     elif what == "disconnect":
         PLAYER.quit()
     else:

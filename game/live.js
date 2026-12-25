@@ -492,7 +492,7 @@ function soText(how) {
   if (way === "round") return `went round the keeper, ${end === "time" ? "ran out of time" : end === "post" ? "hit the post" : "missed"}`;
   return (way === "chip" ? "chip " : "") + (SO_END[end] || "missed");
 }
-const EV_ICON = { somiss: ic("miss"), goal: ic("ball"), yellow: ic("yellow"), red: ic("red"), injury: ic("injury"), sub: ic("sub"), pens: ic("target"), penmiss: ic("miss"), chance: ic("chance") };
+const EV_ICON = { somiss: ic("miss"), goal: ic("ball"), yellow: ic("yellow"), red: ic("red"), injury: ic("injury"), sub: ic("sub"), pens: ic("target"), penmiss: ic("miss"), chance: ic("chance"), nogoal: ic("close"), var: ic("target"), appeal: ic("target"), challenge: ic("target") };
 const PEN_MISS = { saved: "saved", post: "hit the post", wide: "missed", over: "over the bar", missed: "missed" };
 const CHANCE_MISS = { saved: "saved", wide: "wide", blocked: "blocked", post: "off the post" };
 const PHASE_TXT = { "1H": "1st half", HT: "half time", "2H": "2nd half", ETB: "extra time next", ET: "extra time", FT: "full time" };
@@ -502,7 +502,7 @@ async function startLive() {
   const d = await api("/api/live/start", {});
   if (d.replay_over) toast(d.replay_over);
   if (d.season_over || d.season_break || d.replay_over) { await refresh(); return; }
-  LV = d; $("#date").textContent = d.date; $("#btn-next").textContent = "Resume match ▸"; SEEN_EVENTS = (d.match.events || []).length; PANEL = false;
+  LV = d; $("#date").textContent = fmtDate(d.date); $("#btn-next").textContent = "Resume match ▸"; SEEN_EVENTS = (d.match.events || []).length; PANEL = false;
   drawLive(); if (LV.phase === "1H" || LV.phase === "2H" || LV.phase === "ET") play(); else pause();
 }
 const clockTxt = d => d.phase === "HT" ? "HT" : d.phase === "FT" ? "FT" : `${d.label || d.minute || 0}'`;
@@ -510,8 +510,18 @@ function teamBar(c, cls) {
   const k = c.kit;
   return `<span class="tbar ${cls || ""}" style="background:${k.shirt};color:${k.number};border-color:${k.trim}">${c.badge ? `<img src="${c.badge}" alt="">` : c.flag ? `<span class="tflag">${flagImg(c.flag)}</span>` : ""}<span class="team-name">${esc(c.name)}</span></span>`;
 }
+// the referee's decisions (fm/engine.py): goals that do not count, the video referee, Freestyle's challenges
+const NOGOAL_WHY = { offside: "offside", foul: "foul", handball: "handball" };
+const VAR_TXT = { pen_on: "penalty given", pen_off: "no penalty after all", red_on: "red card", red_off: "no red card, only a yellow" };
+const EV_CALL = {
+  nogoal: e => `<span>No goal, ${NOGOAL_WHY[e[4]] || "foul"}${e[5] === "var" ? " (VAR)" : ""}</span> <span data-raw>${esc(e[3])}</span>`,
+  var: e => `<span>VAR: ${VAR_TXT[e[4]] || "checked"}</span> <span data-raw>${esc(e[3])}</span>`,
+  appeal: () => `<span>Penalty appeal turned down</span>`,
+  challenge: e => `<span>${e[5] === "won" ? "Challenge won" : "Challenge lost"}</span>`,
+};
 // a match event: goals carry their kind, (P) penalty, (FK) direct free kick, (SO) Freestyle's shootout, (OG) own goal, and the assist
 function evText(e, full) {
+  if (EV_CALL[e[2]]) return `${EV_ICON[e[2]]} ${EV_CALL[e[2]](e)} ${e[0]}'`;
   if (e[2] === "chance") return `${EV_ICON.chance} <span data-raw>${esc(e[3])}</span> big chance, ${CHANCE_MISS[e[4]] || "missed"} ${e[0]}'${full ? ` <span class="ast">xG ${(+e[5]).toFixed(2)}</span>` : ""}`;
   if (e[2] === "somiss") return `${EV_ICON.somiss} <span data-raw>${esc(e[3])}</span> (SO) ${soText(e[4])} ${e[0]}'${full ? ` <span class="ast">xG ${(+e[5]).toFixed(2)}</span>` : ""}`;
   if (e[2] === "penmiss") return `${EV_ICON.penmiss} <span data-raw>${esc(e[3])}</span> (P) ${PEN_MISS[e[4]] || "missed"} ${e[0]}'`;
@@ -534,12 +544,13 @@ function drawLive() {
      <div class="prog"><i id="lv-prog" style="width:${(LV.progress || 0) * 100}%"></i></div>
      <div class="ctrl"><button id="lv-play" class="primary" aria-label="Play">${ic("play")}</button>
        ${[1, 2, 4].map(s => `<button class="spd ${s === LIVE_SPEED ? "on" : ""}" data-s="${s}">${s}×</button>`).join("")}
-       ${sndButton()}
+       ${sndButton()}${P2D.control()}
        <button id="lv-changes" title="space bar">Changes · ${subsTxt(mine)}</button>
        <label class="muted"><input type="checkbox" id="lv-asst" ${LV.assistant_subs ? "checked" : ""}> assistant makes subs</label>
        <button id="lv-finish" class="primary" hidden>Full time · continue ▸</button></div></div>
+   <div id="lv-2d" hidden></div>
    <div class="featured card">
-     <div class="fstad muted">${esc(U.stadium)}${U.crowd ? `<br>${U.crowd.toLocaleString("en")} fans` : ""}${U.referee ? `<div class="ref-line"><span>Referee</span> ${refName(U.referee)} ${refLevel(U.referee)}</div>` : ""}</div>
+     <div class="fstad muted">${esc(U.stadium)}${U.crowd ? `<br>${U.crowd.toLocaleString("en")} fans` : ""}${U.referee ? `<div class="ref-line"><span>Referee</span> ${refName(U.referee)} ${refLevel(U.referee)}</div>` : ""}${dayLine(st.weather, st.var)}</div>
      <div class="fteams">${teamBar(U.home, "big")}<div class="fscorebox">${firstLeg(me.first, me.first_txt)}<div class="fscore" id="lv-fscore">${U.hg ?? 0} × ${U.ag ?? 0}</div></div>${teamBar(U.away, "big")}
        <div class="fcomp muted">${esc(me.comp)}${esc(stageTxt(me))}</div><div class="fevents" id="lv-fev"></div></div>
      <table class="fstats" id="lv-stats"></table></div>
@@ -559,6 +570,7 @@ function drawLive() {
   view.querySelectorAll(".grow[data-game]").forEach(r => r.onclick = () => {
     if (r.classList.contains("mine")) window.scrollTo({ top: 0, behavior: "smooth" }); else openWatch(+r.dataset.game); });
   updateLive(LV);
+  P2D.mount();                                    // the 2D pitch (match2d/live2d.js)
   if (PANEL) drawPanel();
 }
 // one row of the games list (the user's own row waits while a penalty of his match is being narrated)
@@ -569,12 +581,13 @@ function setGameRow(i, s) {
 }
 let HELD_ROW = null;          // [i, score] of the user's row, shown once the narrated kick is in
 function updateLive(d) {
+  d = P2D.veil(d);                                // (what the 2D pitch has not shown yet stays untold)
   LV.minute = d.minute; if (d.phase) { LV.phase = d.phase; LV.progress = d.progress; LV.label = d.label; }
   if (d.match) LV.match = d.match;
   const me = LV.match, st = me.stats, sides = me.sides;
   const seen = SEEN_EVENTS, fresh = me.events.slice(seen); SEEN_EVENTS = me.events.length;
-  fresh.forEach((e, k) => { if (isKick(e)) { PEN_Q.push(seen + k); PEN_HIDE.add(seen + k); } });
-  for (const e of fresh) {                        // a kick's own sounds come with its narration
+  fresh.forEach((e, k) => { if (isKick(e) && !P2D.on()) { PEN_Q.push(seen + k); PEN_HIDE.add(seen + k); } });
+  for (const e of P2D.on() ? [] : fresh) {        // (the pitch makes its own) a kick's own sounds come with its narration
     if (e[2] === "red") sndPlay("whistle_long");
     if (e[2] === "goal" && !isKick(e)) sndPlay(e[1] === sides[me.mine].club.id ? "goal" : "boo");
   }
@@ -607,14 +620,17 @@ function updateLive(d) {
   LV.pen = d.pen !== undefined ? d.pen : LV.pen;
   if (PEN_Q.length && !PEN_SHOW) penNarrate();
   if (LV.pen && !PEN_PICK && !PEN_SHOW) openPenalty();
+  LV.call = d.call !== undefined ? d.call : LV.call;
+  if (LV.call && !PEN_PICK && !PEN_SHOW) openCall();
   // stop for the user: something happened to his side (injury or red card)
   if (fresh.some(e => e[1] === sides[me.mine].club.id && (e[2] === "injury" || e[2] === "red")) && LV.phase !== "FT" && !LV.assistant_subs) { pause(); openPanel(); }
   if (PANEL) drawPanel();
 }
 function play() {
-  if (LIVE_TIMER || LV.phase === "FT" || LV.pen || PEN_SHOW) return;
+  if (LIVE_TIMER || LV.phase === "FT" || LV.pen || LV.call || PEN_SHOW) return;
   if ((LV.phase === "HT" || LV.phase === "ETB") && PANEL) closePanel();
   $("#lv-play").innerHTML = ic("pause");
+  if (P2D.on()) { LIVE_TIMER = "2d"; P2D.go(); return; }
   let busyTick = false;
   LIVE_TIMER = setInterval(async () => {
     if (busyTick) return; busyTick = true;
@@ -622,12 +638,12 @@ function play() {
       const d = await api("/api/live/tick", WATCH != null ? { minutes: 1, watch: WATCH } : { minutes: 1 });
       updateLive(d);
       if (d.watch && WATCH === d.watch.i) drawWatch(d.watch);
-      if (d.pen) pause();
+      if (d.pen || d.call) pause();
       else if (d.phase === "HT" || d.phase === "ETB" || d.phase === "FT") { pause(); if (d.phase !== "FT" && !PEN_SHOW) openPanel(); }
     } finally { busyTick = false; }
   }, SPEEDS[LIVE_SPEED]);
 }
-function pause() { clearInterval(LIVE_TIMER); LIVE_TIMER = null; const b = $("#lv-play"); if (b) b.innerHTML = ic("play"); }
+function pause() { clearInterval(LIVE_TIMER); LIVE_TIMER = null; P2D.still(); const b = $("#lv-play"); if (b) b.innerHTML = ic("play"); }
 function openPanel() { pause(); PANEL = true; PANEL_SIDE = "mine"; drawPanel(); $("#lv-panel").scrollIntoView({ behavior: "smooth", block: "start" }); }
 function closePanel() { PANEL = false; SHOOTOUT = null; $("#lv-panel").innerHTML = ""; }
 // space bar: the changes panel (and back to the game)
@@ -661,6 +677,7 @@ function drawPanel() {
       <div class="row" style="margin-top:8px"><label>Formation <select id="pn-form">${(OPT ? OPT.formations : [s.formation]).map(f => `<option ${f === s.formation ? "selected" : ""}>${f}</option>`).join("")}</select></label>
         <label>Style <select id="pn-style">${(OPT ? OPT.styles : []).map(x => `<option value="${x.id}" ${x.id === s.style ? "selected" : ""}>${esc(x.en)}</option>`).join("")}</select></label></div>
       ${markSlider(s.marking)}
+      <p><button id="pn-board">Tactics board…</button>${s.challenge != null ? ` <span class="chip ${s.challenge ? "ok" : ""}">${s.challenge ? "1 challenge left this half" : "no challenge left this half"}</span>` : ""}</p>
       ${s.on.filter(p => p.hurt).map(p => `<p class="warnline">${ic("injury")} ${esc(p.name)} is injured and can barely play: bring someone on for him.</p>`).join("")}
       ${offLine(s)}
       <p class="muted" id="pn-msg">Drag a bench shirt onto a player to bring him on${s.rolling ? " (Freestyle: as often as you like, and a player who came off may go back on; he gets his legs back on the bench)" : ""}; drag two players on the pitch to swap their places. Space bar: back to the game.</p></div>`;
@@ -682,6 +699,7 @@ function drawPanel() {
   if (opp) return;
   wireMoves($("#lv-panel .htgrid > .mycol"), liveMove);
   wireGrass($("#lv-panel .mycol .pitch"), "on", livePlace, (j, x, y) => { const s = LV.match.sides[LV.match.mine], p = s.on[j]; return !p || p.role === "GK" ? "" : roleAt(x, y, p.role === "CF" ? "CF" : "ST"); });
+  $("#pn-board").onclick = () => boardLive();
   $("#pn-form").onchange = async e => { const d = await api("/api/live/tactic", { formation: e.target.value }); updateLive(d); };
   wireMarking($("#lv-panel .mycol"), async v => { const d = await api("/api/live/tactic", { marking: v }); updateLive(d); });
   $("#pn-style").onchange = async e => { const d = await api("/api/live/tactic", { style: e.target.value }); updateLive(d); };
@@ -724,7 +742,7 @@ const isKick = e => e[2] === "penmiss" || e[2] === "somiss" || (e[2] === "goal" 
 const penBox = () => $("#lv-pen") || ($(".featured").insertAdjacentHTML("afterend", '<div id="lv-pen"></div>'), $("#lv-pen"));
 let PEN_WHISTLED = false;     // the whistle for this kick was heard when the user was asked for its taker
 function openPenalty() {
-  if (!PEN_PICK) { sndPlay("whistle"); PEN_WHISTLED = true; }
+  if (!PEN_PICK) { if (!P2D.on()) sndPlay("whistle"); PEN_WHISTLED = true; }
   pause(); PEN_PICK = true;
   const pen = LV.pen, so = pen.kind === "so", me = LV.match, s = me.sides[me.mine];
   const box = penBox();
@@ -738,6 +756,31 @@ function openPenalty() {
     PEN_PICK = false; box.innerHTML = "";
     LV.resume = true;
     updateLive(d);
+  });
+}
+// Freestyle: a decision against his side; each side may ask for the replay once a half
+const CALL_TXT = { goal: "They score. The goal stands.", nogoal: "Your goal is disallowed.", pen: "Penalty to the other side.", nopen: "No penalty: the referee waves play on.",
+  red: "A red card for one of your players.", tenth: "The 10th foul of the half: a shootout for the other side." };
+const CALL_SEEN = { clear: "a clear mistake.", wrong: "it looks like a mistake.", tight: "too close to say.", right: "the referee looks right.", sure: "the referee is right." };
+function openCall() {
+  const c = LV.call, box = penBox();
+  if (box.querySelector(".callbox")) return;
+  pause(); sndPlay("whistle");
+  box.innerHTML = `<div class="card penpick callbox"><h3>${ic("target")} Challenge the call? <span class="muted">${esc(c.label)}'</span></h3>
+    <p><b>${CALL_TXT[c.kind] || ""}</b> ${c.name ? `<span data-raw>${esc(c.name)}</span>` : ""}</p>
+    <p class="muted">The bench has seen the replay: <span>${CALL_SEEN[c.hint] || ""}</span></p>
+    <div class="row"><button class="primary" data-ch="1">Challenge</button><button data-ch="0">Accept the call</button>${hint("One challenge a half. If the replay proves you right, the call is changed. Right or wrong, the next one comes only in the next half.")}</div></div>`;
+  const near = () => { const r = box.getBoundingClientRect(); if (box.innerHTML && (r.top < 0 || r.bottom > innerHeight)) box.scrollIntoView({ behavior: "smooth", block: "center" }); };
+  near(); setTimeout(near, 900);                  // (again: the pitch above may still be growing)
+  box.querySelectorAll("[data-ch]").forEach(b => b.onclick = async () => {
+    box.querySelectorAll("button").forEach(x => x.disabled = true);
+    const yes = b.dataset.ch === "1", n = LV.match.events.length;
+    const d = await api("/api/live/challenge", { challenge: yes });
+    LV.call = null; box.innerHTML = "";
+    if (yes) { const e = d.match.events.slice(n).find(x => x[2] === "challenge") || [...d.match.events].reverse().find(x => x[2] === "challenge");
+      if (e) toast(e[5] === "won" ? "The replay proves you right: the call is changed." : "The call stands. No more challenges this half."); }
+    updateLive(d);
+    if (!LV.pen && !LV.call && !PANEL) play();
   });
 }
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -806,9 +849,13 @@ function drawShootout() {
     $("#so-go").disabled = true; view.querySelectorAll(".so-p").forEach(b => b.disabled = true);
     const box = $("#so-kicks"), sc = [0, 0], names = [me.sides[0].club.name, me.sides[1].club.name];
     for (let j = 0; j < kicks.length; j++) {
-      await new Promise(r => setTimeout(r, 750));
-      sndPlay("whistle");
-      await new Promise(r => setTimeout(r, 900));
+      if (P2D.on()) await P2D.kick(...kicks[j]);
+      else {
+        await new Promise(r => setTimeout(r, 750));
+        sndPlay("whistle");
+        await new Promise(r => setTimeout(r, 900));
+      }
+      if (!box.isConnected) { SHOOTOUT = null; return; }        // he went on without waiting for the rest
       const [side, who, ok] = kicks[j]; if (ok) { sc[side]++; sndPlay(side === mine ? "goal" : "boo"); }
       box.insertAdjacentHTML("beforeend", `<div class="so-k ${side === mine ? "mine" : ""}">${ok ? ic("ball") : ic("miss")} <span data-raw>${esc(who)}</span> <span class="muted">${esc(names[side])}</span> <b>${sc[0]}–${sc[1]}</b></div>`);
     }
@@ -879,8 +926,8 @@ async function openCard(id, tab) {
       <button class="pc-x" title="close">×</button>
       <h2>${esc(p.name)}</h2>
       <div class="muted">${esc(p.nat || "")} · ${p.age ?? "?"} years${e.height_cm ? " · " + e.height_cm + " cm" : ""} · ${e.foot} foot</div>
-      <div class="subtabs pc-tabs"><button data-pct="attributes" class="on">Attributes</button><button data-pct="career">Career</button><button data-pct="titles">Titles</button></div>
-      <div class="pc-page" data-page="career" hidden></div><div class="pc-page" data-page="titles" hidden></div>
+      <div class="subtabs pc-tabs"><button data-pct="attributes" class="on">Attributes</button>${p.junior || p.retired ? "" : '<button data-pct="person">Person</button>'}<button data-pct="career">Career</button><button data-pct="titles">Titles & prizes</button></div>
+      <div class="pc-page" data-page="person" hidden></div><div class="pc-page" data-page="career" hidden></div><div class="pc-page" data-page="titles" hidden></div>
       <div class="pc-page" data-page="attributes">
       <div class="pc-meta"><span>Positions <b>${[p.pos || e.position, ...(p.alts || e.alt_positions)].join(" · ")}</b></span>
         <span>Weak foot <b class="stars">${stars(e.weak_foot)}</b></span><span>Skill moves <b class="stars">${stars(e.skill_moves)}</b></span>

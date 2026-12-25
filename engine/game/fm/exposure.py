@@ -42,6 +42,8 @@ TOP_LEAGUE_PRESTIGE = {
     # whole leagues added 2026-12-21 (before: pools at POOL_PRESTIGE)
     "Greece": 46, "Austria": 44, "Ukraine": 44, "Czechia": 42, "Croatia": 42, "Denmark": 42, "Poland": 42,
     "South Korea": 42, "Norway": 40, "Sweden": 40, "Morocco": 40, "Romania": 38,
+    # added 2026-12-25
+    "Israel": 42, "Serbia": 42, "United Arab Emirates": 42, "Qatar": 42, "Hungary": 40, "Finland": 34,
 }
 # the women's leagues among themselves (fm/women.py)
 W_PRESTIGE = {"W-ENG-1": 85, "W-USA-1": 82, "W-ESP-1": 76, "W-GER-1": 74, "W-FRA-1": 72, "W-ITA-1": 62, "W-JPN-1": 58,
@@ -174,6 +176,7 @@ def renown_of(p, current_year: int) -> float:
 
 def close_season(game, champions: dict):
     """End of season: write player records and club history; then the caller starts the next season."""
+    from . import awards
     w = game.w
     titles_by_club: dict[str, float] = {}
     for cid, club_id in champions.items():
@@ -210,7 +213,7 @@ def close_season(game, champions: dict):
                 perf = 0.0
             p.record.append({"year": game.year, "club": c.id, "club_exposure": round(c.exposure, 2),
                              "share": round(share, 3), "perf": round(perf, 1),
-                             "titles": titles_by_club.get(c.id, 0.0) * share})
+                             "titles": titles_by_club.get(c.id, 0.0) * share + awards.fame(p, game.year)})
             p.record = p.record[-RENOWN_SEASONS:]
             p.renown = renown_of(p, game.year + 1)
 

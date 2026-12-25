@@ -90,6 +90,8 @@ INTENSITY = {  # growth multiplier, daily energy recovery multiplier (fm/energy.
 def recovery_mult(plan: dict) -> float:
     """How fast the club's players get their energy back, day by day: light training and the Recovery focus (rest,
     as FC's Rest & Recovery days) speed it up, hard training slows it down."""
+    if plan.get("custom"):                     # the day-by-day programme (fm/camp.py)
+        return plan["custom"]["recovery"]
     rec = INTENSITY.get(plan.get("intensity", "normal"), INTENSITY["normal"])[1]
     if plan.get("focus") == "recovery":
         rec *= 1.1 if target(plan) == "rehab" else 1.3
@@ -118,6 +120,10 @@ def weekly(club, players: list, style: str, rng: random.Random, takers: dict = N
     if fname in TARGETS and tgt in TARGETS[fname] and TARGETS[fname][tgt][1]:
         focus = TARGETS[fname][tgt][1]
     mult, energy, injury = INTENSITY.get(plan.get("intensity", "normal"), INTENSITY["normal"])
+    custom = plan.get("custom")
+    if custom:
+        fname, mult, injury = "balanced", custom["mult"], custom["injury"]
+    injury *= plan.get("care", 1.0)                 # the fitness coach (fm/staff.py)
     news = []
     rehab = fname == "recovery" and tgt == "rehab"
     for p in players:
@@ -144,7 +150,8 @@ def weekly(club, players: list, style: str, rng: random.Random, takers: dict = N
     # little. The styles neither played nor drilled fade slowly.
     fam = club.familiarity
     drilled = (tgt or style) if fname == "tactical" else None
-    fam[style] = min(1.0, fam.get(style, 0.5) + (MATCH_FAMILIARITY + (0.0 if drilled else ROUTINE * mult)) * learn)
+    fam[style] = min(1.0, fam.get(style, 0.5) + (MATCH_FAMILIARITY + (0.0 if drilled else ROUTINE * mult)
+                                          + (0.008 * custom["style"] if custom else 0.0)) * learn)
     if drilled:
         fam[drilled] = min(1.0, fam.get(drilled, 0.5) + TACTICAL_DRILL * mult)
     for s in list(fam):

@@ -458,8 +458,10 @@ def ok(g, comp=None, juniors=()):
     suspensions count there, the professionals' and the juniors' (juniors: the academy records)."""
     susp = state(g)["susp"] if comp is None else {j["id"]: (j.get("bans") or {}).get(comp, 0) for j in juniors}
 
+    from . import u20nat
+
     def f(p):
-        if p.injured_days or susp.get(p.id, 0):
+        if p.injured_days or susp.get(p.id, 0) or u20nat.away(g, p.id):
             return False
         if comp is not None and p.id in g.w.players and p.ban_in(comp):
             return False
@@ -481,9 +483,9 @@ def tactic(g, pool=None):
     from .season import auto_tactic
     t = state(g)["tactic"] or {}
     if t.get("formation") and t.get("style"):
-        return Tactic(t["formation"], t["style"], t.get("marking", 50))
+        return Tactic(t["formation"], t["style"], t.get("marking", 50), t.get("board"))
     auto = auto_tactic(pool if pool is not None else squad_players(g))
-    return Tactic(t.get("formation") or auto.formation, t.get("style") or auto.style, t.get("marking", 50))
+    return Tactic(t.get("formation") or auto.formation, t.get("style") or auto.style, t.get("marking", 50), t.get("board"))
 
 
 def set_formation(g, formation: str):
@@ -633,11 +635,12 @@ def record(g, comp, f, m):
 def _side_quick(g, cid):
     """(strength, eleven) of an AI U20 side for a quick result: the best keeper, four defenders, four
     midfielders and two forwards among the juniors and allowed professionals who can play."""
+    from . import u20nat
     c = g.w.clubs[cid]
     susp = state(g)["susp"]
     cands = []
     for j in c.academy:
-        if j.get("inj", 0) or susp.get(j["id"], 0):
+        if j.get("inj", 0) or susp.get(j["id"], 0) or c.id == g.user and u20nat.away(g, j["id"]):
             continue
         cands.append((j["rating"] * energy.skill_factor(j.get("en", 100.0)), j["line"], j))
     good = ok(g)

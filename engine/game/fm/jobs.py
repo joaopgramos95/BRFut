@@ -430,6 +430,8 @@ def bank_titles(g):
         challenges.on_title(g, key, name, g.comps[base_id(key)], w)              # (fm/challenges.py)
         from . import careers
         careers.on_title(g, key, name, g.comps[base_id(key)], w)                 # the players' titles (fm/careers.py)
+        from . import awards
+        awards.on_title(g, key, g.comps[base_id(key)], w)                        # ... count for the prizes of the year
 
 
 def repair(g):

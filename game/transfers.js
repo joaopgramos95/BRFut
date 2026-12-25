@@ -15,9 +15,9 @@ async function viewMarket() {
     ["loans", "Loans"], ["free", "Free agents"], ["history", "Talks & history"]];
   view.innerHTML = `<div class="card tr-head"><div class="row" style="gap:18px;flex-wrap:wrap">
       <span class="chip ${t.window ? "gold" : ""}">Window ${t.window ? "open" : "closed"}</span>
-      <span>Club money <b>${money(t.money)}</b></span><span>Wages <b>${money(t.wages)}</b>/yr <span class="muted">(${money(t.wages / 12)}/month)</span></span>
+      <span>Club money <b>${money(t.money)}</b></span>${t.budget ? `<span>For transfers <b>${money(t.budget.transfer)}</b></span><span>Room for wages <b>${money(t.budget.wages)}</b>/yr</span>` : ""}<span>Wages <b>${money(t.wages)}</b>/yr <span class="muted">(${money(t.wages / 12)}/month)</span></span>
       <span>Squad <b>${t.squad.length}</b> <span class="muted">(${t.squad_min}–${t.squad_max})</span></span>
-      ${t.window ? "" : `<span class="muted small">Window closed${hint("Windows: 1 Jan–31 Mar and 1 Jul–31 Aug. Free agents can sign any time; from 1 July, players in the last year of their contract can agree a pre-contract.")}</span>`}</div>
+      ${t.window ? "" : `<span class="muted small">Window closed${t.window_text ? `<span>: ${t.window_text}</span>` : ""}${hint("Each country has its own windows, and a deal needs the buyer's to be open. Free agents can sign any time; from 1 July, players in the last year of their contract can agree a pre-contract.")}</span>`}</div>
     <div class="subtabs">${tabs.map(([k, l]) => `<button data-tr="${k}" class="${k === TR_TAB ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div id="tr-body"></div>`;
   view.querySelectorAll("[data-tr]").forEach(b => b.onclick = () => { TR_TAB = b.dataset.tr; viewMarket(); });
@@ -74,24 +74,21 @@ function trOffers(t, el) {
   if (!t.inbox.length) { el.innerHTML = `<div class="card"><p class="muted">No offers right now.${hint("During a window, clubs bid for players on your transfer list (and sometimes for others), and ask to borrow those you make available for loan.")}</p></div>`; return; }
   const line = o => {
     const p = `<a class="pname" data-card="${esc(o.pid)}">${esc(o.player.name)}</a> <span class="muted small">${o.player.pos} · ${o.player.age} · ${o.player.rating}</span>`;
-    if (o.kind === "bid") return `<div class="offer"><div>${club(o.club)} bid <b>${money(o.fee)}</b> for ${p}${o.round ? ' <span class="chip">final offer</span>' : ""}
+    if (o.kind === "bid") return `<div class="offer"><div>${club(o.club)} bid <b>${money(o.fee)}</b> for ${p}${o.round ? ' <span class="chip">final offer</span>' : ""}${o.extras_text ? `<div class="small"><span>Plus:</span> <span>${esc(o.extras_text)}</span></div>` : ""}
         <div class="muted small">Received ${fmtD(o.date)} · expires ${fmtD(o.expires)}</div></div>
         <div class="row"><button class="primary" data-a="accept" data-o="${o.id}">Accept</button><button data-a="counter" data-o="${o.id}" data-fee="${o.fee}">Counter…</button><button data-a="reject" data-o="${o.id}">Reject</button></div></div>`;
     if (o.kind === "loan") return `<div class="offer"><div>${club(o.club)} want ${p} on loan until <b>${fmtD(o.until)}</b>, paying <b>${Math.round(o.share * 100)}%</b> of his wage
         ${o.option ? `· ${o.obligation ? "<b>obligation</b>" : "option"} to buy for <b>${money(o.option)}</b>` : ""}
         <div class="muted small">Received ${fmtD(o.date)} · expires ${fmtD(o.expires)}</div></div>
-        <div class="row"><button class="primary" data-a="accept" data-o="${o.id}">Accept</button><button data-a="counter" data-o="${o.id}" data-share="${o.share}">Ask more wage…</button><button data-a="reject" data-o="${o.id}">Reject</button></div></div>`;
+        <div class="row"><button class="primary" data-a="accept" data-o="${o.id}">Accept</button><button data-a="counter" data-o="${o.id}" data-share="${o.share}">Counter…</button><button data-a="reject" data-o="${o.id}">Reject</button></div></div>`;
     return `<div class="offer"><div>${p}'s loan ends ${fmtD(o.expires)}. Make it permanent for <b>${money(o.fee)}</b> (option agreed with ${club(o.club)})?</div>
         <div class="row"><button class="primary" data-a="accept" data-o="${o.id}">Buy him</button><button data-a="reject" data-o="${o.id}">Let him go back</button></div></div>`;
   };
   el.innerHTML = `<div class="card"><h3>Offers received</h3>${t.inbox.map(line).join("")}</div>`;
   el.querySelectorAll("button[data-a]").forEach(b => b.onclick = async () => {
-    let amount = null;
-    if (b.dataset.a === "counter") {
-      if (b.dataset.fee) { const v = parseMoney(await prompt("Your price (e.g. 25M or 800k)", money(+b.dataset.fee * 1.2).slice(1))); if (!v) return; amount = v; }
-      else { const v = +await prompt("Share of his wage they should pay (%)", Math.min(100, Math.round(+b.dataset.share * 100) + 15)); if (!v) return; amount = v / 100; }
-    }
-    const r = await api("/api/inbox", { id: b.dataset.o, action: b.dataset.a, amount });
+    let more = {};
+    if (b.dataset.a === "counter") { const o = t.inbox.find(x => x.id === b.dataset.o); more = await counterBox({ ...o, club: o.club && o.club.id }); if (!more) return; }
+    const r = await api("/api/inbox", { id: b.dataset.o, action: b.dataset.a, ...more });
     toast(r.msg); await refresh(); TAB = "market"; viewMarket();
   });
 }
@@ -197,10 +194,14 @@ async function openNego(pid, kind) {
     const mood = `<div class="ng-mood">${["buy", "loan"].includes(d.kind) ? `<span>${esc(p.club ? p.club.name : "Club")} patience <b class="dots">${dots(d.mood.club)}</b></span>` : ""}
       ${d.kind !== "loan" ? `<span>${esc(p.name.split(" ").slice(-1)[0])}'s patience <b class="dots">${dots(d.mood.player)}</b></span>` : ""}</div>`;
     let form = "";
-    const years = [];
+    const years = [], keep = DL_KEEP[pid] = DL_KEEP[pid] || {};
     for (let y = S.year; y <= S.year + 5; y++) years.push(y);
-    if (st === "club" && d.kind === "buy") form = `<div class="ng-form"><label>Fee <input id="ng-fee" value="${money(c.value).slice(1)}"></label>
-        <button class="primary" id="ng-go">Offer</button><span class="muted small">type 25M or 800k</span></div>`;
+    if (st === "club" && d.kind === "buy") form = `<div class="ng-form"><label>Fee <input id="ng-fee" value="${money(keep.fee || c.value).slice(1)}"></label>
+        <button class="primary" id="ng-go">Offer</button><span class="muted small">type 25M or 800k</span></div>
+        <p class="small muted">For transfers: <b>${money(d.budget.transfer)}</b></p>
+        ${d.alt ? `<p>They would also take <b>${money(d.alt.fee)}</b> and <b>${d.alt.sell_on}%</b> of the next sale. <button id="ng-alt">Offer that</button></p>` : ""}
+        ${d.clause ? `<p>His release clause: <b>${money(d.clause)}</b> <button id="ng-clause">Pay the clause</button></p>` : ""}
+        ${dealExtras(keep.x, d.swappable)}`;
     else if (st === "club" && d.kind === "loan") form = `<div class="ng-form col">
         <label>Until <select id="ng-until">${d.ends.map(x => `<option value="${x}">${fmtD(x)}</option>`).join("")}</select></label>
         <label>You pay <input id="ng-share" type="range" min="0" max="100" step="5" value="50"> <b id="ng-sh">50%</b> of his wage (${money(c.wage)}/yr)</label>
@@ -208,9 +209,10 @@ async function openNego(pid, kind) {
         <label><input type="checkbox" id="ng-opt"> Option to buy at <input id="ng-optfee" value="${money(c.value * 1.1).slice(1)}" style="width:90px"></label>
         <label><input type="checkbox" id="ng-obl"> make it an obligation (the club values that more)</label>
         <div><button class="primary" id="ng-go">Propose loan</button></div></div>`;
-    else if (st === "player") form = `<div class="ng-form"><label>Wage per year <input id="ng-wage" value="${money(Math.max(c.wage, 12000)).slice(1)}"></label>
+    else if (st === "player") form = `<div class="ng-form"><label>Wage per year <input id="ng-wage" value="${money(keep.wage || Math.max(c.wage, 12000)).slice(1)}"></label>
         <label>until <select id="ng-yrs">${years.filter(y => d.kind !== "renew" || y >= c.until).map(y => `<option ${y === d.wants_until ? "selected" : ""}>${y}</option>`).join("")}</select></label>
-        <button class="primary" id="ng-go">Offer contract</button><span class="muted small">he would like to sign until ${d.wants_until}</span></div>`;
+        <button class="primary" id="ng-go">Offer contract</button><span class="muted small">he would like to sign until ${d.wants_until}</span></div>
+        <p class="small muted">Room for new wages: <b>${money(d.budget.wages)}</b>/yr</p>${dealTerms(d, keep.t)}`;
     else form = `<div class="ng-form"><button id="ng-close" class="primary">Close</button></div>`;
     box.innerHTML = head + kindTabs() + mood + `<div class="ng-log">${log || `<p class="muted">${introText(d.kind)}</p>`}</div>` + form +
       (["club", "player"].includes(st) ? `<p><button class="linkbtn" id="ng-cancel">Walk away</button></p>` : "");
@@ -221,21 +223,25 @@ async function openNego(pid, kind) {
     if ($("#ng-close")) $("#ng-close").onclick = close;
     if ($("#ng-cancel")) $("#ng-cancel").onclick = async () => { await api("/api/nego/cancel", { pid }); close(); };
     if (!go) return;
+    if ($("#ng-alt")) $("#ng-alt").onclick = async () => { keep.fee = d.alt.fee; keep.x = { sell_on: d.alt.sell_on }; d = await say("/api/nego/fee", { pid, fee: d.alt.fee, extras: keep.x }); draw(); };
+    if ($("#ng-clause")) $("#ng-clause").onclick = async () => { if (!confirm(`Pay the release clause of ${money(d.clause)}? The club cannot say no.`)) return; d = await say("/api/nego/fee", { pid, clause: true }); draw(); };
     box.querySelectorAll("input").forEach(i => i.onkeydown = e => { if (e.key === "Enter") go.click(); });
     go.onclick = async () => {
       if (st === "club" && d.kind === "buy") {
         const fee = parseMoney($("#ng-fee").value); if (!fee) return toast("Type a fee like 25M or 800k.");
-        d = await say("/api/nego/fee", { pid, fee });
+        keep.fee = fee; keep.x = readExtras(box);
+        d = await say("/api/nego/fee", { pid, fee, extras: keep.x });
       } else if (st === "club") {
         const opt = $("#ng-opt").checked ? parseMoney($("#ng-optfee").value) : null;
         d = await say("/api/nego/loan", { pid, until: $("#ng-until").value, share: +$("#ng-share").value / 100,
           fee: parseMoney($("#ng-lfee").value) || 0, option: opt, obligation: $("#ng-obl").checked });
       } else {
         const wage = parseMoney($("#ng-wage").value); if (!wage) return toast("Type a wage like 2.5M or 400k.");
-        d = await say("/api/nego/terms", { pid, wage, until: +$("#ng-yrs").value });
+        keep.wage = wage; keep.t = readTerms(box);
+        d = await say("/api/nego/terms", { pid, wage, until: +$("#ng-yrs").value, extras: keep.t });
       }
       draw();
-      if (d.stage === "done") { await refresh(); TAB === "market" || true; }
+      if (d.stage === "done") { delete DL_KEEP[pid]; await refresh(); TAB === "market" || true; }
     };
   };
   const introText = k => ({ buy: "Make an offer for the fee. If the club accepts, you then agree wage and contract length with the player.",
@@ -256,12 +262,14 @@ async function cardDeal(el, pid) {
   const kinds = p.deal_options.kinds;
   let html = `<div class="pc-contract"><span>Wage <b>${money(c.wage)}</b>/yr</span><span>Contract until <b class="${c.expiring ? "neg" : ""}">${c.until}</b></span>
     ${c.loan ? `<span>On loan from <b>${esc(c.loan.from_name)}</b> until ${fmtD(c.loan.until)}</span>` : ""}
-    ${c.listed === "sale" ? `<span class="chip gold">for sale ${money(c.list_price)}</span>` : c.listed === "loan" ? '<span class="chip">available for loan</span>' : ""}</div>`;
-  if (p.mine) html += kinds.includes("renew") ? `<div class="row"><button data-dk="renew">Renew contract</button><button data-go-market>Transfer list…</button></div>` : "";
+    ${c.listed === "sale" ? `<span class="chip gold">for sale ${money(c.list_price)}</span>` : c.listed === "loan" ? '<span class="chip">available for loan</span>' : ""}</div>${clauseLine(c, p.mine)}`;
+  if (p.mine) html += kinds.includes("renew") ? `<div class="row"><button data-dk="renew">Renew contract</button><button data-go-market>Transfer list…</button>${c.clauses && c.clauses.option ? `<button data-ext>Use the option: one more year</button>` : ""}<button data-cut>Ask for a wage cut…</button></div>` : "";
   else if (kinds.length) html += `<div class="row">${kinds.map(k => `<button data-dk="${k}" class="${k === kinds[0] ? "primary" : ""}">${KIND_LABEL[k]}…</button>`).join("")}</div>`;
   else if (p.deal_options.why) html += `<div class="muted small">${esc(p.deal_options.why)}</div>`;
   el.innerHTML = html;
   el.querySelectorAll("[data-dk]").forEach(b => b.onclick = () => { el.closest(".cardov").remove(); openNego(pid, b.dataset.dk); });
+  if (el.querySelector("[data-cut]")) el.querySelector("[data-cut]").onclick = () => { el.closest(".cardov").remove(); wageCut(pid, p.name); };
+  if (el.querySelector("[data-ext]")) el.querySelector("[data-ext]").onclick = async () => { const r = await api("/api/contract/extend", { pid }); toast(r.msg); el.closest(".cardov").remove(); await refresh(); };
   const gm = el.querySelector("[data-go-market]");
   if (gm) gm.onclick = () => { el.closest(".cardov").remove(); TR_TAB = "squad"; show("market"); };
 }

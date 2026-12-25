@@ -4,7 +4,12 @@ On 2026-12-21 thirteen leagues became whole leagues (data/scope/leagues.json, mo
 Poland, Norway, Sweden, South Korea, Romania, Greece, Czechia, Croatia, Ukraine, Morocco and Ecuador. Before,
 most were "pools" of a few top clubs, with no league of their own; Romania was absent.
 
-Once per save (migrate, called by Game.load):
+On 2026-12-25 fifteen more followed (scripts/add_leagues.py): the second divisions of Chile, Colombia, the
+Netherlands and Turkey, the third of Italy and France, the sixth of England (National League North and South), the
+third and fourth of Portugal, and the top flights of Serbia, Hungary, Finland and Qatar (pools before), Israel and
+the United Arab Emirates.
+
+Once per version and save (migrate, called by Game.load):
   * the clubs the save lacks are read from the ledger (world.load) and added with their squads as the data has
     them (the squads and ages of the data, as in a new game); a player who is already in the save (the same
     Sofascore id, or the same name and an age that fits) is not created twice;
@@ -13,7 +18,7 @@ Once per save (migrate, called by Game.load):
     real sponsors and kit maker, an academy, contracts and wages at its league's prices, a seeded history;
   * the competitions stop being pools: from the next draw (1 July for the European ones, 1 January for Morocco,
     South Korea and Ecuador) they are leagues, with their cups and continental places. The season under way is
-    not touched.
+    not touched, and clubs go up and down between an old division and a new one from the first season both play.
 """
 from __future__ import annotations
 
@@ -21,7 +26,7 @@ import json
 import random
 import unicodedata
 
-VERSION = 1
+VERSION = 2
 
 
 def _norm(s: str) -> str:
@@ -38,7 +43,8 @@ def migrate(g) -> int:
     if getattr(g, "newleagues_version", 0) >= VERSION or not getattr(g, "w", None):
         return 0
     leagues = fill_leagues()
-    pools = [lid for lid in leagues if lid in g.w.comps and g.w.comps[lid].kind == "pool"]
+    # a pool of a few clubs, by its kind or (saves in which only the kind had changed) by its size: a league has ten or more
+    pools = [lid for lid in leagues if lid in g.w.comps and (g.w.comps[lid].kind == "pool" or len(g.members.get(lid, ())) < 8)]
     need = pools + [lid for lid in leagues if lid not in g.w.comps]
     if not pools:              # a world built after the change, or not from the real data (tests): nothing to add
         g.newleagues_version = VERSION
@@ -49,6 +55,7 @@ def migrate(g) -> int:
 
 
 def add_leagues(g, fresh, lids) -> int:
+    from . import nations
     from .season import FIRST_YEAR
     w = g.w
     shift = max(0, g.year - FIRST_YEAR)          # years the save's players have aged since the data
@@ -61,6 +68,9 @@ def add_leagues(g, fresh, lids) -> int:
         if getattr(p, "face_id", None) and p.face_id in by_face:
             return True
         for q in by_name.get(_norm(p.name), []):
+            a, b = nations.canonical(p.nationality or ""), nations.canonical(q.nationality or "")
+            if a and b and a != b:
+                continue                                # a namesake from another country
             if p.age is None or q.age is None or abs(q.age - (p.age + shift)) <= 1:
                 return True
         return False
@@ -103,10 +113,12 @@ def add_leagues(g, fresh, lids) -> int:
 def _set_up(g, keys):
     """What a new game gives each club (Game.__init__ / start_season(first=True)), for the clubs just added."""
     import json as _json
-    from . import academy, commercial, economy, exposure, managers, transfers
+    from . import academy, coaching, commercial, economy, exposure, managers, transfers
     from .season import DEFAULT_FAMILIARITY
     rng = random.Random(f"newleagues|{g.year}")
     w = g.w
+    real = _json.loads(managers.DATA.read_text())["clubs"] if managers.DATA.exists() else {}
+    known = {managers._norm(p["name"]) for p in managers.state(g)["people"].values()} if managers.ready(g) else set()
     views = {}
     if exposure.PAGEVIEWS.exists():
         with open(exposure.PAGEVIEWS) as fh:
@@ -143,8 +155,16 @@ def _set_up(g, keys):
         for pid in c.player_ids:
             p = w.players[pid]
             p.wage = economy.market_wage(g, p)
-        # a manager
+        # a manager: the club's real one, unless the save knows him already or he would be too old by now
         if managers.ready(g):
-            managers.appoint(g, k, g.date, rng, quiet=True)
+            d = real.get(k)
+            born = managers.DATA_YEAR - (d.get("age") or rng.randint(42, 58)) if d else None
+            if d and managers._norm(d["name"]) not in known and g.year - born < 68:
+                known.add(managers._norm(d["name"]))
+                managers._take(g, managers._new(g, d["name"], d.get("nat") or c.country, born, c.reputation - 2 + rng.uniform(-3, 3),
+                                                d.get("src", "data")), k, g.date)
+                coaching.appointed(g, k, quiet=True)
+            else:
+                managers.appoint(g, k, g.date, rng, quiet=True)
     transfers.ensure(g)
     economy.refresh_values(g)

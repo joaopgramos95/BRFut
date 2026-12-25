@@ -120,6 +120,12 @@ class Player:
     woman: bool = False               # a player of a women's club (fm/women.py)
     seasons: Optional[list] = None    # his career, a row per year and club, and his titles (fm/careers.py)
     honours: Optional[list] = None
+    awards: Optional[list] = None     # his individual prizes (fm/awards.py)
+    # the head (fm/mind.py) and the dressing room (fm/room.py), plain defaults so that older saves read them from the class
+    mind: Optional[dict] = None       # points his mental attributes have won or lost in the career
+    squad_role: str = ""              # what he was promised: star / important / regular / rotation / backup / prospect
+    clauses: Optional[dict] = None    # his contract's clauses (fm/clauses.py): release, bonuses, extension, wage cut...
+    learned: Optional[list] = None    # playstyles learned in the career, before EA's list counted them (fm/camp.py)
 
     def hurt(self, days: int, year: int):
         """An injury of `days` days: keeps the longer of this and any current one, and logs it."""
@@ -192,6 +198,7 @@ class Kit:
     emblem: str = ""                  # the club's own chest emblem where it wears no crest (kit.js draws it)
     logo_colors: Optional[dict] = None  # colour of each single-colour partner logo: supplier, sponsor, sleeve, shorts, back
     logo_pos: Optional[dict] = None     # partner logos moved or resized on the kit: slot -> {dx, dy, s} (kit.js)
+    logo_versions: Optional[dict] = None  # partners with more than one logo: name -> which one (0 = the usual; kit.js)
 
 
 @dataclass
@@ -227,6 +234,7 @@ class Tactic:
     formation: str = "4-4-2"
     style: str = "equilibrado"
     marking: int = 50         # how hard the side marks, 0 light - 50 heavy - 100 very heavy (matchmodel.marking_effect)
+    board: Optional[dict] = None   # the tactics board: mentality, sliders, roles, orders... (fm/tactics.py)
 
     def slots(self) -> dict:
         """Number of outfield players per group, e.g. '4-3-3' -> {'DF': 4, 'MF': 3, 'FW': 3}."""

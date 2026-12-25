@@ -105,8 +105,56 @@ def _reserved(g) -> dict:
     return out
 
 
-def resolve(g, news: bool = True) -> int:
-    """Move matches until no club plays twice within MIN_GAP days (where a day can be found). Returns the moves."""
+def clear_break(g, t, news: bool = True) -> int:
+    """A national tournament that stops club football, put on a calendar already drawn: every match still to play on
+    its days (from today, if it has begun) moves to a day after it, and so do the days of the rounds not drawn yet."""
+    from . import eurosplit, intl
+    off, cache = {}, {}
+    span = {d for a, b in t.windows for d in intl._days(a - timedelta(intl.CAMP_DAYS), b)}
+    for cid, comp in g.comps.items():
+        if cid == "REPLAY" or eurosplit.carried(comp):       # Europe's season is over but for a late play-off, which
+            continue                                         # cannot wait: it closes on 1 July
+        if getattr(comp, "kind", None) != "extra":
+            skip = _exclude(g, cid, comp, cache)
+        else:
+            from . import nations
+            conf = comp.country if comp.country in ("UEFA", "CONMEBOL") else nations.conf_of_country(comp.country)
+            skip = intl.club_exclude(g, cid, "extra", conf)
+        _push_rounds(comp, skip, span, g.date)
+        if getattr(comp, "kind", None) != "extra":           # those: fm/extraspacing.py
+            for f in comp.fixtures:
+                if f.date in span and f.date >= g.date and not f.played:
+                    off[id(f)] = f
+    return resolve(g, news, off, t.name)
+
+
+def _push_rounds(comp, skip: set, span: set, today: date):
+    """The days of a competition's rounds to come that fall in `span`: the first open day after, the later ones
+    following at their distance (MIN_GAP days at most) where needed. Matches already drawn are moved by `resolve`."""
+    was = before = None
+    for j, st in enumerate(comp.stages):
+        days = comp.dates[j] if j < len(comp.dates) else []
+        own = getattr(st, "_dates", None)
+        drawn = bool(st.fixtures) and own is None             # a table's rounds: each match finds its own new day
+        for k, d in enumerate(days):
+            if not d or d < today:
+                continue
+            new = d
+            if before is not None and before != was and d >= was and not drawn:
+                new = max(new, before + timedelta(min(MIN_GAP, (d - was).days)))
+            if new != d or d in span:
+                while new in skip:
+                    new += timedelta(1)
+            was, before = d, new
+            if new != d:
+                days[k] = new
+                if own and own is not days and k < len(own):
+                    own[k] = new
+
+
+def resolve(g, news: bool = True, off: dict | None = None, pause: str = "") -> int:
+    """Move matches until no club plays twice within MIN_GAP days (where a day can be found). Returns the moves.
+    off: matches (id -> fixture) that have to leave their day first, for the tournament `pause`."""
     today = g.date
     where = {}                                    # id(fixture) -> (cid, comp)
     days = defaultdict(Counter)                   # club -> match days
@@ -167,8 +215,9 @@ def resolve(g, news: bool = True) -> int:
             cid, comp = where[id(f)]
             cl = g.w.clubs
             from . import messages
+            why = f"break for the {pause}" if off and id(f) in off else f"no club plays twice in {MIN_GAP} days"
             messages.note(g, "competitions", f"{comp.name}: {cl[f.home].name} v {cl[f.away].name} moved from "
-                          f"{old:%d %b} to {f.date:%d %b} (no club plays twice in {MIN_GAP} days).",
+                          f"{old:%d %b} to {f.date:%d %b} ({why}).",
                           subject=f"Match moved: {cl[f.home].name} v {cl[f.away].name}")
 
     def move(f, bump: bool = True) -> bool:
@@ -206,6 +255,18 @@ def resolve(g, news: bool = True) -> int:
         return (PRIORITY.get(comp.kind, 2), -f.date.toordinal())       # the lesser and later match gives way
 
     moves = 0
+    for f in sorted((off or {}).values(), key=lambda f: (-PRIORITY.get(where[id(f)][1].kind, 2), -f.date.toordinal())):
+        if not move(f):                       # no day with room on both sides: the one with the most rest, never one
+            old, best = f.date, None          # on which either club plays
+            for d in candidates(f):
+                rest = min([abs((m.date - d).days) for c in (f.home, f.away) for m in mine[c] if m is not f] or [99])
+                if rest and (best is None or rest > best[0]):
+                    best = (rest, d)
+            if best is None:
+                continue
+            put(f, best[1])
+            note(f, old)
+        moves += 1
     for c in list(mine):
         fs = mine[c]
         changed = True

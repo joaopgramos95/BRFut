@@ -23,7 +23,7 @@ SENDER = {"squad": "Assistant manager", "medical": "Head physio", "transfers": "
           "jobs": "Your agent", "board": "Board of directors", "finance": "Finance department",
           "scouting": "Chief scout", "academy": "Academy director", "competitions": "Competitions",
           "international": "Assistant manager", "club": "Club secretary", "history": "Club historian"}
-ACTION_KINDS = ("bid", "loan", "option", "job_offer", "vacancy", "nat_offer", "nat_squad")
+ACTION_KINDS = ("bid", "loan", "option", "job_offer", "vacancy", "nat_offer", "nat_squad", "room", "deadline")
 
 
 def box(g) -> list:
@@ -75,6 +75,12 @@ def is_open(g, msg) -> bool:
     k, ref = a["kind"], a.get("ref")
     if k in ("bid", "loan", "option"):
         return any(o["id"] == ref for o in getattr(g, "inbox", []))
+    if k == "room":                       # a player waits for the manager's word (fm/room.py)
+        from . import room
+        return bool(g.user) and room.is_open(g, ref)
+    if k == "deadline":                   # the last day of the transfer window (fm/deadline.py)
+        from . import deadline
+        return g.date.isoformat() == ref and deadline.pending(g)
     if k in ("nat_offer", "nat_squad"):
         from . import natjob
         if k == "nat_offer":
@@ -280,7 +286,13 @@ def message_json(g, x) -> dict:
         if a["kind"] in ("bid", "loan", "option"):
             o = next(o for o in g.inbox if o["id"] == a["ref"])
             d["offer"] = {k: o.get(k) for k in ("kind", "fee", "share", "max_share", "until", "option", "obligation",
-                                                 "round", "expires")}
+                                                 "round", "expires", "extras")}
+            if o.get("extras"):
+                from . import clauses
+                d["offer"]["extras_text"] = clauses.text_of(g, o["extras"])
+        if a["kind"] == "room":
+            from . import room
+            d["choices"] = room.choices(g, a["ref"])
         if a["kind"] in ("job_offer", "vacancy"):
             from .web.live import club_brief
             d["club"] = club_brief(g, a["ref"])

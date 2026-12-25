@@ -167,7 +167,7 @@ COUNTRY_PACK = {
     "Slovakia": "slavic", "Slovenia": "slavic", "Poland": "slavic", "Hungary": "slavic", "Serbia": "slavic",
     "Croatia": "slavic", "Ukraine": "slavic", "Czechia": "slavic", "Bosnia and Herzegovina": "slavic",
     "Greece": "el", "Turkey": "tr", "Russia": "ru", "China": "zh", "Japan": "ja", "South Korea": "ko",
-    "Saudi Arabia": "ar", "Qatar": "ar", "Egypt": "ar", "Morocco": "ar", "Tunisia": "ar", "Algeria": "ar",
+    "Saudi Arabia": "ar", "Qatar": "ar", "United Arab Emirates": "ar", "Egypt": "ar", "Morocco": "ar", "Tunisia": "ar", "Algeria": "ar",
     "Iran": "fa",
     "Senegal": "af", "DR Congo": "af", "Ivory Coast": "af", "Cameroon": "af", "Mali": "af",
 }

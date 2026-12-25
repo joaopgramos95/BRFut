@@ -6,6 +6,8 @@ const IC = {
   red: '<rect class="f" x="6" y="3" width="12" height="18" rx="2.2"/>',
   injury: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M12 8v8M8 12h8"/>',
   sub: '<path d="M4 8.5h14M14.5 5 18 8.5 14.5 12M20 15.5H6M9.5 12 6 15.5 9.5 19"/>',
+  medal: '<circle cx="12" cy="15" r="6"/><path d="M8.5 10 5 3h4.5L12 8l2.5-5H19l-3.5 7"/><path class="f" d="m12 11.8 1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3Z"/>',
+  glove: '<path d="M7.5 21v-4.5L4.6 13a1.7 1.7 0 0 1 2.6-2.2l1 1.1V5.2a1.4 1.4 0 0 1 2.8 0V4.4a1.4 1.4 0 0 1 2.8 0v.8a1.4 1.4 0 0 1 2.8 0v1.4a1.4 1.4 0 0 1 2.8 0V14c0 1.4-.7 2.4-1.4 3.2V21ZM7.5 18.2h10.5"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle class="f" cx="12" cy="12" r="1"/>',
   miss: '<circle cx="12" cy="12" r="9"/><path d="m8.8 8.8 6.4 6.4M15.2 8.8l-6.4 6.4"/>',
   chance: '<circle cx="12" cy="12" r="9" stroke-dasharray="3.4 3.67"/><circle class="f" cx="12" cy="12" r="2"/>',

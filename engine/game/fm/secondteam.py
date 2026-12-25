@@ -73,7 +73,7 @@ def formation(g) -> str:
 def tactic(g):
     from .model import Tactic
     t = g.tactic(g.user)
-    return Tactic(formation(g), t.style, getattr(t, "marking", 50))
+    return Tactic(formation(g), t.style, getattr(t, "marking", 50), getattr(t, "board", None))
 
 
 def lineup(g, day=None):

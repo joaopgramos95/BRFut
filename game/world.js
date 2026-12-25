@@ -88,6 +88,7 @@ async function viewMyCareer() {
       <div class="mc-stats big"><span>Prestige <b>${d.prestige}</b></span><span><b>${t.clubs}</b> club${t.clubs === 1 ? "" : "s"} since ${t.since ? t.since.slice(0, 4) : "?"}</span>
         <span><b>${t.games}</b> games</span><span>${rec(t.record)}</span>${t.win_pct != null ? `<span><b>${t.win_pct}%</b> won</span>` : ""}
         <span><b>${t.titles}</b> title${t.titles === 1 ? "" : "s"}</span></div></div>
+    ${d.awards && d.awards.length ? `<div class="card"><h3>Individual prizes</h3>${awardShelf(d.awards)}</div>` : ""}
     ${d.spells.map(spell).join("")}`;
 }
 

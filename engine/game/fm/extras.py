@@ -40,7 +40,8 @@ each season the manager picks which of them the new season has.
   FIFA Confederations Cup (last edition 2017): in the June before a World Cup, eight national teams: the next
       World Cup's host, the world champion and the latest champions of Europe, South America, Africa, Asia, North
       America (the Gold Cup) and Oceania (the best OFC nation: the game has no Nations Cup); two groups of four,
-      semi-finals and final (the 2017 third-place match is not played).
+      semi-finals and final (the 2017 third-place match is not played). All club football stops for it, from the
+      day the players join (1 June) to the final, as for a World Cup.
 
 Calendar. The dates here are where the matches would like to be; fm/extraspacing.py then moves each one as far from
 its clubs' regular matches as the calendar allows, never onto the same day while another day is open. The regular
@@ -183,8 +184,9 @@ def setup(g, on: bool):
     s["on"] = bool(on)
     s["season"] = list(KEYS)
     if on:
-        season_start(g, new_game=True)
+        season_start(g)
         from . import cupgoals, extraspacing
+        _confed(g, clear=True)
         extraspacing.space(g, news=False)
         cupgoals.sync(g)
 
@@ -659,6 +661,46 @@ def states_trophy(g):
 
 
 # ------------------------------------------------------------------------------------------------ Confederations Cup
+CONFED_WINDOW = ((6, 5), (6, 14))          # the players join four days before (intl.CAMP_DAYS): Europe's season is over
+
+
+def confed_due(g, y: int) -> bool:
+    """Is there a Confederations Cup in June of year y (this one or a later one), as chosen so far?"""
+    from . import intl
+    s = state(g)
+    chosen = s["next"] if y > g.year and s["next"] is not None else s["season"]
+    wc = next((x for x in intl.national(g) if x["id"] == "WORLDCUP"), None)
+    return bool(s["on"] and "confed" in chosen and wc and y + 1 >= wc["first"] and (y + 1 - wc["first"]) % wc["every"] == 0)
+
+
+def _confed(g, clear: bool = False):
+    """This June's Confederations Cup, if there is one. clear: the clubs' matches are already on the calendar, so
+    those on its days move."""
+    if not active(g, "confed"):
+        return None
+    try:
+        t = confed(g)
+        if t and clear:
+            from . import spacing
+            spacing.clear_break(g, t, news=False)
+        return t
+    except Exception:                        # never stop a season over an optional tournament
+        import traceback
+        traceback.print_exc()
+        return None
+
+
+def migrate_confed(g):
+    """Saves from before club football stopped for the Confederations Cup (2026-12-24): the matches still to play
+    on its days move after it."""
+    for t in (getattr(g, "intl", None) or {}).values():
+        if t.base == "CONFED" and not t.done and not t.confs:
+            t.confs = ("ALL",)
+            if g.date <= max(b for _, b in t.windows):
+                from . import spacing
+                spacing.clear_break(g, t)
+
+
 def confed(g):
     from . import intl
     y = g.year
@@ -693,9 +735,9 @@ def confed(g):
     comp = intl.tournament_comp(cid, name, [g.nations[t].id for t in teams], [g.nations[h].id for h in hosts], g.rng)
     if comp is None:
         return None
-    comp.assign_dates(intl._dates(y, sum(comp.slots()), ((6, 2), (6, 14))))
+    comp.assign_dates(intl._dates(y, sum(comp.slots()), CONFED_WINDOW))
     a, b = comp.fixtures[0].date, max(d for ds in comp.dates for d in ds)
-    t = intl.Tournament(cid, "CONFED", name, y, comp, (), [(a, b)], 35.0, hosts[0] if hosts else None, hosts)
+    t = intl.Tournament(cid, "CONFED", name, y, comp, ("ALL",), [(a, b)], 35.0, hosts[0] if hosts else None, hosts)
     g.intl[cid] = t
     g.news.append(f"{g.date}: {name}" + (f" in {hosts[0]}" if hosts else "") + f": {len(teams)} teams, "
                   f"{a:%d %b} to {b:%d %b}.")
@@ -825,11 +867,18 @@ BUILDERS = {"sulminas": sulminas, "riosp": riosp, "mercosul": mercosul, "conmebo
             "intertoto": intertoto, "efl": efl_trophy, "supercopa": supercopa, "cwc": cup_winners}
 
 
-def season_start(g, new_game: bool = False):
+def open_season(g):
+    """Game.build_comps, before any club competition has its dates: the choice for this season comes into force, and
+    its Confederations Cup is drawn, so that the clubs' calendars leave its days free (intl.club_exclude)."""
+    s = state(g)
+    if s["next"] is not None:
+        s["season"], s["next"] = list(s["next"]), None
+    _confed(g)
+
+
+def season_start(g):
     """Game.build_comps (and New game with the box ticked): this season's optional competitions."""
     s = state(g)
-    if not new_game and s["next"] is not None:
-        s["season"], s["next"] = list(s["next"]), None
     s["year"] = g.year
     if not s["on"]:
         return
@@ -850,12 +899,6 @@ def season_start(g, new_game: bool = False):
     default_u20(g)
     if active(g, "states"):
         local_titles(g)
-    if active(g, "confed"):
-        try:
-            confed(g)
-        except Exception:
-            import traceback
-            traceback.print_exc()
 
 
 def default_u20(g):
@@ -921,7 +964,7 @@ def activate(g) -> tuple[list, list]:
     else:
         later.append("State Champions Trophy")
     if g.date < date(g.year, 5, 25):
-        t = confed(g)
+        t = _confed(g, clear=True)
         (added if t else later).append("FIFA Confederations Cup" + (f" {g.year}" if t else ""))
     else:
         later.append("FIFA Confederations Cup")

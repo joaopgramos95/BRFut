@@ -143,12 +143,12 @@ function show(tab) {
   LU_U20 = tab === "prematch" && !!(PM && PM.u20);
   LU_2 = tab === "lineup2";
   if (S && S.game && !S.unemployed) $("#btn-next").textContent = nextLabel();
-  view.toggleAttribute("data-fem", !!(S && S.club && S.club.women && /^(lineup2?|squad|tactics|training|prematch|academy|u20)$/.test(tab)));   // her club's own players
+  view.toggleAttribute("data-fem", !!(S && S.club && S.club.women && /^(lineup2?|squad|tactics|training|prematch|academy|u20|room)$/.test(tab)));   // her club's own players
   if (LV) { pause(); document.body.classList.remove("inlive"); LV = null; PANEL = false; }
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   ({ club: viewClub, challenge: () => viewChallenge(), squad: viewSquad, tactics: viewTactics, training: viewTraining, sponsors: viewSponsors, stadium: () => viewStadium(),
      kits: () => viewKits(), tables: () => viewTables(), fixtures: () => viewFixtures(), market: viewMarket, lineup: viewLineup, lineup2: viewLineup, natlineup: viewLineup, jobs: () => viewJobs(),
-     world: viewWorld, referees: () => viewReferees(), trophies: viewTrophies, inbox: () => viewInbox(), mycareer: viewMyCareer, history: () => viewHistory(), calendar: () => viewCalendar(), academy: viewAcademy, u20: () => viewU20(), rivalries: () => viewRivalries(), scouting: viewScouting, clubs: () => { CLUB_BACK = null; viewClubs(); }, fans: () => viewFanRanking(), prematch: viewPrematch })[tab]();
+     world: viewWorld, referees: () => viewReferees(), trophies: viewTrophies, awards: () => viewAwards(), inbox: () => viewInbox(), mycareer: viewMyCareer, history: () => viewHistory(), calendar: () => viewCalendar(), academy: viewAcademy, u20: () => viewU20(), rivalries: () => viewRivalries(), scouting: viewScouting, clubs: () => { CLUB_BACK = null; viewClubs(); }, fans: () => viewFanRanking(), room: () => viewRoom(), staff: () => viewStaff(), members: () => viewMembers(), partners: () => viewPartners(), roundup: () => viewRoundup(), money: () => viewMoney(), vision: () => viewVision(), deadline: () => viewDeadline(), prematch: viewPrematch })[tab]();
 }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => show(b.dataset.tab));
 // two rows: the groups, then the tabs of the open group. Every place that marks or disables a tab (#tabs buttons)
@@ -201,7 +201,7 @@ $("#btn-next").onclick = async () => {
 };
 
 function matchHtml(m) {
-  const ev = { goal: ic("ball"), yellow: ic("yellow"), red: ic("red"), injury: ic("injury"), sub: ic("sub"), pens: ic("target"), penmiss: ic("miss"), somiss: ic("miss") };
+  const ev = { goal: ic("ball"), yellow: ic("yellow"), red: ic("red"), injury: ic("injury"), sub: ic("sub"), pens: ic("target"), penmiss: ic("miss"), somiss: ic("miss"), ...EV_ICON };
   const extra = e => e[2] === "sub" ? " for " + `<span data-raw>${esc(e[4])}</span>` : e[2] === "goal" ? (e[5] ? ` (${e[5]})` : "") + (e[5] === "SO" && e[7] ? ` <span class="muted">${soText(e[7])}</span>` : "") + (e[4] ? ` <span class="muted">assist ${esc(e[4])}</span>` : "") + (e[6] != null ? ` <span class="muted">xG ${(+e[6]).toFixed(2)}</span>` : "")
     : e[2] === "penmiss" ? ` (P) ${({ saved: "saved", post: "hit the post", over: "over the bar" })[e[4]] || "missed"}`
     : e[2] === "somiss" ? ` (SO) ${soText(e[4])}` : e[4] ? " · " + esc(e[4]) : "";
@@ -214,16 +214,16 @@ function matchHtml(m) {
    ${st.possession != null ? `<p class="muted" style="text-align:center">Possession ${Math.round(st.possession * 100)}% – ${100 - Math.round(st.possession * 100)}%
      · xG ${st.xg[0]} – ${st.xg[1]} · ${styleName(st.styles[0])} v ${styleName(st.styles[1])}</p>` : ""}
    <ul class="events">${(m.events || []).filter(e => e[2] !== "sub" || e[1] === S.club.id).map(e =>
-     `<li>${e[2] === "pens" ? "" : e[0] + "'"} ${ev[e[2]] || e[2]} <b data-raw>${esc(e[3])}</b>${extra(e)} <span class="muted">${esc(sideName(e[1]))}</span></li>`).join("")}</ul>
+     EV_CALL[e[2]] ? `<li>${evText(e)} <span class="muted">${esc(sideName(e[1]))}</span></li>` : `<li>${e[2] === "pens" ? "" : e[0] + "'"} ${ev[e[2]] || e[2]} <b data-raw>${esc(e[3])}</b>${extra(e)} <span class="muted">${esc(sideName(e[1]))}</span></li>`).join("")}</ul>
    ${st.fouls ? `<p class="muted" style="text-align:center">Shots ${st.shots[0]}–${st.shots[1]} · corners ${st.corners[0]}–${st.corners[1]} · fouls ${st.fouls[0]}–${st.fouls[1]}${st.added ? ` · added time ${st.added[0]}' + ${st.added[1]}'` : ""}</p>` : ""}
    ${st.kicks ? `<div class="muted" style="text-align:center">Shoot-out: ${st.kicks.map(k => `${k[2] ? ic("ball") : ic("miss")} <span data-raw>${esc(k[1])}</span>`).join(" · ")}</div>` : ""}</div>`;
 }
-function showMatch(m) { view.innerHTML = matchHtml(m) + `<p><button onclick="show('club')">Back to Home</button></p>`; }
+function showMatch(m) { view.innerHTML = `<div id="press-card"></div>` + matchHtml(m) + `<p><button onclick="show('club')">Back to Home</button></p>`; pressCard($("#press-card"), "post", m.date); }
 
 function viewClub() {
   const c = S.club, n = S.next;
   const partner = (label, name, logo) => `<button class="identity" onclick="show('sponsors')">
-    ${partnerMark(name,logo)}<span><small>${label}</small><b>${esc(name || "View offers")}</b></span></button>`;
+    ${partnerMark(name,logoVersionUrl(c.kits.home,name,logo))}<span><small>${label}</small><b>${esc(name || "View offers")}</b></span></button>`;
   const ord = k => k + ([, "st", "nd", "rd"][(k % 100 >> 3 ^ 1) && k % 10] || "th");
   const team = (t, side) => `<div class="fixture-team">${club(t)}${n && n.places ? `<span class="fixture-place" title="place in the table, of ${n.places.of}">${ord(n.places[side])}</span>` : ""}</div>`;
   view.innerHTML = `<div class="dashboard">${S.replay ? `<div class="card sbreak"><h3>Replay · ${esc(S.replay.name)}</h3>
@@ -241,6 +241,7 @@ function viewClub() {
         <button onclick="show('training')"><small>Training</small>${esc(S.training.focus)} · ${esc(S.training.intensity)}</button></div>
       </section>
       ${challengeCard()}
+      <div id="press-card"></div>
       <section class="card home-inbox" id="home-inbox"><p class="muted">Loading the inbox…</p></section>
       ${confCard()}
     </div>
@@ -248,9 +249,10 @@ function viewClub() {
       <section class="card outfit"><header><h2>Home kit</h2><button class="text-action" onclick="show('kits')">Edit kit ›</button></header>
         <div class="outfit-body">${renderKit(c.kits.home, { ...kitSponsors(c), width: 136 })}
           <div>${partner("Kit supplier",c.supplier,c.supplier_logo)}${partner("Master sponsor",c.master,c.shirt_sponsors?.master?.logo)}</div></div></section>
-      <section class="card balance"><header><h3>Finances</h3><button class="text-action" onclick="saveGame()">Save game</button></header>
+      <section class="card balance"><header><h3>Finances</h3><button class="text-action" onclick="show('money')">Money ›</button> <button class="text-action" onclick="saveGame()">Save game</button></header>
         <div class="big">${eur(c.money)}</div><div class="stats-line">Annual wages <b>${eur(c.wages)}</b></div>
         ${c.morale != null ? `<div class="stats-line" title="the squad's morale moves with results; it raises or lowers players' values and wage demands">Squad morale <b>${esc(c.morale_txt)} (${c.morale})</b></div>` : ""}
+        ${S.budget ? `<div class="stats-line">For transfers <b>${money(S.budget.transfer)}</b></div><div class="stats-line">Room for wages <b>${money(S.budget.wages)}</b></div>` : ""}
         <div class="stats-line">Transfer window <b class="${S.window ? "ok" : ""}">${S.window ? "Open" : "Closed"}</b></div></section>
       <section class="card reach"><header><h3>Exposure</h3><b>${c.exposure}</b></header>
         <div class="meter"><i style="width:${c.exposure}%"></i></div>
@@ -280,6 +282,7 @@ function viewClub() {
     });
   }
   homeInbox($("#home-inbox"));
+  if (!S.replay) pressCard($("#press-card"), "post");
 }
 
 async function saveGame() { const name = await prompt("Save name", "career"); if (name) alert((await api("/api/save", { name })).msg); }
@@ -318,7 +321,9 @@ async function viewTactics() {
    <div class="card" style="margin-top:16px"><h3>Style of play · familiarity grows with training (tactical focus is fastest)</h3><div class="styles">${OPT.styles.map(s =>
     `<div class="style ${s.id === S.tactic.style ? "on" : ""}" data-id="${s.id}"><b>${s.en}</b>
       <p>${esc(s.desc)}</p><div class="muted">Familiarity ${Math.round(s.familiarity * 100)}%</div>
-      <div class="meter"><i style="width:${s.familiarity * 100}%"></i></div></div>`).join("")}</div></div>`;
+      <div class="meter"><i style="width:${s.familiarity * 100}%"></i></div></div>`).join("")}</div></div>
+   <div class="card" style="margin-top:16px" id="bd-card"><p class="muted">Loading…</p></div>`;
+  boardCard($("#bd-card"));
   $("#form").onchange = async e => { await api("/api/tactic", { formation: e.target.value }); await refresh(); };
   view.querySelectorAll(".style").forEach(d => d.onclick = async () => { await api("/api/tactic", { style: d.dataset.id }); await refresh(); });
 }
@@ -340,7 +345,7 @@ async function viewTraining() {
     recovery: "Rest restores energy; rehabilitation also takes two days off every injury each week (on top of the normal healing).",
   };
   const bar = f => `<span class="ebar" style="width:110px"><i style="width:${Math.round(f * 100)}%"></i></span>`;
-  view.innerHTML = `<div class="card"><h3>Weekly training plan${hint(`Players develop every month, as in EA FC: the young fastest, those who play and play well much faster than those on the bench,
+  view.innerHTML = `<div id="cp-card" style="margin-bottom:16px"></div><div class="card"><h3>Weekly training plan${hint(`Players develop every month, as in EA FC: the young fastest, those who play and play well much faster than those on the bench,
    until they reach their potential. The focus decides which attributes grow. Hard training grows more but players get their energy back more slowly and get injured more often;
    light training does the opposite.<br><br>Energy works as in EA FC: a full match takes about a quarter of it and it comes back over the next
    days (a week for a full recovery), faster with light training or the Recovery focus, so playing the same eleven twice a week wears them down.<br><br>
@@ -353,6 +358,7 @@ async function viewTraining() {
    <div class="card" style="margin-top:16px"><h3>Familiarity with each style${hint("How well the team knows a style: its strengths apply at 40% for an unknown style and in full for one it knows by heart, in matches and when you switch during one. Styles neither played nor drilled fade slowly.")}</h3>
    <table>${d.familiarity.map(s => `<tr><td>${esc(s.en)}${s.id === d.style ? ' <span class="chip">in use</span>' : ""}${focus === "tactical" && s.id === (cur || d.style) ? ' <span class="chip">drilled</span>' : ""}</td>
      <td>${bar(s.fam)}</td><td class="num">${Math.round(s.fam * 100)}%</td></tr>`).join("")}</table></div>`;
+  campCard($("#cp-card"));
   $("#focus").onchange = e => api("/api/training", { focus: e.target.value }).then(refresh);
   $("#int").onchange = e => api("/api/training", { intensity: e.target.value }).then(refresh);
   if ($("#target")) $("#target").onchange = e => api("/api/training", { target: e.target.value }).then(viewTraining);
@@ -372,14 +378,17 @@ function viewKits(msg) {
     const ks = kitSponsors(c), sh = c.shirt_sponsors || {};
     const logos = [...(k.crest_on !== false && c.badge ? [["crest", "Club crest", c.name, c.badge]] : []), ...emblemLogo(k), ["supplier", "Kit maker", ks.supplierName, ks.supplier], ["sponsor", "Master sponsor", ks.sponsor, ks.sponsorLogo],
       ["sleeve", "Sleeve sponsor", ks.sleeveName, ks.sleeveLogo], ["shorts", "Shorts sponsor", ks.shortsName, ks.shortsLogo],
-      ["back", "Back sponsor", sh.back?.name, sh.back?.logo]].filter(x => x[2] || x[3]);
+      ["back", "Back sponsor", sh.back?.name, sh.back?.logo],
+      // the extra spots only when their company has more than one logo to choose from
+      ...[["shoulder", "Shoulder"], ["hem", "Hem (lower front)"], ["side", "Side of the shirt"], ["nape", "Nape"], ["shorts_back", "Shorts (back)"], ["socks", "Socks"]]
+        .filter(([s]) => logoCount(sh[s]?.logo) > 1).map(([s, label]) => [s, label, sh[s].name, sh[s].logo])].filter(x => x[2] || x[3]);
     // the big drawing: front or back (the back shows the back sponsor and the number)
     const prevOpts = () => ({ ...kitSponsors(c), backName: sh.back?.name, backLogo: sh.back?.logo, back: !!viewKits.back, width: 250 });
     view.innerHTML = `<div class="page-title"><h1>Kits</h1><span>${esc(c.name)}</span></div><div class="card kits-card">
      <div class="kitwrap"><div><div id="kitprev">${renderKit(k, prevOpts())}</div>
-       <div class="kit-side"><button class="${viewKits.back ? "" : "on"}" data-side="0">Front</button><button class="${viewKits.back ? "on" : ""}" data-side="1">Back</button></div></div>
+       <div class="kit-side" data-ctx="kit"><button class="${viewKits.back ? "" : "on"}" data-side="0">Front</button><button class="${viewKits.back ? "on" : ""}" data-side="1">Back</button></div></div>
      <div class="kitform">
-     <div class="kit-strip">${names.map(n => `<button class="kit-pick ${n === cur ? "on" : ""}" data-k="${n}">${renderKit(c.kits[n], { width: 72, shirtOnly:true, ...kitSponsors(c) })}<span>${n}</span></button>`).join("")}</div>
+     <div class="kit-strip" data-ctx="kit">${names.map(n => `<button class="kit-pick ${n === cur ? "on" : ""}" data-k="${n}">${renderKit(c.kits[n], { width: 72, shirtOnly:true, ...kitSponsors(c) })}<span>${n}</span></button>`).join("")}</div>
        <div class="kitgrid">${["shirt", "sleeve_l", "sleeves", "shorts", "socks", "trim", "number"].map(f =>
          `<label>${LBL[f]}<input type="color" data-f="${f}" value="${(f === "sleeve_l" ? (k.sleeve_l || k.sleeves) : k[f]).slice(0, 7)}"></label>`).join("")}</div>
        <div class="row" style="margin-top:10px"><label>Pattern <select data-f="pattern">${OPT.patterns.map(p => patternOption(p, k.pattern)).join("")}</select></label>
@@ -475,7 +484,7 @@ async function viewTables(cid, year, host) {
        <td class="num">${r.d}</td><td class="num">${r.l}</td><td class="num">${r.gf}</td><td class="num">${r.ga}</td><td class="num">${r.gf - r.ga}</td><td class="num"><b>${r.pts}</b></td></tr>`).join("")}</table>`).join("")
        + zoneLegend(s) + resultsHtml(s, cid, sk)
      : koHtml(s, cid)).join("")}</div>
-   <div class="tbl-side">${leaders("Top scorers", t.scorers, "goals")}${leaders("Most assists", t.assists, "assists")}</div></div>`;
+   <div class="tbl-side">${leaders("Top scorers", t.scorers, "goals")}${leaders("Most assists", t.assists, "assists")}${awardsCard(t.awards, t.year, region)}</div></div>`;
   wireResults(t, cid);
   $("#comp").onchange = e => go(e.target.value, TABLE_YEAR);
   $("#region").onchange = e => {                 // a region's first competition (the user's, if any, comes first)

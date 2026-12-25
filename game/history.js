@@ -312,6 +312,7 @@ async function mgrCard(id) {
       <div class="big">${mgrRec(r)} <span class="muted small">in ${r.played} meeting${r.played > 1 ? "s" : ""}${r.finals ? ` · ${r.finals} final${r.finals > 1 ? "s" : ""} (${r.finals_won} yours)` : ""}${r.races ? ` · ${r.races} title race${r.races > 1 ? "s" : ""}` : ""}</span></div>
       ${d.rating >= 4 && r.played >= 3 ? `<div class="riv-born">${ic("swords")} A managerial rivalry: ${d.rating.toFixed(1)}/10</div>` : ""}</div>` : d.me ? "" : '<p class="muted">You have never met.</p>'}
     <h4>Career</h4>${mgrCareer(d)}
+    ${d.awards && d.awards.length ? `<h4>Individual prizes</h4>${awardShelf(d.awards)}` : ""}
     <div class="grid mg-grid"><div><h4>Titles</h4>${careerTitles(d.titles, { ...Object.fromEntries(Object.entries(d.clubs).map(([k, n]) => [k, { id: k, name: n, nation: k.startsWith("NAT:") }])), ...d.badges })}</div>
       <div>${d.meetings.length ? `<h4>Your meetings</h4><table class="mtable">${d.meetings.slice(0, 30).map(x => mgrMeet(x, d.clubs)).join("")}</table>` : ""}
       ${d.races.length ? `<h4>Title races</h4><p class="small">${d.races.map(x => `${x.year} ${esc(x.comp)}: ${x.won ? "you won it" : "he won it"} by ${x.gap} point${x.gap === 1 ? "" : "s"}`).join("<br>")}</p>` : ""}</div></div>

@@ -18,5 +18,7 @@ I18N_DICT.en = {
 "Cuadrangulares": "Semi-final groups",
 "{0} · cuadrangulares": "{0} · semi-final groups",
 "Sub-20": "U20",
-"{0} Sub-20": "{0} U20"
+"{0} Sub-20": "{0} U20",
+"Fines this far:": "Fines so far:",
+"From – to": "From – To"
 };

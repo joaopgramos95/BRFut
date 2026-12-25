@@ -1,7 +1,7 @@
-const engineWorker = new Worker('/runtime.js?v=85c546640b3b')
+const engineWorker = new Worker('/runtime.js?v=edb44f6e3a6e')
 const requests = new Map()
 let seq=0,clubBadges={}
-const bootBadge=fetch('/badges.json?v=b79b0cf514ac').then(r=>r.json()).then(map=>clubBadges=map)
+const bootBadge=fetch('/badges.json?v=6fdb47b7e142').then(r=>r.json()).then(map=>clubBadges=map)
 function clubBadge(id){return clubBadges[id]||'/blank.svg'}
 function launchFailed(e){
  closeSplash();console.error(e)

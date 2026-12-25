@@ -1,4 +1,4 @@
-"""Transfers between AI clubs, in the two windows (1 Jan-31 Mar, 1 Jul-31 Aug).
+"""Transfers between AI clubs, in the two windows of each country (fm/market.py: WINDOWS).
 
 Every window day a few AI clubs go shopping. A club looks at its weakest line (goalkeepers, defence, midfield, attack:
 the starters' level against the club's own strength, and lines short of players), then either looks for a starter
@@ -20,7 +20,7 @@ import bisect
 from datetime import date
 
 from . import transfers as T, women
-from .market import window_open
+from .market import window_end, window_open, windows
 
 LINES = ("GK", "DF", "MF", "FW")
 STARTERS = {"GK": 1, "DF": 4, "MF": 4, "FW": 2}        # who counts as a starter, by line
@@ -31,6 +31,7 @@ SQUAD_TRIM = 31
 REST_DAYS = 330                                        # a player who moved stays put this long
 SUMMER_SHARE = 0.6                                     # the summer window carries 60% of the year's signings
 SPEND_SHARE = 0.6
+LAST_DAY = 3.0                                         # the day a window closes is this much busier
 ABROAD_SKIP = 0.75                                     # a foreign candidate is passed over this often
 VETERAN_LEAGUES = ("Saudi Arabia", "Qatar", "United Arab Emirates", "USA")   # who buys players past 31
 
@@ -48,11 +49,12 @@ def rate(rep: float) -> float:
 
 
 def _window_key(d: date):
-    return (d.year, "summer" if d.month >= 7 else "winter")
+    return (d.year, "summer" if d.month >= 5 else "winter")
 
 
-def _window_days(d: date) -> int:
-    return 62 if d.month >= 7 else 90
+def _window_days(d: date, country: str) -> int:
+    (a, b) = windows(country)[1 if d.month >= 5 else 0]
+    return (date(d.year, *b) - date(d.year, *a)).days + 1
 
 
 def _buyers(g) -> list:
@@ -281,7 +283,10 @@ def _trim(g, c):
 
 # ---------------------------------------------------------------------------------------------- the calendar
 def daily(g):
-    if not window_open(g.date):
+    countries = {c.country for c in g.w.clubs.values()}
+    share = {k: (SUMMER_SHARE if g.date.month >= 5 else 1 - SUMMER_SHARE) / _window_days(g.date, k)
+             * (LAST_DAY if window_end(g.date, k) == g.date else 1.0) for k in countries if window_open(g.date, k)}
+    if not share:
         return
     s = state(g)
     key = _window_key(g.date)
@@ -289,9 +294,8 @@ def daily(g):
         s["window"], s["budget"] = list(key), {}
         cut = g.date.toordinal() - REST_DAYS
         s["moved"] = {k: v for k, v in s["moved"].items() if date.fromisoformat(v).toordinal() >= cut}
-    share = (SUMMER_SHARE if key[1] == "summer" else 1 - SUMMER_SHARE) / _window_days(g.date)
-    clubs = _buyers(g)
+    clubs = [c for c in _buyers(g) if c.country in share]
     g.rng.shuffle(clubs)
     for c in clubs:
-        if g.rng.random() < rate(c.reputation) * share * 1.4:       # 1.4: not every attempt finds a player
+        if g.rng.random() < rate(c.reputation) * share[c.country] * 1.4:       # 1.4: not every attempt finds a player
             shop(g, c, s)

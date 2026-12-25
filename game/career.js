@@ -131,7 +131,7 @@ function unemployedView() {
   $("#date").textContent = S.date;
   const n = S.next;                        // the national team he still coaches
   $("#btn-next").textContent = n && n.date === S.date ? "Next match ▸" : "Wait a week ▸";
-  document.querySelectorAll("#tabs button").forEach(b => b.disabled = !["jobs", "inbox", "history", "trophies", "mycareer", "challenge"].includes(b.dataset.tab));
+  document.querySelectorAll("#tabs button").forEach(b => b.disabled = !["jobs", "inbox", "history", "trophies", "awards", "mycareer", "challenge"].includes(b.dataset.tab));
   updateMsgBadge(S.messages || 0);
   if (TAB === "inbox") { markTab("inbox"); return viewInbox(); }
   TAB = "jobs";

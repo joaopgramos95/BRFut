@@ -3,13 +3,49 @@ from __future__ import annotations
 
 from datetime import date
 
-WINDOWS = (((1, 1), (3, 31)), ((7, 1), (8, 31)))
+# Each country has its own two windows, as in 2026: Brazil (CBF) 5 Jan-3 Mar and 20 Jul-11 Sep, England 15 Jun-1 Sep, Italy and
+# France from 29 June, Germany until 31 August, the USA (MLS) 26 Jan-26 Mar and 13 Jul-2 Sep, Mexico 1 Jan-9 Feb and
+# 2 Jul-11 Sep, the Netherlands' winter until 3 February. For the others: the usual dates of countries that play from August
+# (WINDOWS_EUROPE) or over the calendar year (WINDOWS_YEAR). The buying club's country decides.
+WINDOWS_EUROPE = (((1, 1), (2, 2)), ((7, 1), (9, 1)))
+WINDOWS_YEAR = (((1, 5), (3, 20)), ((7, 5), (8, 31)))
+WINDOWS = {
+    "Brazil": (((1, 5), (3, 3)), ((7, 20), (9, 11))), "England": (((1, 1), (2, 2)), ((6, 15), (9, 1))),
+    "Spain": (((1, 1), (2, 2)), ((7, 1), (9, 1))), "Italy": (((1, 1), (2, 2)), ((6, 29), (9, 1))),
+    "Germany": (((1, 1), (2, 2)), ((7, 1), (8, 31))), "France": (((1, 1), (2, 2)), ((6, 29), (9, 1))),
+    "Netherlands": (((1, 1), (2, 3)), ((7, 1), (9, 1))), "Mexico": (((1, 1), (2, 9)), ((7, 2), (9, 11))),
+    "USA": (((1, 26), (3, 26)), ((7, 13), (9, 2))), "Canada": (((1, 26), (3, 26)), ((7, 13), (9, 2))),
+    "Argentina": (((1, 1), (2, 20)), ((7, 1), (8, 31))),
+    # summer 2026 (FIFA's calendar, by way of ESPN); the winter window as in most of Europe
+    "Portugal": (((1, 1), (2, 2)), ((7, 1), (9, 15))), "Turkey": (((1, 1), (2, 2)), ((6, 22), (9, 4))),
+}
+YEAR_COUNTRIES = {"Uruguay", "Chile", "Paraguay", "Peru", "Colombia", "Ecuador", "Bolivia", "Venezuela", "Japan", "South Korea", "China",
+                  "Norway", "Sweden", "Finland", "Iceland", "Ireland", "Republic of Ireland", "Estonia", "Latvia", "Lithuania", "Kazakhstan",
+                  "Belarus", "Georgia", "Faroe Islands"}
 SQUAD_MIN = 16          # a selling club will not drop below this many players
 SQUAD_MAX = 40
 
 
-def window_open(d: date) -> bool:
-    return any(date(d.year, *a) <= d <= date(d.year, *b) for a, b in WINDOWS)
+def windows(country: str | None) -> tuple:
+    return WINDOWS.get(country) or (WINDOWS_YEAR if country in YEAR_COUNTRIES else WINDOWS_EUROPE)
+
+
+def window_open(d: date, country: str | None = None) -> bool:
+    k = (d.month, d.day)
+    return any(a <= k <= b for a, b in windows(country))
+
+
+def window_end(d: date, country: str | None = None):
+    """The day the window open now closes, or None."""
+    k = (d.month, d.day)
+    return next((date(d.year, *b) for a, b in windows(country) if a <= k <= b), None)
+
+
+def window_text(country: str | None = None) -> str:
+    """"5 Jan–3 Mar and 20 Jul–11 Sep"."""
+    f = lambda x: date(2025, *x).strftime("%-d %b")
+    (a, b), (c, e) = windows(country)
+    return f"{f(a)}–{f(b)} and {f(c)}–{f(e)}"
 
 
 def asking_price(game, pid: str) -> float:
@@ -45,7 +81,7 @@ def move(game, pid: str, to_club: str, fee: float):
 
 
 def buy(game, pid: str, offer: float) -> str:
-    if not window_open(game.date):
+    if not window_open(game.date, game.w.clubs[game.user].country):
         return "The transfer window is closed."
     p = game.w.players[pid]
     seller = game.w.clubs[p.club_id]
@@ -67,7 +103,7 @@ def buy(game, pid: str, offer: float) -> str:
 
 def sell(game, pid: str) -> str:
     """Sell to the richest club in the same country that can afford the player and has room."""
-    if not window_open(game.date):
+    if not window_open(game.date, game.w.clubs[game.user].country):
         return "The transfer window is closed."
     p = game.w.players[pid]
     me = game.w.clubs[game.user]

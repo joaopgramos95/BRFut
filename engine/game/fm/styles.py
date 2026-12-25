@@ -155,13 +155,14 @@ def flair_skill(p) -> float:
 
 
 def team_metrics(on: list, slots: dict, condition: dict, style: str = None, familiarity: float = 0.8,
-                 team_morale: float = 50.0, boost: float = 1.0, memo: dict | None = None) -> dict:
+                 team_morale: float = 50.0, boost: float = 1.0, memo: dict | None = None, mind=None) -> dict:
     """on: [(player, role)], role a FIFA position or a line; condition: player id -> in-match condition factor.
 
     Line averages of attributes, times position fit, condition and (with a style) how well each player's profile
     suits the style (fm/stylefit.py, weighted by familiarity); a line short of players is scaled by
     sqrt(players present / players the formation puts there). memo: keeps what does not depend on the condition,
-    for the next call on the same match (engine.Match.run).
+    for the next call on the same match (engine.Match.run). mind(p, slot): his form on the day, his head and his role
+    (engine.Side.day), 1 for a player at his usual level.
     """
     from .positions import LINE, fit as pos_fit
     from .stylefit import bonus
@@ -184,7 +185,7 @@ def team_metrics(on: list, slots: dict, condition: dict, style: str = None, fami
                 pf, skill_factor(p.energy),                            # fm/energy.py
                 sharp_factor(sharp_of(p)),                             # fm/sharpness.py
                 morale_factor(getattr(p, "morale", 50.0), team_morale),    # fm/morale.py
-                1.0 + phi * bonus(p, style) / 100.0 if style else 1.0,
+                (1.0 + phi * bonus(p, style) / 100.0 if style else 1.0) * (mind(p, slot) if mind else 1.0),
                 [p.attrs.get(k, 40.0) for k in ATTRS] + [delivery_skill(p), aerial_skill(p), flair_skill(p)])
         pf, en, sh, mo, suits, values = known
         f = pf * condition.get(p.id, 1.0) * en * sh * mo * boost * suits   # boost: the underdog of a rivalry
@@ -231,10 +232,15 @@ POSS_SPREAD = 0.25   # possession stays within 50% ± 25 points
 POSS_SLOPE = 0.20    # share per unit of style/build-up difference near an even game (logistic: 0.25)
 
 
-def possession(ma: dict, mb: dict, sa: str, sb: str, fa: float, fb: float) -> float:
+def params_of(style) -> dict:
+    """A style's numbers: by its name, or already the numbers (a style with the tactics board's changes)."""
+    return STYLES[style] if isinstance(style, str) else style
+
+
+def possession(ma: dict, mb: dict, sa, sb, fa: float, fb: float) -> float:
     """Share of possession of side A."""
-    ta = STYLES[sa]["poss"] * (0.4 + 0.6 * fa)
-    tb = STYLES[sb]["poss"] * (0.4 + 0.6 * fb)
+    ta = params_of(sa)["poss"] * (0.4 + 0.6 * fa)
+    tb = params_of(sb)["poss"] * (0.4 + 0.6 * fb)
     z = 1.1 * (ta - tb) + 0.05 * (ma["build"] - mb["build"])
     # a bounded, slightly flatter version of the original logistic: real teams almost never
     # fall below about 25% of the ball, even against far stronger sides
@@ -253,10 +259,10 @@ def saturate(x: float) -> float:
     return s * math.tanh(x / s)
 
 
-def expected_goals(ma: dict, mb: dict, sa: str, sb: str, fa: float, fb: float, poss_a: float,
+def expected_goals(ma: dict, mb: dict, sa, sb, fa: float, fb: float, poss_a: float,
                    home: float = 1.0) -> float:
     """Expected goals of side A over 90 minutes against side B (both with given styles and familiarity)."""
-    A, B = STYLES[sa], STYLES[sb]
+    A, B = params_of(sa), params_of(sb)
     phi_a, phi_b = 0.4 + 0.6 * fa, 0.4 + 0.6 * fb
     att = .5 * ma["gen_attack"] + .5 * sum(w * ma[k] for k, w in A["attack"].items())
     dfn = .5 * mb["gen_defence"] + .5 * sum(w * mb[k] for k, w in B["defence"].items())
@@ -281,9 +287,12 @@ def expected_goals(ma: dict, mb: dict, sa: str, sb: str, fa: float, fb: float, p
         log_xg += phi_a * A["dribble"] * max(-0.15, min(0.15, 0.010 * (ma["flair"] - mb["block"])))
     # possession turned into chances
     log_xg += A["poss_gain"] * math.log(poss_a / 0.5)
+    if A.get("edge"):                              # what the tactics board looks for (fm/tactics.py)
+        from .tactics import edge
+        log_xg += phi_a * edge(A, ma, mb)
     return math.exp(log_xg) * home
 
 
 def fatigue_per_minute(style: str, stamina: float) -> float:
     """Loss of in-match condition per minute for a player with this stamina under this style."""
-    return 0.0012 * STYLES[style]["drain"] * max(0.15, 1.3 - stamina / 100.0)
+    return 0.0012 * params_of(style)["drain"] * max(0.15, 1.3 - stamina / 100.0)

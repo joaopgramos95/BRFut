@@ -39,7 +39,7 @@ BIG_EUROPE = {"England", "Spain", "Germany", "Italy", "France"}
 EUROPE_ASIA = {"Portugal", "Netherlands", "Belgium", "Turkey", "Scotland", "Switzerland", "Austria", "Greece",
                "Russia", "Ukraine", "Croatia", "Serbia", "Poland", "Czechia", "Denmark", "Norway", "Sweden", "Finland",
                "Hungary", "Slovakia", "Slovenia", "Japan", "South Korea", "China", "Saudi Arabia", "Qatar", "USA",
-               "Australia", "Canada", "Ireland", "Wales", "Bosnia", "Iran"}
+               "Australia", "Canada", "Ireland", "Wales", "Bosnia", "Iran", "Israel", "United Arab Emirates"}
 ELASTIC_ABOVE, ELASTIC_BELOW = 1.3, 0.5
 RENT_SHARE = 0.08
 
@@ -117,6 +117,49 @@ def coords(club_id: str):
         except (OSError, ValueError):
             _COORDS = {}
     return _COORDS.get(club_id) or _EXTRA_COORDS.get(club_id)
+
+
+_GROUPS = None
+
+
+def real_groups() -> dict:
+    """club id -> (league, group) of the divisions played by region, as in 2026-27 (data/fm/groups.json)."""
+    global _GROUPS
+    if _GROUPS is None:
+        import json
+        from pathlib import Path
+        try:
+            _GROUPS = {k: tuple(v) for k, v in json.loads((Path(__file__).resolve().parents[2] / "data" / "fm" / "groups.json").read_text()).items()}
+        except (OSError, ValueError):
+            _GROUPS = {}
+    return _GROUPS
+
+
+_PLACES = None
+
+
+def _places() -> dict:
+    global _PLACES
+    if _PLACES is None:
+        import json
+        from pathlib import Path
+        try:
+            _PLACES = {k: v for k, v in json.loads((Path(__file__).resolve().parents[2] / "data" / "scope" / "club_places.json").read_text()).items() if k[0] != "_"}
+        except (OSError, ValueError):
+            _PLACES = {}
+    return _PLACES
+
+
+def latitude(club_id: str, league: str = "") -> float:
+    """How far north the club is, to put it in a regional group (structure.regional_groups). A club without
+    coordinates counts as the middle of its real group, else as the middle of the country."""
+    here = coords(club_id) or _places().get(club_id)
+    lid, i = real_groups().get(club_id, (None, 0))
+    if here and not (league.startswith("POR") and here[1] < -12):           # (Madeira and the Azores play in the mainland's series)
+        return here[0]
+    middle = {"ITA-3": (45.4, 43.0, 40.8), "ENG-6": (53.4, 51.2), "POR-3": (41.0, 39.0), "POR-4": (41.5, 41.0, 39.9, 38.5)}
+    m = middle.get(league) or middle.get(lid) or (0.0,)
+    return m[i] if lid in middle and len(m) > i else sum(m) / len(m)
 
 
 def distance_km(a: str, b: str) -> Optional[float]:
@@ -206,6 +249,10 @@ def demand(game, comp, f) -> float:
         loyal = min(cap * fans.loyal_fill(game, home), fans.LOYAL_REACH * fans.demand_base(home))
         p = price_factor(price_of(game, f.home), suggested_price(game, f.home))
         d = max(d, loyal * min(1.0, p))     # dearer tickets keep some of them away too
+    if f.home == game.user:
+        from . import members
+        d = max(d, members.present(game))
+    d *= getattr(home, "site_k", 1.0)         # where a new ground was built
     return d
 
 
@@ -222,6 +269,10 @@ def after_home_match(game, comp, f, crowd: int):
     home = game.w.clubs[f.home]
     price = price_of(game, f.home)
     gross = crowd * price
+    if f.home == game.user:                   # season tickets and members have paid already (fm/members.py)
+        from . import members
+        gross = (crowd - members.unpaid(game, crowd)) * price
+    gross *= getattr(home, "box_k", 1.0)      # boxes and lounges of a new ground
     rent = 0.0
     w = getattr(home, "works", None)
     if w and w.get("venue"):
@@ -406,6 +457,10 @@ def start_expansion(game, club_id: str, seats: int, owner_id: str) -> str:
 def daily(game):
     """Works that are done today."""
     today = game.date.isoformat()
+    for c in game.w.clubs.values():
+        pr = getattr(c, "project", None)
+        if pr and today >= pr["end"]:
+            _open_ground(game, c, pr)
     for c in game.w.clubs.values():           # every club's: works go on after a manager leaves
         w = getattr(c, "works", None)
         if w and today >= w["end"]:
@@ -415,6 +470,93 @@ def daily(game):
                 from . import messages
                 messages.note(game, "club", f"The works are done: {c.stadium or 'the ground'} now holds {c.capacity:,}.",
                               subject="Stadium works finished")
+
+
+# ---------------------------------------------------------------- a new ground
+# Built on another site while the club goes on playing at the old one. A seat costs a quarter more than one added to the old
+# ground (land, access, everything around it), and it takes two to three and a half years. SITES: cost, crowd.
+SITES = {"old": ("Next to the old ground", 1.0, 1.0), "centre": ("In the city centre", 1.30, 1.06), "outskirts": ("On the outskirts", .85, .93)}
+BOXES = {"none": ("Plain", 1.0, 1.0), "some": ("Boxes and lounges", 1.12, 1.08), "many": ("Premium: boxes everywhere", 1.30, 1.16)}
+DOWN = .15                   # paid when the works begin; the rest month by month until they end
+NEW_SEAT, NEW_MIN, NEW_MAX = 1.25, 3000, 100_000
+
+
+def ground_quote(game, club_id: str, seats: int, site: str = "old", boxes: str = "none") -> dict:
+    c = game.w.clubs[club_id]
+    seats = max(NEW_MIN, min(NEW_MAX, int(round(float(seats or 0) / 500.0)) * 500))
+    s, b = SITES.get(site, SITES["old"]), BOXES.get(boxes, BOXES["none"])
+    cost = seats * cost_per_seat(game, club_id) * NEW_SEAT * (1 + .25 * min(1.0, seats / 60_000)) * s[1] * b[1]
+    months = int(round(max(20.0, min(42.0, 20 + seats / 2800.0))))
+    old = .10 * capacity_of(c) * cost_per_seat(game, club_id)
+    return {"seats": seats, "site": site, "boxes": boxes, "cost": round(cost, -4), "months": months, "down": round(DOWN * cost, -4),
+            "monthly": round((1 - DOWN) * cost / months, -3), "old": round(old, -4), "crowd": s[2], "gate": b[2]}
+
+
+def start_ground(game, seats, site: str, boxes: str, name: str, loan: float = 0, years: int = 15) -> str:
+    from . import budgets
+    c = game.w.clubs[game.user]
+    if getattr(c, "project", None):
+        return "A new ground is already being built."
+    if getattr(c, "works", None):
+        return "Finish the works on the old ground first."
+    if site not in SITES or boxes not in BOXES:
+        return "Pick a site."
+    q = ground_quote(game, c.id, seats, site, boxes)
+    if q["seats"] <= 1.05 * capacity_of(c) and boxes == "none" and site != "centre":
+        return "A new ground has to be better than the old one."
+    loan = max(0.0, min(q["cost"], float(loan or 0)))
+    if c.money + loan < q["down"]:
+        return f"You need {budgets._eur(q['down'])} to begin."
+    if c.money + loan + 1.2 * budgets.income(game) * q["months"] / 12.0 * .35 < q["cost"]:
+        return "The board will not sign this: the club cannot pay for it. Borrow more, or build smaller."
+    if loan:
+        r = budgets.borrow(game, loan, int(years or 15), "stadium")
+        if not r["ok"]:
+            return r["msg"]
+    c.money -= q["down"]
+    end = game.date + timedelta(days=int(q["months"] * 30.4))
+    name = " ".join(str(name or "").split())[:40] or f"New {c.stadium or c.name}"
+    c.project = {**q, "name": name, "start": game.date.isoformat(), "end": end.isoformat(), "left": q["cost"] - q["down"]}
+    from . import confidence, messages
+    confidence._move(confidence.state(game), "fans", 4.0)
+    messages.note(game, "club", f"Work begins on {name}: {q['seats']:,} seats, ready about {end.strftime('%b %Y')}. Until then we play where we always have.",
+                  subject="A new ground")
+    return ""
+
+
+def ground_monthly(game):
+    c = game.w.clubs[game.user]
+    pr = getattr(c, "project", None)
+    if pr and pr["left"] > 0:
+        x = min(pr["left"], pr["monthly"])
+        c.money -= x
+        pr["left"] -= x
+
+
+def _open_ground(game, c, pr):
+    old = c.stadium
+    c.money -= pr["left"] - pr["old"]
+    if getattr(c, "base_capacity", None) is None:
+        c.base_capacity = capacity_of(c)
+    c.capacity, c.stadium, c.project = pr["seats"], pr["name"], None
+    c.site_k, c.box_k = pr["crowd"], pr["gate"]
+    c.fan_mood = min(100.0, mood(c) + 15)
+    if isinstance(getattr(game, "pitches", None), dict):
+        game.pitches.pop(c.id, None)
+    if c.id == game.user:
+        from . import confidence, messages
+        confidence._move(confidence.state(game), "fans", 8.0)
+        confidence._move(confidence.state(game), "board", 5.0)
+        messages.note(game, "club", f"{c.stadium} opens its gates: {c.capacity:,} seats. Goodbye, {old or 'old ground'}.", subject=f"Welcome to {c.stadium}")
+
+
+def ground_json(game) -> dict:
+    from . import budgets
+    c = game.w.clubs[game.user]
+    lo = int(round(capacity_of(c) / 1000.0)) * 1000
+    return {"project": getattr(c, "project", None), "sites": [[k, *v] for k, v in SITES.items()], "boxes": [[k, *v] for k, v in BOXES.items()],
+            "suggest": max(5000, int(round(1.5 * lo / 500.0)) * 500), "min": NEW_MIN, "max": NEW_MAX, "years": list(budgets.LONG),
+            "bank": round(budgets.limit(game) * budgets.STADIUM_X), "works": bool(getattr(c, "works", None)), "money": round(c.money)}
 
 
 def plain_place(name):

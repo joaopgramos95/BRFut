@@ -19,7 +19,7 @@ async function home() {
   };
   const tile = (id, icon, title, sub) => `<button class="htile" id="${id}"><span class="hicon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[icon]}"/></svg></span><b>${title}</b><span class="muted small">${sub}</span></button>`;
   view.innerHTML = `<div class="home">
-    <div class="hero"><div class="overline">Football manager</div><h1><span>BR</span>Fut</h1><p>Manage over 1,600 clubs, men's and women's, from the Brazilian state leagues to the Champions League.</p></div>
+    <div class="hero"><div class="overline">Football manager</div><h1><span>BR</span>Fut</h1><p>Manage over 2,000 clubs, men's and women's, from the Brazilian state leagues to the Champions League.</p></div>
     <button type="button" id="h-download" aria-haspopup="dialog">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
       <span>Download</span>
@@ -66,7 +66,7 @@ I18N.add("Download BRFut", {pt:"Baixar BRFut", es:"Descargar BRFut"});
 I18N.add("Other Linux distributions", {pt:"Outras distribuições Linux", es:"Otras distribuciones Linux"});
 
 function showDownloads() {
-  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.3/BRFut-1.0.3-";
+  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.4/BRFut-1.0.4-";
   const link = (name, file) => `<a href="${base}${file}" target="_blank" rel="noopener noreferrer">
     <span>${name}</span><b data-raw>${file.split(".").pop().toUpperCase()} ↓</b></a>`;
   const box = document.createElement("dialog");
@@ -140,7 +140,7 @@ async function clubPicker(el, onPick, actionLabel, opts = {}) {
 }
 
 // New game: who is managing (each player names their own manager), the level of play, then the club.
-const WHO = [["men", "Men's football", "Over 1,400 clubs of the men's game. You can also let women's teams into these leagues, on the next screen."],
+const WHO = [["men", "Men's football", "Over 1,800 clubs of the men's game. You can also let women's teams into these leagues, on the next screen."],
   ["women", "Women's football", "A world of women's clubs only: NWSL, WSL and WSL2, Brasileirão Feminino, Liga F, Frauen-Bundesliga and nine more leagues, the Champions League, the Libertadores and the World Cup."]];
 const modeIcon = d => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const MODES = [
@@ -178,6 +178,8 @@ function newGameView(cur, step = 1, pick = {}) {
         ${hint("Cups that no longer exist, with the rules of their last edition (Copa Sul-Minas, Torneio Rio-São Paulo, Copa Mercosul, Copa CONMEBOL, Supercopa Libertadores, UEFA Cup Winners' Cup, UEFA Intertoto Cup, FIFA Confederations Cup), the EFL Trophy, and invented ones: a cup for the clubs of each big capital city and the State Champions Trophy. You choose which of them to play before every season.")}</label>`}
       <label class="ng-extras"><input type="checkbox" id="ng-free" ${pick.freestyle ? "checked" : ""}> <b>Freestyle mode</b>
         ${hint("The same game, with these changes in every match of the career: unlimited substitutions; rolling substitutions (a player who came off may go back on, as often as you like, and he gets his legs back on the bench; one sent off or injured may not); a side's 10th foul of each half gives the other side a shootout in the American style (a run at the keeper from 35 yards, five seconds to score; about 4 in 10 go in); and the assistant, when he makes the changes, rotates every minute as often as it helps, to bring on a player who plays the role better or to rest a tired one. Without it, you can still play single matches of the optional tournaments this way, on their pre-match screen.")}</label>
+      ${pick.women ? "" : `<label class="ng-extras"><input type="checkbox" id="ng-ffp" ${pick.fairPlay ? "checked" : ""}> <b>Financial fair play</b>
+        ${hint("In the leagues that have the rule, the squad may cost only a share of the club's income. The accounts are checked at the end of every season: a warning first, then fines and a ban on paying transfer fees. Without it you spend as you like, within the club's budgets.")}</label>`}
       ${pick.women ? "" : `<div class="ng-extras"><b>Fictional and legendary teams</b>
         ${hint("Clubs of films and TV (AFC Richmond, Tabajara FC, ...), the great club sides of history (Flamengo 1981, Milan 1989, ...) and the great national teams (every World Cup winner). They join the competitions of their country; their players never age and can be bought like anyone.")}
         <span class="muted small">${(pick.legends || []).length ? `${pick.legends.length} chosen` : "none"}</span> <button class="linkbtn" id="ng-leg">Choose…</button></div>
@@ -189,6 +191,7 @@ function newGameView(cur, step = 1, pick = {}) {
     $("#ng-back").onclick = () => newGameView(cur, 1, pick);
     if (!pick.women) $("#ng-extras").onchange = e => { pick.extras = e.target.checked; };
     $("#ng-free").onchange = e => { pick.freestyle = e.target.checked; };
+    if (!pick.women) $("#ng-ffp").onchange = e => { pick.fairPlay = e.target.checked; };
     if (!pick.women) { $("#ng-leg").onclick = () => newGameView(cur, "legends", pick); $("#ng-wom").onclick = () => newGameView(cur, "women", pick); }
     view.querySelectorAll(".ng-mode").forEach(b => b.onclick = () => newGameView(cur, 3, { ...pick, mode: b.dataset.m }));
     return;
@@ -200,14 +203,14 @@ function newGameView(cur, step = 1, pick = {}) {
   const nLeg = pick.women ? 0 : (pick.legends || []).length;
   const wIds = pick.women ? [] : (pick.womenClubs || []), wMine = (pick.womenData || []).flatMap(l => l.clubs).filter(c => wIds.includes(c.id));
   view.innerHTML = `<div class="card"><button class="linkbtn" id="ng-back">‹ Back</button><h2>New game</h2>
-    <p class="muted">${esc(pick.name)} · ${mode.title}${pick.women ? " · Women's football" : ""}${pick.extras && !pick.women ? " · optional tournaments" : ""}${pick.freestyle ? " · Freestyle" : ""}${nLeg ? ` · ${nLeg} fictional or legendary team${nLeg > 1 ? "s" : ""}` : ""}${wIds.length ? ` · ${wIds.length} women's team${wIds.length > 1 ? "s" : ""}` : ""}. Choose the club${pick.mode === "billionaire" ? " the new owners have bought" : pick.mode === "rags" ? " to rescue" : ""}. Seasons follow the calendar year, starting in 2027.</p>
+    <p class="muted">${esc(pick.name)} · ${mode.title}${pick.women ? " · Women's football" : ""}${pick.extras && !pick.women ? " · optional tournaments" : ""}${pick.freestyle ? " · Freestyle" : ""}${pick.fairPlay && !pick.women ? " · financial fair play" : ""}${nLeg ? ` · ${nLeg} fictional or legendary team${nLeg > 1 ? "s" : ""}` : ""}${wIds.length ? ` · ${wIds.length} women's team${wIds.length > 1 ? "s" : ""}` : ""}. Choose the club${pick.mode === "billionaire" ? " the new owners have bought" : pick.mode === "rags" ? " to rescue" : ""}. Seasons follow the calendar year, starting in 2027.</p>
     ${wMine.length ? `<div class="lg-mine"><span class="muted small">Manage one of the women's teams you added:</span> ${wMine.map(c => `<button class="chip wm-pick" data-id="${esc(c.id)}">${c.badge ? `<img class="crest" src="${c.badge}" alt="">` : ""} ${esc(c.name)}</button>`).join(" ")}</div>` : ""}
     ${mine.length && !pick.women ? `<div class="lg-mine"><span class="muted small">Manage one of the teams you added:</span> ${mine.map(x => `<button class="chip lg-pick" data-k="${esc(x.key)}">${flagImg(x.flag)} ${esc(x.name)}</button>`).join(" ")}</div>` : ""}
     <div id="picker"></div></div>`;
   $("#ng-back").onclick = () => newGameView(cur, 2, pick);
   const start = c => confirmBox(cur, `${esc(pick.name)} takes charge of ${esc(c.name)}${pick.mode === "realism" ? "" : ` (${mode.title})`}?`, () =>
     busy("Setting up the world…", async () => {
-      const r = await api("/api/new", { club: c.id, name: pick.name, mode: pick.mode, extras: !!pick.extras, freestyle: !!pick.freestyle, legends: pick.legends || [], women: !!pick.women, womenClubs: wIds });
+      const r = await api("/api/new", { club: c.id, name: pick.name, mode: pick.mode, extras: !!pick.extras, freestyle: !!pick.freestyle, fair_play: !!pick.fairPlay && !pick.women, legends: pick.legends || [], women: !!pick.women, womenClubs: wIds });
       if (r && r.error) throw new Error(r.error);
       const used = JSON.parse(localStorage.getItem("brfut-managers") || "[]").filter(n => n !== pick.name);
       localStorage.setItem("brfut-managers", JSON.stringify([pick.name, ...used].slice(0, 6)));
@@ -320,9 +323,9 @@ async function editClub(id) {
           <label>Stadium <input data-c="stadium" value="${esc(E.stadium || "")}"></label>
           <label>Capacity <input data-c="capacity" type="number" min="0" value="${E.capacity ?? ""}"></label>
           <label>Club colours <input type="color" data-col="0" value="${E.colors[0]}"> <input type="color" data-col="1" value="${E.colors[1]}"></label></div>
-        <div><h3>Kits</h3><div class="row">${kitNames.map(n => `<button class="${n === curKit ? "primary" : ""}" data-k="${n}">${n}</button>`).join("")}</div>
+        <div><h3>Kits</h3><div class="row" data-ctx="kit">${kitNames.map(n => `<button class="${n === curKit ? "primary" : ""}" data-k="${n}">${n}</button>`).join("")}</div>
           <div class="kitwrap" style="margin-top:8px"><div><div id="ed-kit">${renderKit(k, kitOpts())}</div>
-            <div class="kit-side"><button class="${back ? "" : "on"}" data-side="0">Front</button><button class="${back ? "on" : ""}" data-side="1">Back</button></div></div>
+            <div class="kit-side" data-ctx="kit"><button class="${back ? "" : "on"}" data-side="0">Front</button><button class="${back ? "on" : ""}" data-side="1">Back</button></div></div>
           <div class="kitform">${Object.entries(KF).map(([f, l]) => `<label>${l} <input type="color" data-f="${f}" value="${k[f]}"></label>`).join("")}
             <label>Pattern <select data-f="pattern">${patterns.map(p => patternOption(p, k.pattern)).join("")}</select></label>
             ${emblemSelect(k)}</div></div>${logoPanelHtml(logos.concat(emblemLogo(k)))}</div>

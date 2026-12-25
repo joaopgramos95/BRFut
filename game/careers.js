@@ -32,7 +32,7 @@ function careerPage(d) {
     <h4>Season by season</h4>
     <div class="cr-scroll"><table class="mtable cr-table cr-seasons">${crHead("<th>Year</th><th>Club</th>", `<th class="num" title="Average rating">${ic("star")}</th>`)}
       ${d.seasons.map(s => s.unknown ? crGap(s) : `<tr><td><b>${s.year}</b></td><td>${crClub(s.club, d.names)}${s.loan ? ' <span class="chip">loan</span>' : ""}
-        ${s.titles.map(t => `<div class="cr-won small">${ic("trophy")} <span>${esc(t)}</span></div>`).join("")}</td>${crCells(s)}<td class="num">${s.rating ? s.rating.toFixed(2) : '<span class="muted">–</span>'}</td></tr>`).join("")}
+        ${s.titles.map(t => `<div class="cr-won small">${ic("trophy")} <span>${esc(t)}</span></div>`).join("")}${awardsIn(d.awards, s.year, s.club)}</td>${crCells(s)}<td class="num">${s.rating ? s.rating.toFixed(2) : '<span class="muted">–</span>'}</td></tr>`).join("")}
       ${d.before.map(s => s.unknown ? crGap(s)
         : `<tr><td><b>${crYears(s)}</b></td><td>${crClub(s.club, d.names, s.name)}${s.youth ? crYouth : s.second ? crSecond : ""}${s.loan ? ' <span class="chip">loan</span>' : ""}</td>${crCells(s)}<td class="num"><span class="muted">–</span></td></tr>`).join("")}</table></div>
     ${d.before.some(s => !s.unknown) ? `<p class="muted small">${d.before.some(s => s.ogol) ? "The years before 2027 come from ogol.com.br: matches, goals and assists in all competitions, and no titles. A + means that part of the number is not known."
@@ -59,10 +59,11 @@ function cardTabs(ov, id, first) {
     ov.querySelectorAll(".pc-tabs button").forEach(b => b.classList.toggle("on", b.dataset.pct === tab));
     ov.querySelectorAll(".pc-page").forEach(x => x.hidden = x.dataset.page !== tab);
     if (tab === "attributes") return;
+    if (tab === "person") return personPage(ov.querySelector('.pc-page[data-page="person"]'), id, ov);
     const box = ov.querySelector(`.pc-page[data-page="${tab}"]`);
     if (!data) { box.innerHTML = '<p class="muted">Loading…</p>'; data = await api("/api/player/career?id=" + encodeURIComponent(id)); }
     if (data.error) return void (box.innerHTML = '<p class="muted">No official matches yet.</p>');
-    box.innerHTML = tab === "career" ? careerPage(data) : careerTitles(data.titles, data.names);
+    box.innerHTML = tab === "career" ? careerPage(data) : (data.awards && data.awards.length ? `<h4>Individual prizes</h4>${awardShelf(data.awards)}<h4>Titles</h4>` : "") + careerTitles(data.titles, data.names);
   };
   ov.querySelectorAll(".pc-tabs button").forEach(b => b.onclick = () => show(b.dataset.pct));
   ov.addEventListener("click", ev => { if (ev.target.closest(".cr-club[data-club], [data-mgr]")) ov.remove(); });

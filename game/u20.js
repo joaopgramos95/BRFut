@@ -6,7 +6,7 @@ let U20_SUB = "side";
 async function viewU20(sub, comp) {
   if (sub) U20_SUB = sub;
   const d = await api("/api/u20");
-  const tabs = [["side", "Side"], ["lineup", "Line-up"], ["matches", "Matches"], ["tables", "Tables"], ["honours", "Trophies"]];
+  const tabs = [["side", "Side"], ["lineup", "Line-up"], ["matches", "Matches"], ["tables", "Tables"], ["nations", "National teams"], ["reserves", "Reserves"], ["honours", "Trophies"]];
   view.innerHTML = `<div class="card u20-head"><div class="row" style="justify-content:space-between;align-items:center">
       <h3 style="margin:0">${d.club.badge ? `<img class="crest" src="${d.club.badge}" alt="">` : ""}${esc(d.club.name)} U20</h3>
       <span class="muted small">U20 coach <b>${esc(d.coach)}</b> · academy ${d.academy} of ${d.academy_max}</span></div>
@@ -17,6 +17,8 @@ async function viewU20(sub, comp) {
   if (U20_SUB === "lineup") { LU_U20 = true; LU_NAT = false; LU_HOST = body; await viewLineup(); return; }
   if (U20_SUB === "matches") return u20Matches(body, d);
   if (U20_SUB === "tables") return viewTables(comp, null, body);
+  if (U20_SUB === "nations") return u20Nations(body);
+  if (U20_SUB === "reserves") return u20Reserves(body);
   if (U20_SUB === "honours") return u20Honours(body);
   u20Side(body, d);
 }

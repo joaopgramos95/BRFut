@@ -192,7 +192,9 @@ def monthly(g):
     without a match, 1.4 for a regular: three full matches), form (1 + 1.5 x (average rating - median), within
     0.6..1.6, weighed by playing time); a regular in great form may grow past his potential, which follows."""
     from .u20 import U20_MEDIAN
+    from . import staff
     for c in g.w.clubs.values():
+        k = 1 + .07 * staff.edge(g, "youth") if c.id == g.user else 1.0      # the youth coach (fm/staff.py)
         for j in getattr(c, "academy", None) or ():
             mins, apps, rs = j.pop("m_mins", 0), j.pop("m_apps", 0), j.pop("m_rs", 0.0)
             j.pop("mins", None)
@@ -203,7 +205,7 @@ def monthly(g):
             room = j["potential"] - j["rating"]
             room_f = min(1.0, max(0.0, room) / 4 + over)
             if room_f > 0:
-                pts = MONTHLY_GROWTH * (0.5 + j["seed"]) * (0.6 + 0.8 * share) * form * room_f
+                pts = k * MONTHLY_GROWTH * (0.5 + j["seed"]) * (0.6 + 0.8 * share) * form * room_f
                 j["rating"] = round(j["rating"] + (pts if over else min(pts, room)), 2)
                 if j["rating"] > j["potential"]:
                     j["potential"] = round(j["rating"], 1)

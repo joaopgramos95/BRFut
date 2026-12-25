@@ -13,7 +13,8 @@ from ..positions import LINE, ORDER, alts, detail, fit as pos_fit
 from ..styles import STYLES
 from .. import stylefit
 
-EV_KEEP = ("goal", "yellow", "red", "injury", "sub", "pens", "penmiss", "somiss", "chance")
+EV_KEEP = ("goal", "yellow", "red", "injury", "sub", "pens", "penmiss", "somiss", "chance",
+           "nogoal", "var", "appeal", "challenge")
 
 
 def short(name: str) -> str:
@@ -428,7 +429,15 @@ def side_json(g, m, i) -> dict:
     return {"club": club_brief(g, s.club, _young(g)), "formation": t.formation, "style": t.style, "marking": getattr(t, "marking", 50),
             "on": on, "bench": bench,
             "off": off, "subs_left": s.subs_left, "goals": s.goals, "pos": getattr(s, "pos", None),
-            "rolling": bool(getattr(s, "rolling", False)), "fouls_half": _half_fouls(m, i)}
+            "rolling": bool(getattr(s, "rolling", False)), "fouls_half": _half_fouls(m, i),
+            "board": getattr(t, "board", None) or {}, "challenge": challenge_left(m, i)}
+
+
+def challenge_left(m, i):
+    """Freestyle: has the side still its challenge for this half?"""
+    if not getattr(m, "freestyle", False):
+        return None
+    return i not in (getattr(m, "used_calls", {}).get(min(m.half, 3)) or [])
 
 
 def _half_fouls(m, i):
@@ -446,7 +455,7 @@ def live_json(g, full: bool = True, lite: bool = False) -> dict:
         return {"live": False}
     um = lv["games"][lv["user"]]["m"]
     clock = {"phase": lv.get("phase", "1H"), "progress": progress(um), "label": um.label if um.tick else 0,
-             "pen": pen_info(g, lv["games"][lv["user"]])}
+             "pen": pen_info(g, lv["games"][lv["user"]]), "call": call_info(g, lv["games"][lv["user"]])}
     if lite:
         out = {"live": True, "minute": lv["minute"], "user": lv["user"], **clock,
                "scores": [[x["m"].sides[0].goals, x["m"].sides[1].goals, _last_event(x["m"], x["f"])]
@@ -542,6 +551,16 @@ def pen_info(g, x):
                     "skill": round(skill(p))} for p, r in on]}
 
 
+def call_info(g, x):
+    """Freestyle: a referee's decision the user may challenge, and what he sees on the screen."""
+    m = x["m"]
+    c = getattr(m, "pending_call", None)
+    if not c or getattr(m, "pending_pen", None):
+        return None
+    from ..engine import call_hint
+    return {"kind": c["kind"], "name": c["name"], "label": c["label"], "hint": call_hint(c["seen"]), "half": min(m.half, 3)}
+
+
 def progress(m) -> float:
     """Share of the match played, added time included (for the clock bar)."""
     total = 90 + (m.added[0] if m.added[0] is not None else 5) + (m.added[1] if m.added[1] is not None else 7)
@@ -597,6 +616,7 @@ def game_detail(g, k: int) -> dict:
             "stats": {"possession": round(100 * m.poss_sum / n) if m.tick else 50,
                       "shots": list(m.shots), "on_target": list(m.on_target),
                       "xg": [round(v, 1) for v in m.xg_total], "fouls": list(m.fouls), "corners": list(m.corners)},
+            "var": bool(getattr(m, "var", False)), "weather": getattr(m, "weather", None),
             "label": m.label, "phase": m.phase, "added": list(m.added),
             "shootout": shootout_info(g, x) if mine is not None else {"needed": False},
             "sides": [side_json(g, m, 0), side_json(g, m, 1)]}
@@ -626,7 +646,8 @@ def live_action(g, path: str, body: dict) -> str:
             m.set_marking(i, body["marking"])
             return ""
         t = Tactic(body.get("formation") if body.get("formation") in FORMATIONS else cur.formation,
-                   body.get("style") if body.get("style") in STYLES else cur.style, getattr(cur, "marking", 50))
+                   body.get("style") if body.get("style") in STYLES else cur.style, getattr(cur, "marking", 50),
+                   getattr(cur, "board", None))
         team = m.sides[i].club
         fam = g.w.clubs[team].familiarity.get(t.style, 0.5) if team in g.w.clubs else 0.75
         m.set_tactic(i, t, fam)
@@ -642,6 +663,19 @@ def live_action(g, path: str, body: dict) -> str:
     if path == "/api/live/penalty":
         if getattr(m, "pending_pen", None) and m.pending_pen["side"] == i:
             m.take_penalty(body.get("player"))
+        return ""
+    if path == "/api/live/challenge":
+        c = getattr(m, "pending_call", None)
+        if c and c["side"] == i:
+            m.answer_call(bool(body.get("challenge")))
+        return ""
+    if path == "/api/live/board":                       # the tactics board during the match (fm/tactics.py)
+        from .. import tactics as TB
+        from dataclasses import replace
+        t = m.sides[i].lineup.tactic
+        m.sides[i].lineup.tactic = replace(t, board=TB.clean(body.get("board"), {p.id for p, _ in m.sides[i].lineup.starters} | {p.id for p in m.sides[i].lineup.bench}) or None)
+        m._style_params()
+        m.dirty = True
         return ""
     if path == "/api/live/roles":
         m.set_roles(i, {k: v for k, v in (body.get("roles") or {}).items() if v in ORDER},

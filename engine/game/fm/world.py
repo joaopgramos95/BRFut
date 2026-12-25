@@ -13,6 +13,7 @@ from typing import Optional
 
 from . import attributes, faces, kits, ratings
 from . import women as _women
+from .gcpause import paused
 from .model import Club, Player, position_group
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -76,6 +77,7 @@ def _badge(manifest: dict, key: str, crests: dict) -> Optional[str]:
     return None
 
 
+@paused()
 def load(ledger: Path = LEDGER, women: bool = False) -> World:
     """The men's world, or with women=True the women's one (fm/women.py: load)."""
     w = World()
@@ -151,6 +153,8 @@ def load(ledger: Path = LEDGER, women: bool = False) -> World:
         rating, source = ratings.known_rating(row)
         if rating is None and women and row.get("rating"):       # scripts/women_ledger.py: from her club's level
             rating, source = float(row["rating"]), "estimated"
+        if rating is None and not women:                        # scripts/add_leagues.py: Football Manager's
+            rating, source = ratings.fm_rating(row), "fm"
         if rating is None:
             rating, source = ratings.model_rating(row), "model"
         if rating is None:
@@ -199,6 +203,9 @@ def load(ledger: Path = LEDGER, women: bool = False) -> World:
         top = sorted((w.players[p].rating for p in c.player_ids), reverse=True)[:16]
         c.reputation = sum(top) / len(top) if top else 35.0
         c.money = round(ratings.wage_from_rating(c.reputation) * 30, -3)
+    for rid, pid in reserves.parents(w).items():            # a reserve side without a crest of its own wears its club's
+        if not w.clubs[rid].badge:
+            w.clubs[rid].badge = w.clubs[pid].badge
     from . import editor            # the user's club-editor changes (data/edits/clubs.json)
     editor.apply(w)
     return w
@@ -242,7 +249,8 @@ def stadium_data() -> dict:
                 continue
             cur = out.setdefault(r["club_id"], {})
             if r.get("ground"):
-                name = re.split(r"<br\s*/?>|\{\{|\(", r["ground"])[0]
+                name = re.sub(r"\{\{ill\|([^|}]*)[^}]*(\}\}|$)", r"\1", r["ground"])      # {{ill|its name|language|title there}}
+                name = re.split(r"<br\s*/?>|\{\{|\(", name)[0]
                 name = re.sub(r"<[^>]+>|\[\[|\]\]", "", name).strip(" ,;")
                 if name:
                     cur["name"] = name

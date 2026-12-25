@@ -7,10 +7,11 @@ import re
 import unicodedata
 
 SUFFIX = re.compile(r"^(.*?)\s*(?:\(B\)|\bB|\bII|\bCastilla|\bAtl[eè]tic|\bFortuna|\bU-?2[123]|\bSub-?2[123])$")
+PREFIX = re.compile(r"^Jong (.+)$")          # the Netherlands: Jong Ajax, Jong PSV
 STOP = {"fc", "cf", "sc", "cd", "ac", "rc", "ud", "sd", "de", "del", "club", "clube", "futebol", "football", "cp", "tsg",
         "vfb", "vfl", "sv", "fk", "sk", "1899", "1893"}
-VERSION = 2           # bump when the rule changes: saves keep the cached pairing
-MANUAL = {"/equipe/athletic-bilbao/5216": "ESPN:93"}   # reserve id -> parent id, for names the rule cannot pair
+VERSION = 3           # bump when the rule changes: saves keep the cached pairing
+MANUAL = {"/equipe/athletic-bilbao/5216": "ESPN:93", "FS:rqn271Ga": "ESPN:110"}   # reserve id -> parent id, for names the rule cannot pair
 
 
 def _toks(s: str) -> set:
@@ -28,7 +29,7 @@ def parents(w) -> dict:
         by_country.setdefault(c.country, []).append(c)
     out = {}
     for c in w.clubs.values():
-        m = SUFFIX.match(c.name.strip())
+        m = SUFFIX.match(c.name.strip()) or PREFIX.match(c.name.strip())
         if not m or not m.group(1).strip():
             continue
         base = _toks(m.group(1))
@@ -55,10 +56,16 @@ def top_flight(w, comp_id: str) -> bool:
 def _twins(w) -> list:
     """Players of a reserve side who are the same real person as one of its A team's (same name and age, both from
     the starting data): the ledger once gave three B teams their A squad, and some clubs list a player in both."""
+    pairs = parents(w)
+    wanted, squads = set(pairs) | set(pairs.values()), {}        # club id -> its players of the starting data ("club#12")
+    for p in w.players.values():
+        club, _, n = p.id.rpartition("#")
+        if club in wanted and n.isdecimal():
+            squads.setdefault(club, []).append(p)
     out = []
-    for res, parent in parents(w).items():
-        orig = {(p.name, p.age) for p in w.players.values() if re.match(rf"^{re.escape(parent)}#\d+$", p.id)}
-        out += [p for p in w.players.values() if re.match(rf"^{re.escape(res)}#\d+$", p.id) and (p.name, p.age) in orig]
+    for res, parent in pairs.items():
+        orig = {(p.name, p.age) for p in squads.get(parent, ())}
+        out += [p for p in squads.get(res, ()) if (p.name, p.age) in orig]
     return out
 
 

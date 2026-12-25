@@ -31,7 +31,7 @@ async function viewSponsors() {
   const contract = slot => {
     const k = active.find(k => k.slot === slot);
     if (!k) return `<button class="vacancy" data-open="${slot}"><b>${esc(d.labels[slot])}</b>Compare offers ↓</button>`;
-    return `<details class="deal"><summary>${partnerMark(k.partner,k.logo_url)}
+    return `<details class="deal"><summary>${partnerMark(k.partner,logoVersionUrl(c.kits.home,k.partner,k.logo_url))}
       <span><small>${esc(d.labels[slot])}</small><b>${esc(k.partner)}</b></span>
       <span class="deal-amount"><b>${eur(k.annual)}</b><small>${duration(k)} · ${k.years} season${k.years === 1 ? "" : "s"}${kitTag(k)}</small></span>
       <span class="chevron" aria-hidden="true"></span></summary>
@@ -91,7 +91,7 @@ async function viewSponsors() {
     </div>
     ${free.length ? `<section class="opportunities">
       <div class="sector-search"><label for="sector-pick">Look for sponsors in</label>
-        <select id="sector-pick">${(d.sectors || []).map(x => `<option value="${esc(x.sector)}" ${x.blocked || !x.companies && x.sector !== "local businesses" ? "disabled" : ""}${x.sector === d.offers_sector ? " selected" : ""}>${esc(capFirst(x.sector))} · ${x.blocked ? esc(x.blocked) + " is on the shirt" : x.companies ? x.companies + (x.companies === 1 ? " company" : " companies") : x.sector === "local businesses" ? "small local firms" : "none at your exposure"}</option>`).join("")}</select>
+        <select id="sector-pick">${(d.sectors || []).map(x => `<option value="${esc(x.sector)}" ${!x.companies && x.sector !== "local businesses" ? "disabled" : ""}${x.sector === d.offers_sector ? " selected" : ""}>${esc(capFirst(x.sector))} · ${x.companies ? x.companies + (x.companies === 1 ? " company" : " companies") : x.sector === "local businesses" ? "small local firms" : "none at your exposure"}</option>`).join("")}</select>
         <button id="sector-go">Get offers</button>
         <span class="muted small" id="sector-note"></span></div>
       <div class="archive-head"><h2>Offers${d.offers_sector ? ` · ${esc(capFirst(d.offers_sector))}` : ""}</h2>
@@ -158,7 +158,7 @@ async function viewSponsors() {
         : pick.value === "local businesses" ? "Offers for every free spot from the country's own businesses."
         : "Offers for every free spot from this category. Only one company of a category can be on the shirt.";
     };
-    if (!d.offers_sector) pick.value = (d.sectors || []).find(x => !x.blocked && x.companies)?.sector || pick.value;
+    if (!d.offers_sector) pick.value = (d.sectors || []).find(x => x.companies)?.sector || pick.value;
     pick.onchange = note; note();
     $("#sector-go").onclick = () => request("search", {sector: pick.value});
   }

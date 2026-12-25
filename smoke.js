@@ -54,6 +54,14 @@
   const history = await api('/api/player/career?id='+encodeURIComponent(players[0].id))
   if(!catalogue.challenges.length || history.id!==players[0].id) throw Error('Career or challenges missing')
   console.log('Challenges, shirts, career',catalogue.challenges.length,players.length,history.id)
+  const camp = await api('/api/camp')
+  const prizes = await api('/api/awards')
+  if(camp.days.length!==7 || !prizes.years.length || typeof P2D==='undefined') throw Error('Missing new screens')
+  for(const lang of ['pt','es','en']){
+    I18N.set(lang)
+    if(I18N.t('Monday')!==({pt:'Segunda-feira',es:'Lunes',en:'Monday'})[lang]) throw Error('Weekday translation')
+  }
+  console.log('Verified training, prizes, 2D view and language switching')
   const answer=window.prompt('Save name','career')
   el('dialog input').value='Smoke'
   el('dialog button.primary').click()

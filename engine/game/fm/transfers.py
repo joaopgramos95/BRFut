@@ -14,7 +14,7 @@ import hashlib
 from datetime import date, timedelta
 
 from . import academy, ratings, women
-from .market import SQUAD_MAX, SQUAD_MIN, window_open
+from .market import SQUAD_MAX, SQUAD_MIN, window_open, window_text
 
 PATIENCE = 4            # rounds a club or a player will sit through before walking away
 BLOCK_DAYS = 21         # after talks break down
@@ -105,6 +105,9 @@ def asking_price(g, pid: str, buyer: str | None = None, key: bool | None = None)
         r = rivalry.rating(g.w, buyer, p.club_id)
         if r >= 5:
             ask *= 1.0 + 0.03 * r
+        if g.user in (buyer, p.club_id):
+            from . import partners
+            ask *= partners.price_factor(g, p, buyer)
     return max(25_000.0 * women.scale(g), round(ask, -3))
 
 
@@ -123,7 +126,15 @@ def wage_demand(g, p, club_id: str, renew: bool = False) -> float:
     return round(base, -3)
 
 
+def my_window(g) -> bool:
+    return bool(g.user) and window_open(g.date, g.w.clubs[g.user].country)
+
+
 def refusal(g, p, club_id: str, loan: bool = False) -> str | None:
+    if club_id == g.user:
+        from . import room
+        if room.relations(g).get(p.id, 50) < 15:
+            return f"{p.name} has worked with you before, and will not do it again."
     d = gap(g, p, club_id)
     if d > (20 if loan else 14) and (p.age or 26) < 32:
         return f"{p.name} is not interested in joining a club at {g.w.clubs[club_id].name}'s level."
@@ -193,6 +204,9 @@ def transfer(g, pid: str, to: str, fee: float, wage: float | None = None, until:
     """A permanent move (also a free signing when the player has no club)."""
     p = g.w.players[pid]
     src = p.club_id
+    from . import budgets, clauses
+    clauses.on_transfer(g, p, src, to, fee)
+    p.clauses, p.squad_role = None, ""
     if src:
         _left(g, src, pid)
         g.w.clubs[src].money += fee
@@ -205,6 +219,7 @@ def transfer(g, pid: str, to: str, fee: float, wage: float | None = None, until:
     _drop_offers(g, pid)
     g.deals.pop(pid, None)
     _log(g, p, src, to, fee, kind)
+    budgets.on_move(g, p, src, to, fee, kind)
     if g.user in (src, to) or fee >= 30e6:
         from . import messages
         if src:
@@ -251,12 +266,18 @@ def end_loan(g, p, buy: bool | None = None):
             buy = False
     p.loan = None
     if buy:
+        from . import budgets, clauses
+        clauses.on_transfer(g, p, parent, borrower, L["option"])
+        p.clauses, p.squad_role = None, p.squad_role if borrower == g.user else ""
         _left(g, borrower, p.id)
         g.w.clubs[borrower].money -= L["option"]
         g.w.clubs[parent].money += L["option"]
         _joined(g, borrower, p.id)
         p.contract_until = max(p.contract_until, until_for(g, wanted_years(p)))
         _log(g, p, parent, borrower, L["option"], "loan → transfer")
+        budgets.on_move(g, p, parent, borrower, L["option"], "loan → transfer")
+        if borrower == g.user:
+            budgets.spent(g, L["option"])
         if g.user in (parent, borrower):
             from . import messages
             messages.note(g, "transfers", f"{g.w.clubs[borrower].name} make {p.name}'s loan permanent "
@@ -367,7 +388,7 @@ def recall(g, pid: str) -> str:
 def options_for(g, pid: str) -> dict:
     """Which deals are possible for a player right now, and why not if none."""
     p = g.w.players[pid]
-    win = window_open(g.date)
+    win = my_window(g)
     if p.retired:
         return {"kinds": [], "why": f"{p.name} has retired."}
     if p.club_id == g.user:
@@ -388,7 +409,7 @@ def options_for(g, pid: str) -> dict:
         kinds += ["buy", "loan"]
     if p.contract_until <= g.year and g.date.month >= 7:
         kinds.append("pre")
-    why = None if kinds else "The transfer window is closed (open 1 Jan–31 Mar and 1 Jul–31 Aug)."
+    why = None if kinds else f"The transfer window is closed (open {window_text(g.w.clubs[g.user].country)})."
     return {"kinds": kinds, "why": why}
 
 
@@ -406,6 +427,9 @@ def open_talks(g, pid: str, kind: str) -> dict:
     if kind in ("buy", "loan"):
         d["stage"] = "club"
         d["ask"] = round(asking_price(g, pid) * _noise(f"ask|{pid}|{g.date}", 0.97, 1.08), -3)
+        from . import clauses
+        if kind == "buy" and clauses.release_of(g, p):
+            d["clause"] = clauses.release_of(g, p)
     else:
         d["stage"] = "player"
     if kind != "loan":
@@ -427,7 +451,23 @@ def _say(d, who, text):
     d["rounds"].append({"who": who, "text": text})
 
 
-def offer_fee(g, pid: str, fee: float) -> dict:
+def pay_clause(g, pid: str) -> dict:
+    """The user pays the release clause: his club has no say."""
+    from . import budgets
+    d = g.deals.get(pid)
+    if not d or d["kind"] != "buy" or d["stage"] != "club" or not d.get("clause"):
+        return {"error": "There is no release clause to pay."}
+    p, fee = g.w.players[pid], d["clause"]
+    if fee > budgets.transfer_left(g):
+        return {"error": f"You need {eur(fee)} in the transfer budget; there is {eur(budgets.transfer_left(g))}."}
+    d["fee"], d["stage"], d["extras"], d["by_clause"] = fee, "player", {}, True
+    d["expires"] = (g.date + timedelta(DEAL_DAYS)).isoformat()
+    _say(d, "you", f"You will pay his release clause, {eur(fee)}.")
+    _say(d, "club", f"{g.w.clubs[p.club_id].name} have no say in it. Now agree personal terms with {p.name}.")
+    return d
+
+
+def offer_fee(g, pid: str, fee: float, extras: dict | None = None) -> dict:
     d = g.deals.get(pid)
     if not d or d["kind"] != "buy" or d["stage"] != "club":
         return {"error": "There are no fee talks for this player."}
@@ -435,17 +475,31 @@ def offer_fee(g, pid: str, fee: float) -> dict:
     seller = g.w.clubs[p.club_id]
     me = g.w.clubs[g.user]
     fee = round(float(fee), -3)
-    _say(d, "you", f"You offer {eur(fee)}.")
-    if fee > me.money:
+    from . import budgets, clauses
+    x = clauses.clean_deal(g, extras, value(p), set(me.player_ids), set())
+    if x.get("later", 0) > fee:
+        x["later"] = fee
+    _say(d, "you", f"You offer {eur(fee)}" + (f" ({clauses.text_of(g, x)})." if x else "."))
+    now, left = fee - x.get("later", 0.0), budgets.transfer_left(g)
+    if now > me.money:
         _say(d, "club", f"{seller.name} doubt you can pay: you have {eur(me.money)}.")
+        return d
+    if now > left:
+        _say(d, "club", f"Your board stops you: there is {eur(left)} in the transfer budget (Office › Money).")
+        return d
+    trouble = clauses.swap_trouble(g, x, seller)
+    if trouble:
+        _say(d, "club", trouble)
         return d
     if len(seller.player_ids) <= SQUAD_MIN:
         _say(d, "club", f"{seller.name} will not sell: their squad is too short.")
         d["stage"] = "off"
         return d
     ask = d["ask"]
+    cash, fee = fee, clauses.worth_to_seller(g, p, fee, x, g.user, seller) if x else fee      # from here: the whole offer
     if fee >= ask:
-        d["fee"], d["stage"] = fee, "player"
+        fee = cash
+        d["fee"], d["stage"], d["extras"] = fee, "player", x
         d["expires"] = (g.date + timedelta(DEAL_DAYS)).isoformat()
         _say(d, "club", f"{seller.name} accept {eur(fee)}. Now agree personal terms with {p.name}.")
         return d
@@ -458,6 +512,15 @@ def offer_fee(g, pid: str, fee: float) -> dict:
         _say(d, "club", f"Not enough. {seller.name} would take {eur(ask)}.")
     else:
         _say(d, "club", f"That is far too low. {seller.name} value him at around {eur(ask)}.")
+    if x:
+        _say(d, "club", f"They count your whole offer as {eur(fee)}.")
+    d["alt"] = None
+    if (p.age or 26) <= 24 and not x.get("sell_on"):          # a talent: they would rather share in his future
+        y = dict(x, sell_on=20)
+        less = clauses.worth_to_seller(g, p, cash, y, g.user, seller) - clauses.worth_to_seller(g, p, cash, x, g.user, seller)
+        want = round(max(0.0, ask - (fee - cash) - less) * 1.01, -3)
+        d["alt"] = {"fee": want, "sell_on": 20}
+        _say(d, "club", f"Or {eur(want)} and 20% of his next transfer.")
     return d
 
 
@@ -493,6 +556,9 @@ def offer_loan(g, pid: str, until: str, share: float, fee: float, option=None, o
         _say(d, "club", f"You cannot afford that fee: you have {eur(me.money)}.")
         return d
     need = loan_terms_needed(g, p)
+    from . import partners
+    if partners.lends(g, club.id) and not need["key"]:         # a bigger partner: no fee, half the wage at most
+        need["share"], need["fee"] = min(need["share"], 0.5), 0.0
     ask = d["ask"]
     if need["short"]:
         _say(d, "club", f"{club.name} cannot spare anyone: their squad is too short.")
@@ -525,7 +591,7 @@ def offer_loan(g, pid: str, until: str, share: float, fee: float, option=None, o
         if len(me.player_ids) >= SQUAD_MAX:
             _say(d, "club", f"Terms agreed, but your squad is full ({SQUAD_MAX}). Free a place and offer again.")
             return d
-        if not window_open(g.date):
+        if not my_window(g):
             _say(d, "club", "Terms agreed, but the transfer window is closed: the loan cannot be registered now.")
             d["stage"] = "off"
             return d
@@ -541,7 +607,7 @@ def offer_loan(g, pid: str, until: str, share: float, fee: float, option=None, o
     return d
 
 
-def offer_terms(g, pid: str, wage: float, until: int) -> dict:
+def offer_terms(g, pid: str, wage: float, until: int, extras: dict | None = None) -> dict:
     d = g.deals.get(pid)
     if not d or d["stage"] != "player":
         return {"error": "There are no contract talks with this player."}
@@ -552,12 +618,30 @@ def offer_terms(g, pid: str, wage: float, until: int) -> dict:
         return {"error": f"Offer between 1 and {MAX_YEARS} seasons."}
     if d["kind"] == "renew" and until < p.contract_until:
         return {"error": f"His contract already runs until {p.contract_until}."}
-    _say(d, "you", f"You offer {eur(wage)} a year until {until}.")
+    from . import budgets, clauses, room
+    x = clauses.clean_terms(g, extras, value(p))
+    say = clauses.terms_text(g, x)
+    _say(d, "you", f"You offer {eur(wage)} a year until {until}" + (f" ({say})." if say else "."))
+    trouble = clauses.role_trouble(g, p, x)
+    if trouble:
+        _say(d, "player", trouble)
+        return d
+    more = wage - (p.wage if d["kind"] == "renew" else 0.0)
+    gone = sum(g.w.players[q].wage for q in (d.get("extras") or {}).get("swap", ()) if q in g.w.players)
+    if more > 0 and more - gone > max(0.0, budgets.wage_left(g)) + 1:
+        _say(d, "club", f"Your board stops you: the wage budget has room for {eur(max(0.0, budgets.wage_left(g)) + gone)} more a year "
+                        "(Office › Money).")
+        return d
+    if x.get("signing", 0.0) > max(0.0, g.w.clubs[g.user].money - d.get("fee", 0.0)):
+        _say(d, "club", "There is no money for that signing-on fee.")
+        return d
     want_y = wanted_years(p)
-    demand = d["demand"] * (1 + 0.06 * max(0, abs(years - want_y) - 1))
+    demand = d["demand"] * (1 + 0.06 * max(0, abs(years - want_y) - 1)) * clauses.demand_factor(g, p, x, d["kind"] == "renew")
     demand = round(demand, -3)
+    cash, wage = wage, clauses.worth_to_player(g, p, wage, years, x)          # from here: the whole offer
     if wage >= demand:
-        msg = _complete(g, d, wage, until)
+        wage = cash
+        msg = _complete(g, d, wage, until, x)
         _say(d, "player", msg)
         return d
     d["patience"] -= 1 if wage >= 0.65 * demand else 2
@@ -568,41 +652,55 @@ def offer_terms(g, pid: str, wage: float, until: int) -> dict:
     if wage >= 0.8 * demand:
         counter = round(demand - 0.2 * (demand - wage), -3)
         d["demand"] *= counter / demand          # he comes down a little each round
-        _say(d, "player", f"{p.name} asks for {eur(counter)} a year.{pref}")
+        ask_wage = max(0.0, round(counter - (wage - cash), -3))
+        _say(d, "player", f"{p.name} asks for {eur(ask_wage)} a year.{pref}")
     else:
         _say(d, "player", f"{p.name} is unimpressed: he expects about {eur(demand)} a year.{pref}")
+    if not x.get("role") and d["kind"] != "renew":
+        _say(d, "player", f"He would also like to know his place: {room.ROLES[clauses.expects(g, p)][0]} is how he sees himself.")
     return d
 
 
-def _complete(g, d, wage: float, until: int) -> str:
+def _complete(g, d, wage: float, until: int, x: dict | None = None) -> str:
+    from . import budgets, clauses
+    x = x or {}
     p = g.w.players[d["pid"]]
     me = g.w.clubs[g.user]
     kind = d["kind"]
     if kind == "renew":
         p.wage, p.contract_until = wage, until
+        clauses.signed(g, p, x, True)
         d["stage"] = "done"
         g.news.append(f"{g.date}: {p.name} signs a new contract until {until} ({eur(wage)} a year).")
         return f"Agreed: {p.name} stays until {until} on {eur(wage)} a year."
     if kind == "pre":
-        g.precontracts[p.id] = {"wage": wage, "until": until, "from": p.club_id, "to": g.user}
+        g.precontracts[p.id] = {"wage": wage, "until": until, "from": p.club_id, "to": g.user, "x": x}
         d["stage"] = "done"
         g.news.append(f"{g.date}: {p.name} agrees to join {me.name} on a free transfer on 1 January.")
         return f"Agreed: {p.name} joins you for free when his contract ends on 31 December."
     if len(me.player_ids) >= SQUAD_MAX:
         return f"Terms agreed, but your squad is full ({SQUAD_MAX}). Free a place and offer again."
     if kind == "buy":
-        if not window_open(g.date):
+        if not my_window(g):
             d["stage"] = "off"
             return "The window closed before the deal was done."
-        fee = d["fee"]
-        if fee > me.money:
+        fee, ex = d["fee"], d.get("extras") or {}
+        if fee - ex.get("later", 0.0) > me.money:
             return f"Terms agreed, but you no longer have {eur(fee)}."
         if len(g.w.clubs[p.club_id].player_ids) <= SQUAD_MIN:
             d["stage"] = "off"
             return "His club can no longer spare him."
-        transfer(g, p.id, g.user, fee, wage, until)
+        trouble = clauses.swap_trouble(g, ex, g.w.clubs[p.club_id])
+        if trouble or any(g.w.players[q].club_id != g.user for q in ex.get("swap", ())):
+            d["stage"] = "off"
+            return trouble or "One of those players cannot be part of the deal."
+        src = p.club_id
+        transfer(g, p.id, g.user, fee, wage, until, kind="release clause" if d.get("by_clause") else "transfer")
+        budgets.spent(g, fee - ex.get("later", 0.0))
+        clauses.settle(g, p, src, g.user, fee, ex)
     else:   # free agent
         transfer(g, p.id, g.user, 0.0, wage, until, kind="free")
+    clauses.signed(g, p, x, False)
     d["stage"] = "done"
     from . import confidence
     confidence.player_signed(g, p)
@@ -627,7 +725,7 @@ def set_listing(g, pid: str, mode: str, price: float = 0.0) -> str:
         return f"{p.name} is no longer listed."
     if mode == "sale":
         return f"{p.name} is on the transfer list at {eur(p.list_price)}. Bids will come under Offers."
-    if not window_open(g.date):
+    if not my_window(g):
         return f"{p.name} is available for loan. Clubs can ask for him when the window opens."
     before = sum(1 for o in g.inbox if o["pid"] == pid and o["kind"] == "loan")
     for _ in range(g.rng.randint(1, 3)):          # clubs answer at once
@@ -644,7 +742,7 @@ def _clubs_for(g, p, lo: float, hi: float, money: float = 0.0) -> list:
     for c in g.w.clubs.values():
         if c.id == g.user or is_nat(c.id) or len(c.player_ids) >= 34 or c.money < money:
             continue
-        if lo <= c.reputation - p.rating <= hi:
+        if lo <= c.reputation - p.rating <= hi and window_open(g.date, c.country):
             out.append(c)
     return out
 
@@ -672,7 +770,11 @@ def _new_bid(g, p, listed: bool):
         return
     if fee < 10_000 * women.scale(g):
         return
-    g.inbox.append({"id": g.uid(), "kind": "bid", "pid": p.id, "club": c.id, "fee": fee, "max": top, "round": 0,
+    from . import clauses
+    x = clauses.bid_extras(g, p, c, fee, top)
+    if x:
+        fee, top = x.pop("fee"), x.pop("top")
+    g.inbox.append({"id": g.uid(), "kind": "bid", "pid": p.id, "club": c.id, "fee": fee, "max": top, "round": 0, "extras": x,
                     "expires": (g.date + timedelta(OFFER_DAYS)).isoformat(), "date": g.date.isoformat()})
 
 
@@ -693,7 +795,7 @@ def _new_loan_offer(g, p):
                     "expires": (g.date + timedelta(OFFER_DAYS)).isoformat(), "date": g.date.isoformat()})
 
 
-def answer(g, oid: str, action: str, amount: float | None = None) -> str:
+def answer(g, oid: str, action: str, amount: float | None = None, extras: dict | None = None, loan_only: bool = False) -> str:
     o = next((x for x in g.inbox if x["id"] == oid), None)
     if not o:
         return "That offer is no longer there."
@@ -701,6 +803,9 @@ def answer(g, oid: str, action: str, amount: float | None = None) -> str:
     club = g.w.clubs.get(o.get("club"))
     if action == "reject":
         g.inbox.remove(o)
+        if o["kind"] == "bid" and club:
+            from . import room
+            room.bid_rejected(g, p, club, o["fee"])
         return f"You turn down {club.name if club else 'the offer'}."
     if o["kind"] == "option":
         g.inbox.remove(o)
@@ -711,7 +816,7 @@ def answer(g, oid: str, action: str, amount: float | None = None) -> str:
             end_loan(g, p, buy=True)
             return f"{p.name} is now yours for good."
         return "OK"
-    if not window_open(g.date):
+    if not window_open(g.date, club.country if club else None):
         g.inbox.remove(o)
         return "The window has closed."
     if p.club_id != g.user:
@@ -721,11 +826,21 @@ def answer(g, oid: str, action: str, amount: float | None = None) -> str:
         return f"You cannot go below {SQUAD_MIN} players."
     if o["kind"] == "bid":
         if action == "counter":
-            want = round(float(amount or 0), -3)
-            if want <= o["max"]:
-                o["fee"] = want
+            want = cash = round(float(amount or 0), -3)
+            from . import clauses
+            if extras is not None:                      # what you ask for besides the money (nothing: a plain fee)
+                x = clauses.clean_deal(g, extras, value(p), set(club.player_ids), set())
+                trouble = clauses.swap_wanted(g, x, club)
+                if trouble:
+                    return trouble
+            else:
+                x = o.get("extras") or {}
+            want = clauses.cost_to_buyer(g, p, cash, x, club)
+            top = clauses.cost_to_buyer(g, p, o["max"], o.get("extras") or {}, club)
+            if want <= top and cash - x.get("later", 0.0) <= max(0.0, club.money):
+                o["fee"], o["extras"] = cash, x
                 action = "accept"
-            elif want <= o["max"] * 1.15 and o["round"] < 2:
+            elif want <= top * 1.15 and o["round"] < 2:
                 o["fee"], o["round"] = o["max"], o["round"] + 1
                 o["expires"] = (g.date + timedelta(OFFER_DAYS)).isoformat()
                 return f"{club.name} come back with {eur(o['max'])}: their final offer."
@@ -733,11 +848,28 @@ def answer(g, oid: str, action: str, amount: float | None = None) -> str:
                 g.inbox.remove(o)
                 return f"{club.name} walk away."
         if action == "accept":
+            from . import clauses, confidence
+            x = o.get("extras") or {}
+            if x.get("swap") and (clauses.swap_wanted(g, x, club) or len(g.w.clubs[g.user].player_ids) - 1 + len(x["swap"]) > SQUAD_MAX):
+                g.inbox.remove(o)
+                return "One of the players in the exchange is no longer free to come."
             transfer(g, p.id, club.id, o["fee"], kind="sale")
-            from . import confidence
+            clauses.settle(g, p, g.user, club.id, o["fee"], x)
             confidence.player_sold(g, p)
             return f"Sold: {p.name} to {club.name} for {eur(o['fee'])}."
     if o["kind"] == "loan":
+        if action == "counter" and loan_only and o.get("option"):
+            # a loan and nothing more: most clubs drop the option, those who meant to buy him mind more
+            if g.rng.random() < (0.45 if o["obligation"] else 0.75) - 0.25 * o["round"]:
+                o["option"], o["obligation"] = None, False
+                if amount is None or float(amount) <= o["share"] + 1e-9:
+                    action = "accept"
+            elif o["round"] < 1 and g.rng.random() < 0.6:
+                o["round"] += 1
+                return f"{club.name} insist: without {'the obligation' if o['obligation'] else 'the option'} to buy they are not interested. The offer stands."
+            else:
+                g.inbox.remove(o)
+                return f"{club.name} wanted him for good, and withdraw."
         if action == "counter":
             want = max(0.0, min(1.0, float(amount or 0)))
             if want <= o["max_share"]:
@@ -781,7 +913,16 @@ def daily(g):
               and (end - g.date).days <= 30 and not any(o["pid"] == p.id and o["kind"] == "option" for o in g.inbox)):
             g.inbox.append({"id": g.uid(), "kind": "option", "pid": p.id, "club": p.loan["from"],
                             "fee": p.loan["option"], "expires": end.isoformat(), "date": today})
-    if not g.user or not window_open(g.date):
+    from . import clauses
+    clauses.daily(g)
+    if not g.user:
+        return
+    offers(g)
+
+
+def offers(g, k: float = 1.0):
+    """Clubs ask for the user's players (a day's worth; k: how much busier than an ordinary day, fm/deadline.py)."""
+    if not any(window_open(g.date, c) for c in {c.country for c in g.w.clubs.values()}):
         return
     for p in g.w.squad(g.user):
         if p.loan:
@@ -789,7 +930,7 @@ def daily(g):
         mine = sum(1 for o in g.inbox if o["pid"] == p.id)
         if mine >= 3:
             continue
-        r = g.rng.random()
+        r = g.rng.random() / k
         if p.listed == "sale" and r < 0.12:
             _new_bid(g, p, True)
         elif p.listed == "loan" and r < 0.12:
@@ -832,6 +973,10 @@ def season_end(g):
                 _left(g, src, p.id)
             _joined(g, dest, p.id)
             p.wage, p.contract_until, p.listed = t["wage"], t["until"], ""
+            p.clauses, p.squad_role = None, ""
+            if dest == g.user:
+                from . import clauses
+                clauses.signed(g, p, t.get("x") or {}, False)
             _log(g, p, src, dest, 0.0, "pre-contract")
             from . import messages
             messages.note(g, "transfers", f"{p.name} arrives on a free transfer.", subject=f"Signed: {p.name}")
@@ -875,7 +1020,8 @@ def contract_json(g, p) -> dict:
             "listed": p.listed, "list_price": p.list_price, "value": value(p),
             "loan": None if not L else {"from": L["from"], "from_name": g.w.clubs[L["from"]].name, "until": L["until"],
                                         "share": L["share"], "option": L.get("option"), "obligation": L.get("obligation")},
-            "release_cost": release_cost(g, p) if p.club_id == g.user and not L else None}
+            "release_cost": release_cost(g, p) if p.club_id == g.user and not L else None,
+            "clauses": __import__("fm.clauses", fromlist=["to_json"]).to_json(g, p)}
 
 
 def deal_json(g, d: dict) -> dict:
@@ -886,6 +1032,15 @@ def deal_json(g, d: dict) -> dict:
     out["mood"] = {"club": d["club_patience"], "player": d["patience"]}
     out["wants_until"] = until_for(g, wanted_years(p))
     out["current_wage"] = p.wage
+    from . import budgets, clauses, room
+    if d["stage"] in ("club", "player"):
+        out["budget"] = {"transfer": round(budgets.transfer_left(g)), "wages": round(budgets.wage_left(g) + (p.wage if d["kind"] == "renew" else 0))}
+        out["expects"] = clauses.expects(g, p)
+        out["roles"] = [[k, v[0], v[2]] for k, v in room.ROLES.items()]
+        out["value"] = round(value(p))
+        mine = [q for q in g.w.squad(g.user) if q.id != p.id and not q.loan]
+        out["swappable"] = [{"id": q.id, "name": q.name, "pos": q.position, "age": q.age, "rating": round(q.rating), "value": round(value(q))}
+                            for q in sorted(mine, key=lambda q: -value(q))] if d["kind"] == "buy" and d["stage"] == "club" else []
     if d["kind"] == "loan":
         out["ends"] = [x.isoformat() for x in loan_ends(g)]
     return out

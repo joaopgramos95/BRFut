@@ -1,4 +1,4 @@
-BRFut 1.0.3 adds new career challenges, a club and player creator, shirt number changes, player career histories, updated club honours and title celebrations with fireworks.
+BRFut 1.0.4 includes the latest leagues, individual prizes, 2D match view, training planner and club management screens. This release improves layouts on phones and desktops and corrects English, Brazilian Portuguese and Spanish labels.
 
 [Match recording credits](https://github.com/joaopgramos95/BRFut/blob/main/game/sounds/CREDITS.txt)
 

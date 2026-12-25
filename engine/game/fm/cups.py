@@ -56,11 +56,11 @@ GAME_SPAN = ((2, 1), (12, 5))                           # where the game puts th
 CUPS = {
     # ---------------------------------------------------------------- England
     # FA Cup 2026-27: League One and Two enter the first round proper (with the 32 qualifiers: here the National
-    # League), the Premier League and Championship the third. Open draw, the first club drawn at home. Since
+    # League and eight clubs of its North and South divisions), the Premier League and Championship the third. Open draw, the first club drawn at home. Since
     # 2025-26 no replays: extra time, then penalties. Semi-finals and final at Wembley. Winner: Europa League.
     "ENG-FAC": dict(name="FA Cup", country="England", season=EU, et=True, host="draw", draw="open",
                     cont=("EUROPA", "ENG-1"), rounds=[
-        R("First round", "11-07", enter=["ENG-3", "ENG-4", "ENG-5"]),
+        R("First round", "11-07", enter=["ENG-3", "ENG-4", "ENG-5", "ENG-6[:8]"]),
         R("Second round", "12-05"),
         R("Third round", "01-09", enter=["ENG-1", "ENG-2"]),
         R("Fourth round", "02-13"),
@@ -126,7 +126,7 @@ CUPS = {
     # semi-finals and the final (Rome) with extra time. Winner: Europa League.
     "ITA-CI": dict(name="Coppa Italia", country="Italy", season=EU, et=False, host="higher", draw="seeded",
                    cont=("EUROPA", "ITA-1"), rounds=[
-        R("Preliminary round", "08-08", enter=["ITA-2"]),
+        R("Preliminary round", "08-08", enter=["ITA-2", "ITA-3[:4]"]),
         R("First round", "08-15", enter=["ITA-1", "ITA-2[:16]"]),
         R("Second round", "09-23"),
         R("Round of 16", "12-02", enter=["ITA-1[:8]"]),
@@ -139,7 +139,7 @@ CUPS = {
     # before the final: a draw goes straight to penalties. Final at the Stade de France. Winner: Europa League.
     "FRA-CDF": dict(name="Coupe de France", country="France", season=EU, et=False, host="lower2", draw="open",
                     cont=("EUROPA", "FRA-1"), rounds=[
-        R("Seventh round", "11-14", enter=["FRA-2"]),
+        R("Seventh round", "11-14", enter=["FRA-2", "FRA-3"]),
         R("Eighth round", "11-28"),
         R("Round of 64", "12-19", enter=["FRA-1"]),
         R("Round of 32", "01-09"),
@@ -154,6 +154,7 @@ CUPS = {
     # League.
     "POR-TP": dict(name="Taça de Portugal", country="Portugal", season=EU, et=True, host="lower", draw="open",
                    cont=("EUROPA", "POR-1"), rounds=[
+        R("First round", "09-05", enter=["POR-4", "POR-3"]),
         R("Second round", "09-19", enter=["POR-2"]),
         R("Third round", "10-17", enter=["POR-1"]),
         R("Fourth round", "11-21", enter=["POR-1/CONT", "POR-1/HOLDER"]),
@@ -174,7 +175,7 @@ CUPS = {
     # extra time (one more substitution), penalties. Final at De Kuip. Winner: Europa League.
     "NED-KNVB": dict(name="KNVB Cup", country="Netherlands", season=EU, et=True, host="draw", draw="open",
                      cont=("EUROPA", "NED-1"), rounds=[
-        R("First round", "10-28", enter=["NED-1"]),
+        R("First round", "10-28", enter=["NED-1", "NED-2"]),
         R("Second round", "12-16", enter=["NED-1/CONT"]),
         R("Round of 16", "01-13"),
         R("Quarter-finals", "02-03"),
@@ -231,7 +232,7 @@ CUPS = {
     # ground. Winner: Europa League.
     "TUR-CUP": dict(name="Turkish Cup", country="Turkey", season=EU, et=True, host="draw", draw="pots",
                     cont=("EUROPA", "TUR-1"), rounds=[
-        R("Third round", "10-28", enter=["TUR-1"]),
+        R("Third round", "10-28", enter=["TUR-1", "TUR-2"]),
         R("Fourth round", "12-02", enter=["TUR-1/PROMOTED", "TUR-1[:4]"]),
         R("Fifth round", "12-23", enter=["TUR-1/CONT", "TUR-1/HOLDER"]),
         R("Round of 16", "01-13"),
@@ -297,7 +298,7 @@ CUPS = {
     "CHI-CUP": dict(name="Copa Chile", country="Chile", season=CAL, et=False, host="higher", draw="pots",
                     cont=("LIBERTADORES", "CHI-1"), group_seed=True,
                     groups=dict(size=4, legs=2, days=("06-19", "08-26"), real_groups=8, real_extra=0,
-                                enter=["CHI-1"]),
+                                enter=["CHI-1", "CHI-2"]),
                     rounds=[
         R("Round of 16", "09-23", legs=2, when2="10-07"),
         R("Quarter-finals", "10-28", legs=2, when2="11-18", draw="open"),
@@ -305,13 +306,13 @@ CUPS = {
         R("Final", "12-13", neutral=True, draw="open")]),
     # ---------------------------------------------------------------- Colombia
     # Copa Colombia 2026: the Primera A clubs outside last season's final stages (with Primera B clubs) in groups,
-    # two at home and two away, the top two through; the eight that reached the final stages meet Primera B clubs
+    # two at home and two away, the top two through (here with the best four of Primera B, in groups of four); the eight that reached the final stages meet Primera B clubs
     # in two legs (here: straight to the round of 16); then two-legged rounds, a level tie straight to penalties
     # (the 2026 round of 16 and quarter-finals were cut to one match after the earthquake). Winner: Sudamericana.
     "COL-CUP": dict(name="Copa Colombia", country="Colombia", season=CAL, et=False, host="higher", draw="pots",
                     cont=("SUDAMERICANA", "COL-1"),
-                    groups=dict(size=3, legs=2, days=("05-06", "05-29"), real_groups=4, real_extra=0,
-                                enter=["COL-1"]),
+                    groups=dict(size=4, legs=2, days=("05-06", "05-29"), real_groups=4, real_extra=0,
+                                enter=["COL-1", "COL-2[:4]"]),
                     rounds=[
         R("Round of 16", "09-02", legs=2, when2="09-09", enter=["COL-1[:8]"]),
         R("Quarter-finals", "10-14", legs=2, when2="10-21", draw="open"),
@@ -523,6 +524,49 @@ CUPS = {
         R("Quarter-finals", "08-12", legs=2, when2="08-26"),
         R("Semi-finals", "10-07", legs=2, when2="10-21"),
         R("Final", "11-25", neutral=True)]),
+    # ---------------------------------------------------------------- leagues added 2026-12-25
+    # Outlines as known to the developer, like the block above; dates are approximate.
+    # Kup Srbije: the SuperLiga from the round of 32; one match, straight to penalties; final in May.
+    "SRB-CUP": dict(name="Serbian Cup", country="Serbia", season=EU, et=False, host="draw", draw="open", rounds=[
+        R("Round of 32", "10-28", enter=["SRB-1"]),
+        R("Round of 16", "12-02"),
+        R("Quarter-finals", "03-17"),
+        R("Semi-finals", "04-21"),
+        R("Final", "05-20", neutral=True)]),
+    # Magyar Kupa: the NB I from the round of 64; one match, extra time; two-legged semi-finals; final at the Puskás Aréna.
+    "HUN-CUP": dict(name="Magyar Kupa", country="Hungary", season=EU, et=True, host="lower", draw="open", rounds=[
+        R("Round of 32", "10-28", enter=["HUN-1"]),
+        R("Round of 16", "02-10"),
+        R("Quarter-finals", "03-03"),
+        R("Semi-finals", "04-01", legs=2, when2="04-22"),
+        R("Final", "05-14", neutral=True)]),
+    # Suomen Cup: the Veikkausliiga clubs in the later rounds; one match; final in September.
+    "FIN-CUP": dict(name="Finnish Cup", country="Finland", season=EU, et=True, host="lower", draw="open", rounds=[
+        R("Fifth round", "10-07", enter=["FIN-1"]),
+        R("Round of 16", "12-02"),
+        R("Quarter-finals", "02-24"),
+        R("Semi-finals", "04-14"),
+        R("Final", "05-22", neutral=True)]),
+    # Israel State Cup: the Premier League clubs from the round of 32; one match; final in May.
+    "ISR-CUP": dict(name="Israel State Cup", country="Israel", season=EU, et=True, host="draw", draw="open", rounds=[
+        R("Round of 32", "12-23", enter=["ISR-1"]),
+        R("Round of 16", "01-13"),
+        R("Quarter-finals", "02-24"),
+        R("Semi-finals", "04-21"),
+        R("Final", "05-26", neutral=True)]),
+    # UAE President's Cup: the Pro League from the round of 16; one match; final at a neutral ground.
+    "UAE-PC": dict(name="UAE President's Cup", country="United Arab Emirates", season=EU, et=True, host="draw", draw="open",
+                   rounds=[
+        R("Round of 16", "12-16", enter=["UAE-1"]),
+        R("Quarter-finals", "02-03"),
+        R("Semi-finals", "03-17"),
+        R("Final", "05-15", neutral=True)]),
+    # Amir Cup of Qatar: the Stars League from the round of 16; one match; final at a neutral ground in May.
+    "QAT-AC": dict(name="Amir Cup", country="Qatar", season=EU, et=True, host="draw", draw="open", rounds=[
+        R("Round of 16", "02-24", enter=["QAT-1"]),
+        R("Quarter-finals", "03-17"),
+        R("Semi-finals", "04-21"),
+        R("Final", "05-15", neutral=True)]),
 }
 
 # The women's national cups (fm/women.py), with the clubs of the leagues the game has: one match a round, an open draw,
@@ -627,6 +671,10 @@ def pick_days(targets: list[tuple[date, bool]], year: int, exclude, busy=frozens
             first = max(lo, target)
             days = [first + timedelta(k) for k in range(max(1, (hard_end - first).days + 1))]
             free = [d for d in days if d not in exclude]
+            if not free:                 # a break until the end (a June final before the Confederations Cup): before it
+                back = [target - timedelta(k) for k in range(1, max(1, (target - lo).days + 1))]
+                free = [d for d in back if d not in exclude and d not in busy and d.weekday() in prefs][:1] or \
+                    [d for d in back if d not in exclude][:1]
             best = (None, next((d for d in free if d.weekday() in prefs and d not in busy), None)
                     or next((d for d in free if d.weekday() in prefs), None) or (free or [first])[0])
         out.append(best[1])

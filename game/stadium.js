@@ -34,6 +34,7 @@ async function viewStadium(msg) {
   </div></div>
   <div class="card" id="st-rent" style="margin-top:16px" hidden></div>
   <div class="card" style="margin-top:16px"><h3>Recent home gates</h3><table class="tight"><tr><th>Date</th><th>Opponent</th><th></th><th>Crowd</th><th>Price</th><th>Gate</th></tr>${log || "<tr><td colspan=6 class='muted'>No home match yet at this ground.</td></tr>"}</table></div>`;
+  view.insertAdjacentHTML("beforeend", '<div id="st-ground" style="margin-top:16px"></div>'); groundCards($("#st-ground"));
   const setMsg = t => { $("#st-msg").textContent = t; };
   $("#st-set").onclick = async () => { const r = await api("/api/stadium/price", { price: +$("#st-price").value }); if (!r.ok) return setMsg(r.msg); viewStadium("Price set."); };
   $("#st-sug").onclick = async () => { await api("/api/stadium/price", { price: null }); viewStadium("Back to the suggested price."); };

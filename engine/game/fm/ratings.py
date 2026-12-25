@@ -3,9 +3,11 @@
 Order of preference:
   1. EA FC27 overall (the base the user chose);
   2. eFootball overall, shifted by -1 (on the 86 players rated by both, eFootball runs about one point higher);
-  3. the *model* rating (docs/RATINGS.md): club strength fitted to real results, players spread around it;
+  3. Football Manager 27, for the leagues added on 2026-12-25 (scripts/add_leagues.py: his ability there put on the EA
+     scale, or an estimate from his club's level there; data/fm/ratings.json);
+  4. the *model* rating (docs/RATINGS.md): club strength fitted to real results, players spread around it;
      read from data/model/player_ratings.json, built by analysis/club_strength.py + analysis/player_ratings.py;
-  4. a *provisional* placeholder, only when the model file is missing or has no entry for the player.
+  5. a *provisional* placeholder, only when the model file is missing or has no entry for the player.
 
 The placeholder is not an extrapolation model: that model is still to be decided. It is a stand-in so that
 unrated squads can play, and every player carrying it has rating_source == "provisional". It is the median EA
@@ -32,12 +34,13 @@ def _num(x) -> Optional[float]:
 
 
 _MODEL = None
+_FM = None
 
 
 def restart_model():
     """A new world is about to be read: every model rating is there to be handed out again."""
-    global _MODEL
-    _MODEL = None
+    global _MODEL, _FM
+    _MODEL = _FM = None
 
 
 def model_rating(row: dict) -> Optional[float]:
@@ -48,6 +51,17 @@ def model_rating(row: dict) -> Optional[float]:
         fn = os.path.join(os.path.dirname(__file__), "..", "..", "data", "model", "player_ratings.json")
         _MODEL = json.load(open(fn))["clubs"] if os.path.exists(fn) else {}
     lst = _MODEL.get(row.get("club_key"), {}).get(row.get("player"))
+    return lst.pop(0) if lst else None
+
+
+def fm_rating(row: dict) -> Optional[float]:
+    """Rating from Football Manager's figures (data/fm/ratings.json); namesakes in one club in file order."""
+    global _FM
+    if _FM is None:
+        import json, os
+        fn = os.path.join(os.path.dirname(__file__), "..", "..", "data", "fm", "ratings.json")
+        _FM = json.load(open(fn))["clubs"] if os.path.exists(fn) else {}
+    lst = _FM.get(row.get("club_key"), {}).get(row.get("player"))
     return lst.pop(0) if lst else None
 
 

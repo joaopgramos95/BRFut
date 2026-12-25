@@ -13,11 +13,13 @@ import csv
 import re
 import unicodedata
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import Path
 
 STRONG = ("ogol_id", "espn_id", "ss_id", "fs_player")
 
 
+@lru_cache(maxsize=None)
 def _nm(s: str) -> str:
     s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
     return re.sub(r"\s+", " ", re.sub(r"[^a-z ]", " ", s)).strip()

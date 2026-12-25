@@ -39,6 +39,9 @@ PROMOTION = [
     ("ESP-1", "ESP-2", 3), ("ESP-2", "ESP-3", 4),
     ("ITA-1", "ITA-2", 3), ("FRA-1", "FRA-2", 2), ("POR-1", "POR-2", 2),
     ("ARG-1", "ARG-2", 2), ("KSA-1", "KSA-2", 3),
+    # leagues added 2026-12-25
+    ("CHI-1", "CHI-2", 2), ("COL-1", "COL-2", 2), ("NED-1", "NED-2", 2), ("TUR-1", "TUR-2", 3), ("ITA-2", "ITA-3", 4),
+    ("FRA-2", "FRA-3", 2), ("ENG-5", "ENG-6", 4), ("POR-2", "POR-3", 2), ("POR-3", "POR-4", 4),
     ("W-ENG-1", "W-ENG-2", 1),                        # women (fm/women.py)
     ("BRA-SP-2", "BRA-SP-3", 2), ("BRA-SP-3", "BRA-SP-4", 2), ("BRA-RJ-2", "BRA-RJ-3", 2),
 ]
@@ -95,7 +98,7 @@ CONTINENTAL = {
         "name": "Conference League", "region": "UEFA", "size": 36, "format": "league", "games": 6, "pots": 6,
         "slots": [("NOR-1", 1), ("SWE-1", 1), ("POL-1", 1), ("SRB-1", 1), ("SCO-1", 1), ("BEL-1", 1),
                   ("NED-1", 1), ("CUP:ENG-EFL", 1, "ENG-1"), ("ESP-1", 1), ("GER-1", 1), ("ITA-1", 1), ("FRA-1", 1), ("POR-1", 1),
-                  ("NED-1", 1), ("BEL-1", 1), ("TUR-1", 1), ("SCO-1", 1), ("GRE-1", 1), ("SUI-1", 1),
+                  ("ISR-1", 1), ("BEL-1", 1), ("TUR-1", 1), ("SCO-1", 1), ("GRE-1", 1), ("SUI-1", 1),
                   ("CRO-1", 1), ("UKR-1", 1), ("NOR-1", 1), ("SWE-1", 1), ("POL-1", 1), ("SRB-1", 1),
                   ("AUT-1", 1), ("CZE-1", 1), ("DEN-1", 1), ("ROU-1", 1),
                   ("HUN-1", 1), ("SVK-1", 1), ("SVN-1", 1), ("FIN-1", 1), ("BIH-1", 1), ("IRL-1", 1),
@@ -109,9 +112,9 @@ CONTINENTAL = {
     "AFC": {
         "name": "AFC Champions League Elite", "region": "AFC", "size": 24, "format": "league", "games": 8,
         "pots": 4, "advance": 8, "knockout_legs": [2, 1, 1, 1],
-        "regions": {"West": ("Saudi Arabia", "Qatar", "Iran", "India"),
+        "regions": {"West": ("Saudi Arabia", "Qatar", "United Arab Emirates", "Iran", "India"),
                     "East": ("Japan", "South Korea", "China", "Australia")},
-        "slots": [("KSA-1", 6), ("QAT-1", 3), ("IRN-1", 3), ("JPN-1", 4), ("KOR-1", 3), ("CUP:CHN-FAC", 1, "CHN-1"), ("CHN-1", 2),
+        "slots": [("KSA-1", 4), ("QAT-1", 3), ("UAE-1", 3), ("IRN-1", 2), ("JPN-1", 4), ("KOR-1", 3), ("CUP:CHN-FAC", 1, "CHN-1"), ("CHN-1", 2),
                   ("AUS-1", 2)],
     },
     "CAF": {
@@ -176,12 +179,13 @@ WINDOWS = {
     # Liga BetPlay: two tournaments of 19 rounds, cuadrangulares and finals each, from mid-January (2026-I began
     # on 16 January) to mid-December; the generic window leaves no room for the Copa Colombia and continental nights
     "COL-1": ((1, 16), (12, 13), {5}, {2}),
+    "COL-2": ((1, 23), (12, 6), {6}, {2}),
 }
 
 
 # Leagues whose first tournament is played out before the mid-year club break: the number of stages it takes.
 # (Spread over the whole year, Colombia's Apertura final would have its legs either side of the break.)
-FIRST_HALF_STAGES = {"COL-1": 3}
+FIRST_HALF_STAGES = {"COL-1": 3, "COL-2": 3}
 
 
 def split_dates(year: int, cid: str, slots: list[int], window: tuple, exclude, brk: tuple) -> list[date]:
@@ -331,6 +335,11 @@ PROMOTION_PLAYOFFS = {
     "ITA-2": (3, 8, [1, 2, 2], 2, False),      # Serie B: 5 v 8 and 6 v 7 at the better club, then two legs
     "KSA-2": (3, 6, [1, 1], 2, True),          # Saudi First Division: single matches
     "FRA-2": (3, 5, [1, 1], 2, False),         # Ligue 2: 4 v 5, the winner at 3; then the barrage (BARRAGES)
+    # leagues added 2026-12-25
+    "CHI-2": (2, 8, [2, 2, 2], 1, False),      # Liga de Ascenso: the liguilla, the runner-up waiting in the semi-finals
+    "NED-2": (3, 8, [2, 2, 2], 2, False),      # Eerste Divisie (real: the period winners); then the 16th of the Eredivisie
+    "TUR-2": (3, 7, [1, 2, 1], 2, True),       # 1. Lig (outline): 6 v 7 for the last place in the last four
+    "FRA-3": (3, 6, [1, 1], 2, False),         # Ligue 3: then the barrage against Ligue 2's 16th
 }
 # A split after the regular season: (rounds of the regular season as round-robin legs, sizes of the groups,
 # legs in the groups, carry). Scotland and Switzerland (12 clubs: 33 games, then 5 in a top and a bottom six,
@@ -347,9 +356,14 @@ SPLITS = {
     "CZE-1": (2, [6, 4, None], 1, "all", ["Championship group", "Europe play-off group", "Relegation group"]),
     "KOR-1": (3, [6, 6], 1, "all", ["Final A", "Final B"]),
     "ECU-1": (2, [6, 6, None], 2, "all", ["Championship hexagonal", "Sudamericana hexagonal", "Relegation group"]),
+    # leagues added 2026-12-25 (Israel's top six meet twice more, the others once: a number per group)
+    "SRB-1": (2, [6, None], 1, "all", ["Championship round", "Relegation round"]),
+    "FIN-1": (2, [6, 6], 1, "all", ["Championship round", "Relegation round"]),
+    "ISR-1": (2, [6, None], [2, 1], "all", ["Championship round", "Relegation round"]),
 }
-# A plain league played over more than two round robins: Croatia's HNL (10 clubs, four rounds of nine games).
-LEAGUE_LEGS = {"CRO-1": 4}
+# A plain league played over more than two round robins: Croatia's HNL (10 clubs, four rounds of nine games),
+# Hungary's NB I (12 clubs, three of eleven).
+LEAGUE_LEGS = {"CRO-1": 4, "HUN-1": 3}
 # Play-offs between divisions: upper league -> (name, lower league, lower club hosts the second leg). The upper
 # league's club just above the automatic relegation places meets the lower league's club just below the
 # automatic promotion places (for Ligue 2, the winner of its own play-off, which its ranking places there).
@@ -358,11 +372,14 @@ BARRAGES = {
     "GER-2": ("2. Bundesliga Relegation", "GER-3", True),
     "FRA-1": ("Ligue 1 barrage", "FRA-2", False),
     "POR-1": ("Liga Portugal play-off", "POR-2", False),
+    "POR-2": ("Liga Portugal 2 play-off", "POR-3", False),
+    "FRA-2": ("Ligue 2 barrage", "FRA-3", False),
+    "NED-1": ("Eredivisie play-off", "NED-2", False),
 }
 BARRAGE_WINDOW = ((12, 2), (12, 16), {2, 6}, {3, 5})
 
 # Two tournaments a year (Apertura and Clausura), each a champion of its own.
-TOURNAMENTS = {"MEX-1", "ARG-1", "COL-1", "PAR-1", "PER-1", "URU-1"}
+TOURNAMENTS = {"MEX-1", "ARG-1", "COL-1", "COL-2", "PAR-1", "PER-1", "URU-1"}
 
 
 def _ko(name, n, legs_by_round, hosted_final=False, labels=None, feed=None):
@@ -384,7 +401,7 @@ def _rr(name, groups, legs, advance=0, rounds=None):
     return st
 
 
-def promotion_playoffs(cid, name, country, clubs) -> Competition:
+def promotion_playoffs(cid, name, country, clubs, name_of=None) -> Competition:
     a, b, legs, auto, neutral = PROMOTION_PLAYOFFS[cid]
     n = b - a + 1
     league = _rr("League", [clubs], 2)
@@ -394,6 +411,8 @@ def promotion_playoffs(cid, name, country, clubs) -> Competition:
     comp = PhasedLeague(cid, name, country, clubs, [league, ko], "league")
     comp.title_rules = [("", "", ("table", 0))]
     comp.rank = ("promo", (0, 1, auto))
+    if cid == "NED-2" and name_of is not None:       # Jong Ajax and the others can neither go up nor play for it
+        comp.barred = {c for c in clubs if (name_of(c) or "").startswith("Jong ")}
     return comp
 
 
@@ -470,7 +489,7 @@ def tournaments(cid, name, country, clubs, rng) -> Competition:
     (7 v 10, 8 v 9) and the Liguilla (quarter-finals, semi-finals and final over two legs).
     Argentina: Apertura and Clausura in two zones of 15 (one interzonal match each), the top 8 of each zone to a
     knockout of single matches at the better club, final at a neutral ground.
-    Colombia: Apertura and Finalización, a single round robin, then the cuadrangulares (the top 8 in two groups
+    Colombia (both divisions): Apertura and Finalización, a single round robin, then the cuadrangulares (the top 8 in two groups
     of 4, home and away), the group winners in a two-legged final.
     Paraguay: Apertura and Clausura, each a double round robin; the leader is champion.
     Peru: Apertura and Clausura, each a single round robin; their winners play a two-legged final (one club
@@ -502,7 +521,7 @@ def tournaments(cid, name, country, clubs, rng) -> Competition:
             st.append(_ko(f"{t} · knockout", 16, [1, 1, 1, 1], feed=("zones", len(st) - 1, 8)))
         rules = [("#apertura", "Apertura", ("ko", 1)), ("", "Clausura", ("ko", 3))]
         regular = [0, 2]
-    elif cid == "COL-1":
+    elif cid in ("COL-1", "COL-2"):
         for t in ("Apertura", "Finalización"):
             st.append(_rr(f"{t} · regular phase", [clubs], 1))
             st[-1].zone_spec = ([8], ["cuadrangulares"])
@@ -570,6 +589,97 @@ def primera_federacion(cid, name, country, clubs) -> Competition:
     comp.title_rules = [("", "", ("table", 0))]
     comp.rank = ("esp3", None)
     return comp
+
+
+# ---------------------------------------------------------------- lower divisions played in regional groups (2026-12-25)
+# Clubs of a division played by region go to its groups from north to south (Portugal's fourth: the clubs of the
+# islands in the south). The first season uses the real groups of 2026-27 (data/fm/groups.json);
+# later ones the clubs' latitudes (stadium.latitude), cut into groups of the same size.
+REGIONS = {
+    "ITA-3": ["Girone A", "Girone B", "Girone C"],
+    "ENG-6": ["National League North", "National League South"],
+    "POR-3": ["Série A", "Série B"],
+    "POR-4": ["Série A", "Série B", "Série C", "Série D"],
+}
+
+
+def regional_groups(cid: str, clubs: list[str]) -> list[list[str]]:
+    from . import stadium
+    k, n = len(REGIONS[cid]), len(clubs)
+    real = stadium.real_groups()
+    got = [[c for c in clubs if real.get(c, (None, 0)) == (cid, i)] for i in range(k)]
+    if cid != "POR-3" and sum(map(len, got)) == n and max(map(len, got)) - min(map(len, got)) <= 1:
+        return got
+    south = sorted(clubs, key=lambda c: (-stadium.latitude(c, cid), c))
+    cuts = [i * n // k for i in range(k + 1)]
+    seed = {c: i for i, c in enumerate(clubs)}
+    return [sorted(south[a:b], key=seed.get) for a, b in zip(cuts, cuts[1:])]
+
+
+def serie_c_italy(cid, name, country, clubs) -> Competition:
+    """Serie C: three groups of 20 (home and away); the group winners go up, and the 2nd to 9th of each group play for
+    the fourth place: 24 clubs, the eight best waiting in the round of 16, two legs from there on (really 28: the 10ths
+    and the cup's winner too). Nobody goes down: Serie D is not in the game."""
+    st = [_rr("Groups", regional_groups(cid, clubs), 2)]
+    k = min(9, min(len(g) for g in st[0].groups) - 1)
+    st[0].group_names = REGIONS[cid]
+    st[0].zone_spec = ([1, k], ["promotion", "promotion play-offs"])
+    ko = _ko("Promotion play-offs", 3 * (k - 1), [1, 2, 2, 2, 2], feed=("runners", 0, 2, k))
+    comp = PhasedLeague(cid, name, country, clubs, st + [ko], "league")
+    comp.title_rules = [("", "", ("overall", 0))]
+    comp.rank = ("groups", [1])
+    return comp
+
+
+def national_league_ns(cid, name, country, clubs) -> Competition:
+    """National League North and South: 24 clubs each, home and away; the champions go up, and in each the 2nd to
+    7th play single matches at the better club (4 v 7 and 5 v 6, then 2nd and 3rd) for the other place."""
+    st = [_rr("Groups", regional_groups(cid, clubs), 2)]
+    st[0].group_names = REGIONS[cid]
+    st[0].zone_spec = ([1, 7], ["promotion", "promotion play-offs"])
+    for i, nm in enumerate(("North", "South")):
+        st.append(_ko(f"{nm} play-offs", 6, [1, 1, 1], hosted_final=True, feed=("group", 0, i, 2, 7),
+                      labels=["Eliminators", "Semi-finals", "Final"]))
+    comp = PhasedLeague(cid, name, country, clubs, st, "league")
+    comp.title_rules = [("", "", ("overall", 0))]
+    comp.rank = ("groups", [1, 2])
+    return comp
+
+
+def liga_3_portugal(cid, name, country, clubs) -> Competition:
+    """Liga 3 (2026-27): two series of ten, home and away; the top four of each in a promotion group of eight that
+    starts from zero (the first two go up, the third meets the 16th of Liga 2); the other twelve in two groups of six for
+    their place."""
+    st = _rr("First phase", regional_groups(cid, clubs), 2)
+    st.group_names = REGIONS[cid]
+    st.zone_spec = ([4], ["promotion phase"])
+    rest = len(clubs) - 8
+    up = PhaseStage("Promotion phase", [8], 2, group_names=["Promotion phase"])
+    up.feed = ("series", 0, 1, 4)
+    up.zone_spec = ([2, 3], ["promotion", "promotion play-off"])
+    down = PhaseStage("Relegation phase", [rest - rest // 2, rest // 2], 2, group_names=["Série 1", "Série 2"])
+    down.feed = ("series", 0, 5, 99)
+    comp = PhasedLeague(cid, name, country, clubs, [st, up, down], "league")
+    comp.title_rules = [("", "", ("table", 1))]
+    comp.rank = ("pools", [1, 2])
+    return comp
+
+
+def campeonato_de_portugal(cid, name, country, clubs) -> Competition:
+    """Campeonato de Portugal (2026-27): four series of 14, home and away; the top two of each in two-legged
+    quarter-finals whose four winners go up, then semi-finals and a final at a neutral ground for the title. Nobody goes
+    down (the district leagues are not in the game)."""
+    st = [_rr("First phase", regional_groups(cid, clubs), 2)]
+    st[0].group_names = REGIONS[cid]
+    st[0].zone_spec = ([2], ["promotion phase"])
+    st.append(_ko("Promotion phase", 8, [2, 2, 1], feed=("zones", 0, 2), labels=["Quarter-finals", "Semi-finals", "Final"]))
+    comp = PhasedLeague(cid, name, country, clubs, st, "league")
+    comp.title_rules = [("", "", ("ko", 1))]
+    comp.rank = ("phases", [0, 1])
+    return comp
+
+
+REGIONAL = {"ITA-3": serie_c_italy, "ENG-6": national_league_ns, "POR-3": liga_3_portugal, "POR-4": campeonato_de_portugal}
 
 
 def usl_championship(cid, name, country, clubs, name_of) -> Competition:
@@ -727,7 +837,7 @@ def build(cid: str, name: str, country: str, clubs: list[str], kind: str, rng: r
             if cid in CONFERENCES and name_of is not None:
                 return conferences_playoffs(cid, name, country, clubs, rng, name_of)
             if cid in PROMOTION_PLAYOFFS and n > PROMOTION_PLAYOFFS[cid][1]:
-                return promotion_playoffs(cid, name, country, clubs)
+                return promotion_playoffs(cid, name, country, clubs, name_of)
             if cid in SPLITS and n >= 12:
                 return split_league(cid, name, country, clubs)
             if cid == "AUS-1" and n >= 8:
@@ -738,6 +848,8 @@ def build(cid: str, name: str, country: str, clubs: list[str], kind: str, rng: r
                 return serie_c(cid, name, country, clubs)
             if cid == "ESP-3":
                 return primera_federacion(cid, name, country, clubs)
+            if cid in REGIONAL and n >= 16:
+                return REGIONAL[cid](cid, name, country, clubs)
         except (ValueError, RuntimeError):
             pass                             # clubs that do not fit the format: a plain league
         if cid in ZONES_FINAL_REDUCIDO:
@@ -775,7 +887,9 @@ def build(cid: str, name: str, country: str, clubs: list[str], kind: str, rng: r
         f = CONTINENTAL_FORMAT
         spec = CONTINENTAL.get(cid, {})
         if spec.get("format") == "knockout":
-            return Competition(cid, name, country, clubs, [KnockoutStage("Knockout", n, legs=2, final_legs=1)], kind)
+            ko = KnockoutStage("Knockout", n, legs=2, final_legs=1)
+            ko.drawn = True
+            return Competition(cid, name, country, clubs, [ko], kind)
         if spec.get("format") == "league":
             comp = league_phase(cid, name, country, clubs, spec, rng, country_of)
             if comp is not None:
@@ -784,5 +898,6 @@ def build(cid: str, name: str, country: str, clubs: list[str], kind: str, rng: r
         adv = f["advance"]
         stages = [RoundRobinStage("Group stage", groups, spec.get("legs", f["legs"]), adv),
                   KnockoutStage("Knockout", adv * len(groups), legs=2, final_legs=f["final_legs"])]
+        stages[1].drawn = True                   # group winners drawn against runners-up, as the Libertadores does
         return Competition(cid, name, country, clubs, stages, kind)
     raise ValueError(kind)

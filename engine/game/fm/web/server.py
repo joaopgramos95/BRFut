@@ -35,8 +35,12 @@ from .. import genlogo
 
 
 def brand_url(m, name):
-    """The url of a sponsor's or kit maker's logo: its real logo, or for a made-up sponsor its drawn emblem."""
-    return f"/img/brand?name={quote(name)}" if name and (m.logo(name) or genlogo.is_generic(m, name)) else None
+    """The url of a sponsor's or kit maker's logo: its real logo, or for a made-up sponsor its drawn emblem.
+    n: how many logos the company has, when there is a choice (kit.js adds v, the one chosen for the kit)."""
+    n = len(m.logo_versions(name)) if name else 0
+    if not n and not (name and genlogo.is_generic(m, name)):
+        return None
+    return f"/img/brand?name={quote(name)}" + (f"&n={n}" if n > 1 else "")
 from ..model import FORMATIONS, Kit
 from ..season import Game
 from ..styles import STYLES
@@ -392,7 +396,7 @@ class App:
         from .. import secondteam as _st
         return {"fixture": self.fixture_json(f), "home": home, "date": g.date.isoformat(), "derby": self.derby_json(f),
                 "youth": _st.u20_plays(g, f),              # the user's U20 side plays it (fm/extras.py)
-                "referee": referees.json_for(g, g.comps.get(f.comp), f),
+                "referee": referees.json_for(g, g.comps.get(f.comp), f), "day": self.day_json(f),
                 "history": _wh.prematch(g, f), "freestyle": _fs.json(g, g.comps.get(f.comp), f),
                 "opp": self.club_json(opp, True), "me": self.club_json(g.user, True),
                 "opp_comps": pg_opp.get("comps", []), "me_comps": pg_me.get("comps", []),
@@ -403,6 +407,14 @@ class App:
                 "opp_missing": [dict(self.mini_player(p), why="injured" if p.injured_days else "suspended")
                                 for p in g.w.squad(opp) if not p.available and p.rating >= sorted(
                                     (q.rating for q in g.w.squad(opp)), reverse=True)[min(15, len(g.w.squad(opp)) - 1)]]}
+
+    def day_json(self, f) -> dict:
+        """The weather, the pitch and the video referee of the user's next match (fm/weather.py, fm/bigday.py)."""
+        from .. import bigday, weather
+        g = self.g()
+        comp = g.comps.get(f.comp)
+        w = weather.of_match(g, comp, f)
+        return {"weather": w, "advice": weather.advice(w), "var": bigday.has_var(g, comp, f)}
 
     def match_kits_json(self, f):
         """The kits both sides wear in the user's match (fm/matchkits.py), and the user's own kits to pick from."""
@@ -546,16 +558,23 @@ class App:
         return {"id": p.id, "name": p.name, "pos": _pos.detail(p), "age": p.age, "rating": round(p.rating),
                 "potential": scouting.potential_view(self.g(), p), "nat": p.nationality}
 
+    def budget_json(self) -> dict:
+        from .. import budgets
+        g = self.g()
+        return {"transfer": round(budgets.transfer_left(g)), "wages": round(budgets.wage_left(g))}
+
     def transfers_json(self) -> dict:
         from .. import positions as _pos
         g = self.g()
         me = g.user
+        from .. import budgets, clauses
         cj = lambda c: self.club_json(c) if c in g.w.clubs else None
         inbox = []
         for o in sorted(g.inbox, key=lambda o: o["date"], reverse=True):
             x = {k: v for k, v in o.items() if k not in ("max", "max_share")}
             x["player"] = self.mini_player(g.w.players[o["pid"]])
             x["club"] = cj(o["club"])
+            x["extras_text"] = clauses.text_of(g, o["extras"]) if o.get("extras") else ""
             inbox.append(x)
         squad = []
         for p in sorted(g.w.squad(me), key=_pos.sort_key):
@@ -579,7 +598,8 @@ class App:
                 "from": cj(t["from"])} for pid, t in g.precontracts.items()]
         log = [e for e in reversed(g.transfer_log) if me in (e["from"], e["to"])][:60]
         big = [e for e in reversed(g.transfer_log) if me not in (e["from"], e["to"]) and (e["fee"] or 0) >= 10e6][:20]
-        return {"window": market.window_open(g.date), "money": round(g.w.clubs[me].money),
+        return {"window": market.window_open(g.date, g.w.clubs[me].country), "window_text": market.window_text(g.w.clubs[me].country), "money": round(g.w.clubs[me].money),
+                "budget": {"transfer": round(budgets.transfer_left(g)), "wages": round(budgets.wage_left(g))},
                 "wages": round(transfers.wage_bill(g, me)), "inbox": inbox, "squad": squad, "lent": out,
                 "deals": deals, "pre": pre, "log": log, "big": big, "squad_min": market.SQUAD_MIN,
                 "squad_max": market.SQUAD_MAX, "date": g.date.isoformat(), "year": g.year}
@@ -773,13 +793,17 @@ class App:
                     "next": dict(self.fixture_json(nxt), places=self.league_places(nxt), derby=self.derby_json(nxt)) if nxt else None,
                     "nat_tactic": self.nat_tactic_json(nxt), "news": g.news[-25:][::-1],
                     "tactic": {"formation": g.tactic(g.user).formation, "style": g.tactic(g.user).style},
-                    "training": g.w.clubs[g.user].training, "window": market.window_open(g.date),
+                    "training": g.w.clubs[g.user].training, "window": market.window_open(g.date, g.w.clubs[g.user].country),
                     "season_break": season_break(g), "replay": replay_json(g), "still_in": bool(g.user) and still_in(g), "inbox": len(getattr(g, "inbox", [])),
-                    "messages": messages.unread(g), "actions": messages.open_actions(g),
+                    "messages": messages.unread(g), "actions": messages.open_actions(g), "budget": self.budget_json(),
                     "live": bool(getattr(g, "live", None)), "celebrate": _celebrate.celebrations(g),
                     "fans": __import__("fm.fans", fromlist=["club_json"]).club_json(g, g.w.clubs[g.user]),
                     "freestyle": bool(getattr(g, "freestyle", False)), "challenge": _challenges.view(g)}
         g = self.g()
+        from . import extra                 # the newer screens (fm/web/extra.py)
+        got = extra.get(self, g, path, q)
+        if got is not None:
+            return got
         if path == "/api/squad":
             from ..season import next_club_day
             xi = {p.id for p, _ in g.lineup(g.user, day=next_club_day(g)).starters}
@@ -820,6 +844,8 @@ class App:
                 return {"error": "unknown player"}
             d = careers.json(g, p)
             d["names"] = {i: self.club_json(i) for i in d.pop("ids") + d.pop("nations")}
+            from .. import awards
+            d["awards"] = awards.of(p)
             return d
         if path == "/api/training":        # the plan, the emphasis options of each focus, the style familiarity
             c = g.w.clubs[g.user]
@@ -864,6 +890,7 @@ class App:
                 [{"id": k, "name": g.intl[k].name, "mine": False, "intl": True, "region": "National teams"}
                  for k in intl_ids] + self.u20_list(None)
         if path == "/api/table":
+            from .. import awards
             cid = q["comp"][0]
             year = (q.get("year") or [None])[0]
             comp = self.comp_of(cid, year)
@@ -932,6 +959,7 @@ class App:
             arc = getattr(g, "archive", {}).get(int(year)) if year and int(year) != g.year else None
             return {"id": cid, "name": comp.name, "stages": stages, "year": int(year) if year else g.year,
                     "partial_until": arc.get("partial_until") if arc and cid not in arc.get("complete", [cid]) else None,
+                    "awards": awards.table(g, cid, int(year) if year else g.year, self.club_json) if comp.finished() else [],
                     **self.scorer_tables(comp)}
         if path == "/api/fixture":         # one match of any competition, for its report
             cid = q["comp"][0]
@@ -944,7 +972,14 @@ class App:
             return calendar_json(self, g, int((q.get("days") or ["15"])[0]))
         if path == "/api/mycareer":
             from .mycareer import career_json
-            return career_json(g)
+            from .. import awards, jobs as _jobs
+            return dict(career_json(g), awards=awards.of(_jobs.career(g)))
+        if path == "/api/awards":                  # Office › Prizes (fm/awards.py)
+            from .. import awards
+            return awards.page(g, (q.get("year") or [None])[0], (q.get("region") or [None])[0], region_of, self.club_json)
+        if path == "/api/awards/past":             # everyone who won a prize
+            from .. import awards
+            return awards.past(g, *((q.get(k) or [""])[0] for k in ("comp", "n", "by")), self.club_json)
         if path == "/api/trophies":
             return trophies.trophies_json(g)
         if path == "/api/history":         # Office › History (fm/history.py)
@@ -966,6 +1001,8 @@ class App:
                     return {"error": "No such manager."}
                 d["badges"] = {x["club"]: self.club_json(x["club"]) for x in d["career"]
                                if x["club"] in g.w.clubs or x.get("national")}
+                from .. import awards, jobs as _jobs
+                d["awards"] = awards.of(_jobs.career(g) if d.get("me") else _mg.state(g)["people"][d["id"]])
                 return d
             if path == "/api/managers/rivals":
                 return _mg.rivals_json(g)
@@ -1056,6 +1093,9 @@ class App:
             return messages.inbox_json(g)
         if path == "/api/live/game":
             return live.game_detail(g, int(q["i"][0]))
+        if path == "/api/live/2d":              # the 2D pitch: the minutes it has not shown yet (fm/record2d.py)
+            from .. import record2d
+            return record2d.json(g, q.get("key", [""])[0], int(q.get("since", ["0"])[0] or 0))
         if path == "/api/live":
             return live.live_json(g)
         if path == "/api/academy":         # the user's juniors, and his players who may retire
@@ -1100,11 +1140,14 @@ class App:
             from .. import extras               # the optional tournaments, when the box was ticked (fm/extras.py)
             extras.setup(self.game, bool(body.get("extras")))
             self.game.freestyle = bool(body.get("freestyle"))   # Freestyle mode for the whole career (fm/freestyle.py)
+            self.game.fair_play = bool(body.get("fair_play"))   # financial fair play (fm/budgets.py)
             if challenge:
                 challenges.setup(self.game, challenge["id"], challenge.get("rival"), changed)
             self.world = w
             self.last_match = None
             self._reload_base()
+            from .. import life
+            life.begin(self.game)               # the owners' vision, the budgets, the members
             return {"ok": True}
         if path == "/api/load":
             f = SAVES / f"{Path(body['name']).name}.fm.gz"
@@ -1150,6 +1193,10 @@ class App:
                                                                                       "/api/commercial/"))):
             return {"ok": False, "error": "Finish the replay first.", "msg": "Finish the replay first: "
                     "transfers, jobs, deals and the calendar wait until the final is played."}
+        from . import extra                 # the newer screens (fm/web/extra.py)
+        got = extra.post(self, g, path, body)
+        if got is not None:
+            return got
         if path == "/api/tactic":
             t = g.tactic(g.user)
             if body.get("formation") in FORMATIONS:
@@ -1330,6 +1377,8 @@ class App:
                 if g.next_user_fixture() is None:
                     return r
             g.live_start()
+            from .. import record2d                 # the user's match keeps its film, for the 2D pitch
+            record2d.of(g)
             return live.live_json(g)
         if path == "/api/live/tick":
             if not g.live:
@@ -1391,13 +1440,11 @@ class App:
             offer = g.offers[slot][int(body["index"])]
             if commercial.active(c, slot):
                 return {"ok": False, "msg": "That slot is taken."}
-            other = commercial.clash(c, offer.partner) if offer.kind == "sponsor" else None
-            if other:
-                return {"ok": False, "msg": f"{offer.partner} will not share the shirt with {other.partner}: both are in "
-                                            f"{commercial.sector_of(offer.partner)}. End that deal first, or pick another offer."}
+            if offer.kind == "sponsor" and offer.partner in commercial.taken_by(c):
+                return {"ok": False, "msg": f"{offer.partner} is already on the shirt."}
             commercial.sign(c, offer, g.uid())
             del g.offers[slot]
-            commercial.drop_clashing(g.offers, c)       # offers from the same company or sector are withdrawn
+            commercial.drop_clashing(g.offers, c)       # other offers from the same company are withdrawn
             g.news.append(f"{g.date}: signed with {offer.partner} ({commercial.SLOT_LABELS[slot]}), "
                           f"€{offer.annual:,.0f}/year for {offer.years} season(s).")
             return {"ok": True}
@@ -1441,13 +1488,14 @@ class App:
             d0 = g.deals.get(body["pid"])
             start = len(d0["rounds"]) if d0 else 0
             if path == "/api/nego/fee":
-                d = transfers.offer_fee(g, body["pid"], float(body["fee"]))
+                d = transfers.pay_clause(g, body["pid"]) if body.get("clause") else \
+                    transfers.offer_fee(g, body["pid"], float(body["fee"]), body.get("extras"))
             elif path == "/api/nego/loan":
                 d = transfers.offer_loan(g, body["pid"], body["until"], float(body["share"]),
                                          float(body.get("fee") or 0), body.get("option") or None,
                                          bool(body.get("obligation")))
             else:
-                d = transfers.offer_terms(g, body["pid"], float(body["wage"]), int(body["until"]))
+                d = transfers.offer_terms(g, body["pid"], float(body["wage"]), int(body["until"]), body.get("extras"))
             messages.talks_reply(g, d, start)       # the answer is filed in the inbox too
             return transfers.deal_json(g, d)
         if path == "/api/nego/cancel":
@@ -1502,7 +1550,7 @@ class App:
         if path == "/api/inbox":
             o = next((x for x in g.inbox if x["id"] == body["id"]), None)
             o = dict(o) if o else None
-            msg = transfers.answer(g, body["id"], body["action"], body.get("amount"))
+            msg = transfers.answer(g, body["id"], body["action"], body.get("amount"), body.get("extras"), bool(body.get("loan_only")))
             if o and body["action"] == "counter" and not msg.startswith(("Sold", "You cannot", "He is", "The window")) \
                     and " goes on loan" not in msg:
                 messages.counter_reply(g, o, msg)    # they come back with a final offer, or walk away
@@ -1536,7 +1584,9 @@ class App:
             return faces.image_for(p) if p else faces.silhouette_file()
         if path == "/img/brand":
             m = commercial.Market() if not self.game else self.game.market
-            f = m.logo(q["name"][0])
+            fs = m.logo_versions(q["name"][0])
+            v = (q.get("v") or ["0"])[0]
+            f = fs[int(v) if v.isdigit() and int(v) < len(fs) else 0] if fs else None
             if not f and genlogo.is_generic(m, q["name"][0]):     # a made-up sponsor: its drawn emblem (fm/genlogo.py)
                 return genlogo.file_for(q["name"][0])
             return Path(f) if f else None

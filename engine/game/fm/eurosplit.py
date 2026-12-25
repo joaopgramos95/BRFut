@@ -90,12 +90,15 @@ def season_champion(g, cid: str):
 
 def exclude(g, cid: str, comp) -> set:
     """The days a European competition drawn in July avoids: this year's international windows (intl.py) and the
-    next March's."""
-    from . import intl
+    next March's, and next June's Confederations Cup (fm/extras.py), if there is one."""
+    from . import extras, intl
     out = set(intl.club_exclude(g, cid, comp.kind, intl.comp_conf(g, cid, comp)))
     out.add(date(g.year, 12, 31))           # the year turns over that day (Game.end_season)
     a = date(g.year + 1, *MARCH_WINDOW[0])
     out |= {a + timedelta(k) for k in range((date(g.year + 1, *MARCH_WINDOW[1]) - a).days + 1)}
+    if extras.confed_due(g, g.year + 1):
+        a = date(g.year + 1, *extras.CONFED_WINDOW[0]) - timedelta(intl.CAMP_DAYS)
+        out |= {a + timedelta(k) for k in range((date(g.year + 1, *extras.CONFED_WINDOW[1]) - a).days + 1)}
     return out
 
 

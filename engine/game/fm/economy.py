@@ -43,6 +43,10 @@ VALUE_AT_70 = {
     "BOL-1": 0.95e6, "BRA-C": 0.93e6, "PAR-1": 0.93e6, "ENG-3": 0.89e6, "USA-2": 0.78e6, "GER-3": 0.71e6,
     "BRA-D": 0.66e6, "ENG-4": 0.64e6, "VEN-1": 0.63e6, "ARG-2": 0.55e6, "ENG-5": 0.44e6, "ESP-3": 0.38e6,
     "POR-2": 0.36e6, "RUS-1": 4.70e6, "CHN-1": 3.69e6,
+    # leagues added 2026-12-25: estimates, from their countries' first divisions and leagues of the same standing
+    "CHI-2": 0.55e6, "COL-2": 0.60e6, "NED-2": 1.00e6, "TUR-2": 1.30e6, "ITA-3": 0.55e6, "FRA-3": 0.55e6, "ENG-6": 0.32e6,
+    "POR-3": 0.28e6, "POR-4": 0.18e6, "SRB-1": 1.50e6, "HUN-1": 1.60e6, "FIN-1": 0.90e6, "ISR-1": 1.50e6,
+    "QAT-1": 2.00e6, "UAE-1": 2.00e6,
     # women (fm/women.py): estimates; the record fees of 2025 were about 1.5M for players EA rates near 90
     "W-ENG-1": 52e3, "W-USA-1": 50e3, "W-ESP-1": 42e3, "W-GER-1": 40e3, "W-FRA-1": 40e3, "W-ITA-1": 32e3,
     "W-MEX-1": 30e3, "W-ENG-2": 28e3, "W-JPN-1": 26e3, "W-SWE-1": 26e3, "W-NED-1": 26e3, "W-BRA-1": 28e3,
@@ -57,6 +61,9 @@ WAGE_AT_70 = {
     "COL-1": 0.21e6, "GER-3": 0.20e6, "USA-2": 0.20e6, "BRA-D": 0.19e6, "PER-1": 0.18e6, "ENG-4": 0.18e6,
     "BOL-1": 0.18e6, "PAR-1": 0.12e6, "URU-1": 0.10e6, "VEN-1": 0.08e6, "ARG-2": 0.08e6, "ESP-3": 0.07e6,
     "POR-2": 0.05e6, "RUS-1": 1.13e6, "CHN-1": 1.13e6,
+    "CHI-2": 0.10e6, "COL-2": 0.08e6, "NED-2": 0.15e6, "TUR-2": 0.40e6, "ITA-3": 0.12e6, "FRA-3": 0.09e6, "ENG-6": 0.12e6,
+    "POR-3": 0.04e6, "POR-4": 0.03e6, "SRB-1": 0.20e6, "HUN-1": 0.32e6, "FIN-1": 0.12e6, "ISR-1": 0.35e6,
+    "QAT-1": 1.20e6, "UAE-1": 1.00e6,
     "W-USA-1": 42e3, "W-ENG-1": 36e3, "W-ESP-1": 20e3, "W-GER-1": 20e3, "W-FRA-1": 20e3, "W-ITA-1": 18e3,
     "W-ENG-2": 17e3, "W-MEX-1": 17e3, "W-JPN-1": 18e3, "W-SWE-1": 15e3, "W-NED-1": 15e3, "W-BRA-1": 15e3,
     "W-AUS-1": 16e3, "W-NOR-1": 13e3, "W-ARG-1": 6e3,

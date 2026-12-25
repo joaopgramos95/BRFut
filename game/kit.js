@@ -10,6 +10,7 @@ const patternOption = (p, cur) => `<option value="${p}" ${p === cur ? "selected"
 // opts: {crest: url, supplier: url, supplierName: text, sponsor: text, sponsorLogo: url, sleeveLogo: url, shortsLogo: url, width}
 // kit.logo_colors: {supplier, sponsor, sleeve, shorts, back}: the colour of each single-colour logo (see logoPrint)
 // kit.logo_pos: {slot: {dx, dy, s}}: a print moved from its usual place (in the drawing's units) and resized
+// kit.logo_versions: {company: 1, 2...}: which logo the kit wears of a company with several (its url has n=how many)
 const KIT_SHAPES = {
   la: "M38,7 C31,9 24,12 19,16 L1,35 L16,58 L31,50 C31,34 33,19 38,7 Z",
   ra: "M108,7 C115,9 122,12 127,16 L145,35 L130,58 L115,50 C115,34 113,19 108,7 Z",
@@ -168,10 +169,15 @@ async function analyseLogo(url) {
   if (solid.length > border.length * .6) {
     const med = [0, 1, 2].map(c => solid.map(i => p[i + c]).sort((a, b) => a - b)[solid.length >> 1]);
     if (solid.filter(i => dist(i, med) < 40).length > solid.length * .8) {
+      const before = p.slice();
+      let was = 0, left = 0;
       for (let i = 0; i < p.length; i += 4) {
+        if (p[i + 3] > 200) was++;
         const d = dist(i, med);
         if (d < 40) p[i + 3] = 0; else if (d < 100) p[i + 3] *= (d - 40) / 60;
+        if (p[i + 3] > 200) left++;
       }
+      if (left < was * .01) p.set(before);               // a badge with see-through letters: the "background" is the logo
     }
   }
   // crop to the mark
@@ -268,7 +274,7 @@ function renderKit(k, o) {
     const p = kitLogoPos(k, slot);
     const mx = o.back && slot === "sleeve" ? -1 : 1;        // the back view mirrors the sleeve
     x = Math.max(4, Math.min(155, x + mx * p.dx)); y = Math.max(3, Math.min(212, y + p.dy));
-    return logoPrint(id + slot, k, slot, url, name, x, y, w * p.s, h * p.s, fabric);
+    return logoPrint(id + slot, k, slot, logoVersionUrl(k, name, url), name, x, y, w * p.s, h * p.s, fabric);
   };
   const sp = o.back
     ? print("back",73,27,52,13,o.backName,o.backLogo) + `
@@ -344,6 +350,11 @@ async function logoChoice(k, slot, url) {
   return { mono: !res || res.mono, colour: logoColour(k, slot, res, fab), chosen: !!(k.logo_colors && k.logo_colors[slot]) };
 }
 
+const logoCount = url => +(((url || "").match(/[?&]n=(\d+)/) || [])[1] || 1);
+function logoVersionUrl(k, name, url) {
+  const v = (k && k.logo_versions && k.logo_versions[name]) || 0;
+  return v > 0 && v < logoCount(url) ? `${url}&v=${v}` : url;
+}
 const kitLogoPos = (k, slot) => ({ dx: 0, dy: 0, s: 1, ...((k.logo_pos && k.logo_pos[slot]) || {}) });
 function setLogoPos(k, slot, p) {
   const lp = { ...(k.logo_pos || {}) };
@@ -361,12 +372,15 @@ function logoPanelHtml(logos) {
       <span class="logo-prev">${url ? `<img src="${escapeXml(url)}" alt="">` : ""}</span><span class="logo-name"><b>${escapeXml(name || "")}</b><small>${label}</small></span>
       <span class="logo-ctl" data-ls="${slot}"><span class="muted small">…</span></span>
       <label class="logo-size" title="size">⤢ <input type="range" min="0.5" max="1.8" step="0.05" data-lsz="${slot}"></label>
-      <button class="linkbtn" data-lreset="${slot}" title="back to its usual place and size">Reset</button></div>`).join("")}
+      <button class="linkbtn" data-lreset="${slot}" title="back to its usual place and size">Reset</button>
+      ${logoCount(url) > 1 ? `<span class="logo-vers"><small>Which logo</small>${Array.from({ length: logoCount(url) }, (_, v) => `<button type="button" data-lver="${slot}" data-v="${v}"
+        aria-label="Logo ${v + 1}"><img src="${escapeXml(url)}${v ? "&amp;v=" + v : ""}" alt=""></button>`).join("")}</span>` : ""}</div>`).join("")}
     <p class="small">${hint(`Drag the crest or a logo on the shirt to move it; the slider sets its size. Single-colour logos and names take any colour (Auto: their own colour where it
       stands out on the fabric, otherwise white or black); multicoloured logos are printed as they are, with a thin outline.`)} <span class="muted">How to place the logos</span></p></div>`;
 }
 function wireLogoPanel(root, k, logos, redraw, alive = () => true) {
-  const ctl = () => logos.forEach(async ([slot, , , url]) => {
+  const ctl = () => logos.forEach(async ([slot, , name, url0]) => {
+    const url = logoVersionUrl(k, name, url0);
     if (slot === "crest") { const el = root.querySelector('[data-ls="crest"]'); if (el) el.innerHTML = '<span class="muted small">as it is</span>'; return; }
     if (slot === "emblem") {                              // the club's own emblem: any colour, Auto = its usual one
       const el = root.querySelector('[data-ls="emblem"]');
@@ -391,6 +405,19 @@ function wireLogoPanel(root, k, logos, redraw, alive = () => true) {
     el.querySelector("button").onclick = () => { const lc = { ...(k.logo_colors || {}) }; delete lc[slot];
       k.logo_colors = Object.keys(lc).length ? lc : null; redraw(); ctl(); };
   });
+  // a company with several logos: the one this kit wears
+  const vers = root.querySelectorAll("[data-lver]");
+  const mark = () => vers.forEach(b => {
+    const [, , name, url] = logos.find(l => l[0] === b.dataset.lver), on = +b.dataset.v === ((k.logo_versions || {})[name] || 0);
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+    if (on) { const img = b.closest(".logo-row").querySelector(".logo-prev img"); if (img) img.src = logoVersionUrl(k, name, url); }
+  });
+  vers.forEach(b => b.onclick = () => {
+    const name = logos.find(l => l[0] === b.dataset.lver)[2], lv = { ...(k.logo_versions || {}) };
+    if (+b.dataset.v) lv[name] = +b.dataset.v; else delete lv[name];
+    k.logo_versions = Object.keys(lv).length ? lv : null; mark(); redraw(); ctl();
+  });
+  mark();
   root.querySelectorAll("[data-lsz]").forEach(r => { const slot = r.dataset.lsz; r.value = kitLogoPos(k, slot).s;
     r.oninput = () => { setLogoPos(k, slot, { ...kitLogoPos(k, slot), s: +r.value }); redraw(); }; });
   root.querySelectorAll("[data-lreset]").forEach(b => b.onclick = () => { const slot = b.dataset.lreset;

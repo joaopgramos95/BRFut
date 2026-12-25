@@ -66,7 +66,7 @@ def _possible(g) -> dict:
     return out
 
 
-def _limits(comp, f, today: int, last: int):
+def _limits(comp, f, today: int, last: int, window: int = WINDOW):
     """The days the match may have (ordinals): (first, last)."""
     from .competition import KnockoutStage
     st = comp.stages[f.stage]
@@ -80,7 +80,7 @@ def _limits(comp, f, today: int, last: int):
     legs = sorted((m for m in st.fixtures if m.round == f.round and m.tie == f.tie), key=lambda m: m.decisive)
     k = next(i for i, m in enumerate(legs) if m is f)
     dates = [d.toordinal() for d in st._dates]
-    lo, hi = dates[slot + k] - WINDOW, dates[slot + k] + WINDOW
+    lo, hi = dates[slot + k] - window, dates[slot + k] + window
     if k:
         lo = max(lo, legs[k - 1].date.toordinal() + GAP)
     if k + 1 < len(legs):
@@ -96,14 +96,19 @@ def space(g, news: bool = True) -> int:
     g.extras_spaced = True
     mine = [(cid, comp) for cid, comp in g.comps.items() if _extra(cid, comp)]
     today = g.date.toordinal()
+    from . import intl, nations
+    skip = {}                                                  # the days each competition's clubs stop
+    for cid, comp in mine:
+        conf = comp.country if comp.country in ("UEFA", "CONMEBOL") else nations.conf_of_country(comp.country)
+        skip[cid] = {d.toordinal() for d in intl.club_exclude(g, cid, "extra", conf)}
     todo = []
     for cid, comp in mine:
         for f in comp.fixtures:
-            if f.date and not f.played and f.date.toordinal() > today:
+            if f.date and not f.played and (f.date.toordinal() > today or
+                                            f.date.toordinal() == today and today in skip[cid]):
                 todo.append((cid, comp, f))
     if not todo:
         return 0
-    from . import intl, nations
     concerned = {c for _, _, f in todo for c in (f.home, f.away)}
     fixed = {c: defaultdict(float) for c in concerned}         # club -> day -> what the regular matches cost
     other = {c: defaultdict(float) for c in concerned}         # the same for optional matches and friendlies
@@ -131,7 +136,6 @@ def space(g, news: bool = True) -> int:
                 mark(other, c, f.date.toordinal(), OTHER)
 
     last = date(g.year, 12, 20).toordinal()
-    skip = {}
     was = {id(f): f.date for _, _, f in todo}
     known = {id(f) for _, _, f in todo if getattr(f, "announced", False)}
 
@@ -147,16 +151,13 @@ def space(g, news: bool = True) -> int:
             soon = told and now < today + NOTICE
             for c in (f.home, f.away):                          # take the match itself off the calendar
                 mark(other, c, now, OTHER, -1.0)
-            here = cost(f, now)
+            here = cost(f, now) + (10 * NEAR[0] if now in skip[cid] else 0.0)     # on a break: it has to move
             best = now
             if soon and here < NEAR[0]:                         # too late to move it, but for a clash on the day
                 pass
             elif here > (getattr(f, "settled", 0.0) + 1.0 if told and now == was[id(f)].toordinal() else 0.5):
-                if cid not in skip:
-                    conf = comp.country if comp.country in ("UEFA", "CONMEBOL") else nations.conf_of_country(comp.country)
-                    ex = intl.club_exclude(g, cid, "extra", conf)
-                    skip[cid] = {d.toordinal() for d in ex}
-                lo, hi = _limits(comp, f, today + (NOTICE if told and not soon else 2), last)
+                lo, hi = _limits(comp, f, today + (NOTICE if told and not soon else 2), last,
+                                 WINDOW if now not in skip[cid] else 90)          # a break can last six weeks
                 home = was[id(f)].toordinal()
                 top = here + _drift(now - home) - (WORTH if told and now == home else 0.5)
                 for d in range(lo, hi + 1):

@@ -16,15 +16,21 @@ const msgLine = (m, sel) => `<button class="msg-row ${m.read ? "" : "unread"} ${
     <span class="msg-sub"><b>${esc(m.subject)}</b><small>${esc(m.sender)}${m.open ? ' · <span class="msg-act">needs a decision</span>' : ""}</small></span>
     <time>${dShort(m.date)}</time></button>`;
 
+// messages that lead somewhere, without waiting for a decision
+const MSG_GO = { draw: ["Watch the draw", a => drawShow(a.ref)], totw: ["See the team", a => { markTab("roundup"); TAB = "roundup"; return viewRoundup(a.ref); }],
+  u20nat: ["U20 national teams", () => { U20_SUB = "nations"; show("u20"); }] };
 function msgActions(m) {
   if (!m.action || m.action.kind === "talks") return "";
-  if (!m.open) return `<p class="muted small">${["vacancy", "job_offer", "nat_offer"].includes(m.action.kind) ? "This job is no longer open to you." : m.action.kind === "nat_squad" ? "The squad has been called up." : "This offer has been dealt with or has expired."}</p>`;
+  if (MSG_GO[m.action.kind]) return `<div class="msg-btns"><button class="primary" data-x="go">${MSG_GO[m.action.kind][0]}</button></div>`;
+  if (!m.open) return `<p class="muted small">${["vacancy", "job_offer", "nat_offer"].includes(m.action.kind) ? "This job is no longer open to you." : m.action.kind === "room" ? "You have dealt with this." : m.action.kind === "deadline" ? "That day is over." : m.action.kind === "nat_squad" ? "The squad has been called up." : "This offer has been dealt with or has expired."}</p>`;
   const k = m.action.kind, o = m.offer || {};
-  if (k === "bid") return `<div class="msg-btns"><button class="primary" data-x="accept">Accept ${money(o.fee)}</button>
-      ${o.round ? "" : `<button data-x="counter">Ask for more…</button>`}<button data-x="reject">Turn down</button></div>`;
+  if (k === "bid") return `${o.extras_text ? `<p class="small"><span>Plus:</span> <span>${esc(o.extras_text)}</span></p>` : ""}<div class="msg-btns"><button class="primary" data-x="accept">Accept ${money(o.fee)}</button>
+      ${o.round ? "" : `<button data-x="counter">Counter-offer…</button>`}<button data-x="reject">Turn down</button></div>`;
   if (k === "loan") return `<div class="msg-btns"><button class="primary" data-x="accept">Accept the loan</button>
-      <button data-x="counter">Ask for a bigger wage share…</button><button data-x="reject">Turn down</button></div>`;
+      <button data-x="counter">Counter-offer…</button>${o.option ? `<button data-x="loan-only">A loan only, no ${o.obligation ? "obligation" : "option"} to buy</button>` : ""}<button data-x="reject">Turn down</button></div>`;
   if (k === "option") return `<div class="msg-btns"><button class="primary" data-x="accept">Buy him for ${money(o.fee)}</button><button data-x="reject">Let him go back</button></div>`;
+  if (k === "room") return `<div class="msg-btns">${(m.choices || []).map(x => caseBtn(m.action.ref, x)).join("")}</div>`;
+  if (k === "deadline") return `<div class="msg-btns"><button class="primary" data-x="deadline">Follow the last day</button><button data-x="deadline-skip">Let it go by</button></div>`;
   if (k === "job_offer") return `<div class="msg-btns"><button class="primary" data-x="job-accept">Accept the job</button><button data-x="job-decline">Decline</button></div>`;
   if (k === "vacancy") return `<div class="msg-btns"><button class="primary" data-x="job-apply">Apply for the job</button></div>`;
   if (k === "nat_offer") return `<div class="msg-btns"><button class="primary" data-x="nat-accept">Accept the job</button><button data-x="nat-decline">Decline</button></div>`;
@@ -39,22 +45,19 @@ async function msgAct(m, x) {
     r = await api("/api/jobs/accept", { club: a.ref }); LU = null; SQUAD_CACHE = null; MSG_OPEN = null;
     toast(r.msg); TAB = "club"; return refresh();
   }
+  if (x === "go") { MSG_OPEN = null; return MSG_GO[a.kind][1](a); }
+  if (x === "deadline") { MSG_OPEN = null; return viewDeadline(); }
+  if (x === "deadline-skip") { await busy("The last hours…", () => api("/api/deadline/finish", {})); return refresh(); }
   if (x === "nat-squad") { MSG_OPEN = null; return show("jobs"); }
   if (x === "nat-accept") r = await api("/api/natjob/accept", { team: a.ref });
   else if (x === "nat-decline") r = await api("/api/natjob/decline", { team: a.ref });
   else if (x === "job-decline") r = await api("/api/jobs/decline", { club: a.ref });
   else if (x === "job-apply") r = await api("/api/jobs/apply", { club: a.ref });
   else {
-    let amount = null;
-    if (x === "counter" && a.kind === "bid") {
-      const v = await prompt("How much do you want for him? (€)", Math.round((o.fee || 0) * 1.2));
-      if (!v) return; amount = +String(v).replace(/[^\d.]/g, "");
-    }
-    if (x === "counter" && a.kind === "loan") {
-      const v = await prompt("Share of his wages they should pay (%)", Math.min(100, Math.round((o.share || 0) * 100) + 15));
-      if (!v) return; amount = (+v) / 100;
-    }
-    r = await api("/api/inbox", { id: a.ref, action: x, amount });
+    let more = {};
+    if (x === "counter") { more = await counterBox({ ...o, kind: a.kind, club: m.club && m.club.id }); if (!more) return; }
+    if (x === "loan-only") more = { amount: o.share, loan_only: true };
+    r = await api("/api/inbox", { id: a.ref, action: x === "loan-only" ? "counter" : x, ...more });
   }
   if (r && r.msg) toast(r.msg);
   await refresh();
@@ -82,6 +85,7 @@ async function viewInbox(openId) {
   view.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { MSG_FILTER = b.dataset.c; MSG_OPEN = null; viewInbox(); });
   view.querySelectorAll("[data-m]").forEach(b => b.onclick = () => viewInbox(b.dataset.m));
   view.querySelectorAll("[data-x]").forEach(b => b.onclick = () => msgAct(cur, b.dataset.x));
+  wireCases(view, () => refresh());
   $("#msg-all").onclick = async () => { await api("/api/messages/read", { all: true }); updateMsgBadge(); viewInbox(); };
   if ($("#msg-tr")) $("#msg-tr").onclick = e => { e.preventDefault(); show("market"); };
 }
