@@ -114,6 +114,11 @@ const I18N = (() => {
   // the entry of the dictionary that fits the whole text: the one with most words of its own
   function look(s) {
     if (D.has(s)) return { all: 1e6, text: D.get(s) };
+    // A news headline may be the exact inbox subject with a full stop appended.
+    if (s.endsWith(".") && D.has(s.slice(0, -1))) {
+      const label = D.get(s.slice(0, -1));
+      if (label) return { all: 1e6, text: label + (/[.!?…]$/.test(label) ? "" : ".") };
+    }
     // Prefer a named item and its numeric suffix to a generic phrase such as “X and Y”.
     const counted = s.match(/^(.+) (\([+−-]?[\d.,]+\))$/);
     if (counted && D.has(counted[1])) return { all: 1e6, text: D.get(counted[1]) + " " + counted[2] };
@@ -128,7 +133,7 @@ const I18N = (() => {
       const m = p.re.exec(s);
       if (!m) continue;
       const caps = m.slice(1);
-      if (caps.some((c, i) => (SENT.test(c) && !p.quoted[i]) || (p.n < 6 && (!c || c.length > 60 || / · |: /.test(c))))) continue;
+      if (caps.some((c, i) => (SENT.test(c) && !p.quoted[i]) || (p.n < 6 && (!c || c.length > 60 || / · |: |; /.test(c))))) continue;
       return { all: p.all, p, m };
     }
     return null;
@@ -144,6 +149,7 @@ const I18N = (() => {
   }
   const SEP = [" · ", " → ", "; ", ": ", " – ", " — ", " / ", ", "];
   function pieces(s) {
+    if (s.includes("; ")) return s.split("; ").map(tr).join("; ");
     if (/^[A-Z]{2,3}(\/[A-Z]{2,3})+$/.test(s)) return s.split("/").map(tr).join("/");      // positions
     if (/^(GK|[LR]W?B|CB|C[DA]?M|[LR][MW]|CF|ST)( (GK|[LR]W?B|CB|C[DA]?M|[LR][MW]|CF|ST))+$/.test(s)) return s.split(" ").map(tr).join(" ");
     let m = s.match(/^([^\p{L}\p{N}(€]+)(.+)$/u);         // signs before and after the words
@@ -171,12 +177,25 @@ const I18N = (() => {
     const hit = cache.get(text); if (hit !== undefined) return hit;
     if (/\n\n/.test(text.trim())) return text.split("\n\n").map(tr).join("\n\n");    // paragraphs
     const day = text.match(/^\s*(\d{4}(?:-\d\d-\d\d)?: )(.+)$/s); if (day) return day[1] + tr(day[2]);
+    // Press headlines put the final full stop outside the quoted statement.
+    const quote = text.match(/^([^“”]+: )?(“[^“”]+”)([.!?])$/);
+    if (quote) return tr(quote[1] || "") + tr(quote[2]) + quote[3];
     if (DATE.test(text)) return text;                      // (local() does the dates)
     const a = text.match(/^\s*/)[0], b = text.match(/\s*$/)[0], s = text.trim().replace(/[ \t\n]+/g, " ");
-    let r = find(s);
+    // Match complete replies before splitting quoted sentences. Keep authored quotes in the dictionary.
+    if (/^“[^“”]+”$/u.test(s) && !D.has(s)) {
+      const inside = s.slice(1, -1);
+      const reply = find(inside);
+      if (reply !== null) return a + "“" + reply + "”" + b;
+    }
+    // Old inbox entries include the numeral even for a single suspension.
+    const source = s.replace(/ is suspended for the next 1 match(?= in the |\.)/, " is suspended for the next match");
+    let r = find(source);
+    if (r === null && /^“[^“”]+”$/u.test(s)) r = "“" + tr(s.slice(1, -1)) + "”";
+
     if (r === null && /[^.…]…$/.test(s)) { r = find(s.slice(0, -1).trim()); if (r !== null) r += "…"; }      // "Saving…"
     if (r === null) {
-      const seg = s.split(SENT);
+      const seg = source.split(SENT);
       if (seg.length > 1) {
         const out = [];
         for (let i = 0; i < seg.length;) {                // the longest run of sentences the dictionary knows
@@ -241,7 +260,14 @@ const I18N = (() => {
     if (ctx === "mark") return s.replace(/^([A-Z]{2,3})(?= )/, code => D.get("position|" + code) || tr(code));
     const own = ctx && D.get(ctx + "|" + s.trim());
     if (own) return s.replace(s.trim(), own);
-    const out = tr(s);
+    if (ctx === "my-offer") return t(s, null, about).replace(/^(You|Você|Tú) /, "");
+    if (ctx === "inbox-body" && s.includes("\n")) return s.split("\n").map(line => t(line, null, about)).join("\n");
+    if (ctx === "inbox-summary") {
+      const full = t(s, null, about);
+      return full.length > 70 ? full.slice(0, 67).replace(/\s+\S*$/, "") + "…" : full;
+    }
+    // In an injury report or bid, DF is a pitch position, not a Brazilian state.
+    const out = tr(s.replace(/\(DF(?=\) has suffered |, \d+, \d+\))/, "(" + (D.get("position|DF") || "DF")));
     return local(/^\s*\p{Lu}/u.test(s) && !/^\s*\d/.test(out) ? up(out) : out);
   };
   const femOf = el => women === "names" && !!el.closest("[data-fem]");

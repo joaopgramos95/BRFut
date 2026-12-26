@@ -1,4 +1,4 @@
-BRFut 1.0.5 adds individual award artwork, a desktop sidebar, a monthly calendar, trophy filters and optional sponsor editing. It also improves national squad selection, penalty shoot-outs, pitch markings and layouts on smaller screens.
+BRFut 1.0.6 shows matchdays, cup rounds and legs on the next-match banner. It improves translations in press conferences, messages, club news and transfer negotiations, and updates calendar dates when switching languages.
 
 [Match recording credits](https://github.com/joaopgramos95/BRFut/blob/main/game/sounds/CREDITS.txt)
 

@@ -169,7 +169,8 @@ I18N_WOMEN.en = {
 "share of his next transfer": "share of her next transfer",
 "The number after a role: how well his attributes suit it.": "The number after a role: how well her attributes suit it.",
 "He follows one opponent for the whole match: that man sees less of the ball, and your marker gives a little of his own game. If the man leaves the pitch, the order ends.": "She follows one opponent for the whole match: that woman sees less of the ball, and your marker gives a little of her own game. If the woman leaves the pitch, the order ends.",
-"His release clause: {0} {1}": "Her release clause: {0} {1}"
+"His release clause: {0} {1}": "Her release clause: {0} {1}",
+"KINGS OF THE CONTINENT! {0}": "QUEENS OF THE CONTINENT! {0}"
 };
 I18N_WOMEN.pt = {
 "Scouts' estimate of his potential: {0}–{1}": "Estimativa dos olheiros para o potencial dela: {0}–{1}",
@@ -320,7 +321,6 @@ I18N_WOMEN.pt = {
 "A very serious injury, I'm afraid: his season may be over.": "Uma lesão muito séria, infelizmente: a temporada dela pode ter acabado.",
 "Nothing serious: he should be back within the week.": "Nada sério: ela deve voltar em menos de uma semana.",
 "A long spell out: you may want to look at cover for his position.": "Um longo período fora: talvez seja bom procurar uma substituta para a posição.",
-"{0} ({1}) has suffered {2}. The scans are in: he will be out for about {3}.{4}": "{0} ({1}) sofreu {2}. Os exames saíram: ela fica fora por cerca de {3}.{4}",
 "{0} is fit again": "{0} está recuperada",
 "{0} is suspended for the next {1} match{2}.{3}": "{0} está suspensa {1?pelo próximo~pelos próximos} {1} {1?jogo~jogos}.{3}",
 "{0}'s loan ends on {1}. You may make the move permanent for {2} before then; otherwise he returns to {3}.": "O empréstimo de {0} termina em {1}. Você pode contratá-la em definitivo por {2} até lá; senão, ela volta para {3:o}.",
@@ -704,7 +704,10 @@ I18N_WOMEN.pt = {
 "Saves the formation with the places you gave the players, the style, the marking and the whole board. Load it before any match, or during one.": "Salva a formação com os lugares que você deu às jogadoras, o estilo, a marcação e a prancheta toda. Use antes de qualquer jogo, ou durante um.",
 "Chemistry and captain": "Entrosamento e capitã",
 "His release clause: {0} {1}": "A multa rescisória dela: {0} {1}",
-"Each country has its own windows, and a deal needs the buyer's to be open. Free agents can sign any time; from 1 July, players in the last year of their contract can agree a pre-contract.": "Cada país tem suas janelas, e o negócio precisa que a de quem compra esteja aberta. Jogadoras livres podem assinar a qualquer momento; a partir de 1º de julho, quem está no último ano de contrato pode assinar um pré-contrato."
+"Each country has its own windows, and a deal needs the buyer's to be open. Free agents can sign any time; from 1 July, players in the last year of their contract can agree a pre-contract.": "Cada país tem suas janelas, e o negócio precisa que a de quem compra esteja aberta. Jogadoras livres podem assinar a qualquer momento; a partir de 1º de julho, quem está no último ano de contrato pode assinar um pré-contrato.",
+"CHAMPIONS! {0}": "CAMPEÃS! {0}",
+"CHAMPIONS OF THE WORLD! {0}": "CAMPEÃS DO MUNDO! {0}",
+"KINGS OF THE CONTINENT! {0}": "RAINHAS DO CONTINENTE! {0}"
 };
 I18N_WOMEN.es = {
 "New juniors arrive at the end-of-season tryouts, and one with every player you retire.": "Las nuevas juveniles llegan en las pruebas de final de temporada, y una más por cada jugadora que retiras.",
@@ -1158,5 +1161,8 @@ I18N_WOMEN.es = {
 "A real leader with the armband lifts the side; the squad notices who gets it, and who loses it.": "Una líder de verdad con el brazalete mejora al equipo; la plantilla se fija en quién lo recibe y quién lo pierde.",
 "Saves the formation with the places you gave the players, the style, the marking and the whole board. Load it before any match, or during one.": "Guarda la formación con los puestos que diste a las jugadoras, el estilo, el marcaje y toda la pizarra. Cárgala antes de cualquier partido, o durante uno.",
 "Chemistry and captain": "Química y capitana",
-"Each country has its own windows, and a deal needs the buyer's to be open. Free agents can sign any time; from 1 July, players in the last year of their contract can agree a pre-contract.": "Cada país tiene sus ventanas, y la operación necesita que la del comprador esté abierta. Las jugadoras libres pueden firmar en cualquier momento; desde el 1 de julio, quien está en su último año de contrato puede firmar un precontrato."
+"Each country has its own windows, and a deal needs the buyer's to be open. Free agents can sign any time; from 1 July, players in the last year of their contract can agree a pre-contract.": "Cada país tiene sus ventanas, y la operación necesita que la del comprador esté abierta. Las jugadoras libres pueden firmar en cualquier momento; desde el 1 de julio, quien está en su último año de contrato puede firmar un precontrato.",
+"CHAMPIONS! {0}": "¡CAMPEONAS! {0}",
+"CHAMPIONS OF THE WORLD! {0}": "¡CAMPEONAS DEL MUNDO! {0}",
+"KINGS OF THE CONTINENT! {0}": "¡REINAS DEL CONTINENTE! {0}"
 };

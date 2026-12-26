@@ -160,7 +160,7 @@ function unemployedView() {
     homeInbox($("#home-inbox"));
     if (n) {
       view.insertAdjacentHTML("afterbegin", `<div class="card" style="margin-bottom:16px"><h3>Your national team · next match</h3>
-        <div class="muted">${esc(n.comp_name)} · ${fmtDate(n.date)}</div>
+        <div class="muted">${esc(n.comp_name)} · ${fmtDate(n.date)}</div>${fixtureRound(n)}
         <div class="un-nat-vs">${club(n.home)}<span class="muted">v</span>${club(n.away)}</div>
         <button class="primary" id="un-nat">${n.date === S.date ? "Go to the match ▸" : "Advance to the match ▸"}</button></div>`);
       $("#un-nat").onclick = () => goToMatch();

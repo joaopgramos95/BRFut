@@ -667,6 +667,29 @@ class App:
                 "hg": f.home_goals, "ag": f.away_goals, "pens": f.pens, "events": f.events,
                 "stats": getattr(f, "stats", None)}
 
+    def next_fixture_json(self, f):
+        """Describe the scheduled round without changing the fixture or the calendar."""
+        data = self.fixture_json(f)
+        comp = live.comp_of(self.g(), f.comp)
+        if not comp or not 0 <= f.stage < len(comp.stages):
+            return data
+        stage = comp.stages[f.stage]
+        if isinstance(stage, RoundRobinStage):
+            data["matchday"] = f.round + 1
+            if len(comp.stages) > 1 or len(stage.groups) > 1:
+                data["phase"] = stage.name
+        elif isinstance(stage, KnockoutStage):
+            data["phase"] = round_name(stage, f.round)
+            legs = stage.round_legs(f.round)
+            if getattr(f, "series", False):
+                data["series_game"] = 1 + sum(m.date < f.date for m in stage.fixtures
+                                               if m.round == f.round and m.tie == f.tie)
+            elif legs == 2:
+                data["leg"] = 2 if f.decisive else 1
+            elif legs == 1:
+                data["single_leg"] = True
+        return data
+
     def nat_tactic_json(self, f):
         """For a national team's match: the user's formation and style for it (None: the assistant chooses)."""
         g = self.g()
@@ -785,12 +808,12 @@ class App:
                         "challenge": _challenges.view(g),
                         "news": g.news[-25:][::-1], "manager": career.manager_json(g),
                         "live": bool(getattr(g, "live", None)),
-                        "next": self.fixture_json(nxt) if nxt else None, "nat_tactic": self.nat_tactic_json(nxt),
+                        "next": self.next_fixture_json(nxt) if nxt else None, "nat_tactic": self.nat_tactic_json(nxt),
                         "messages": messages.unread(g), "actions": messages.open_actions(g),
                         "celebrate": _celebrate.celebrations(g)}
             nxt = g.next_user_fixture()
             return {"game": True, "women": women.wording(g), "conf": career.conf_json(g), "manager": career.manager_json(g), "date": g.date.isoformat(), "year": g.year, "club": self.club_json(g.user, True),
-                    "next": dict(self.fixture_json(nxt), places=self.league_places(nxt), derby=self.derby_json(nxt)) if nxt else None,
+                    "next": dict(self.next_fixture_json(nxt), places=self.league_places(nxt), derby=self.derby_json(nxt)) if nxt else None,
                     "nat_tactic": self.nat_tactic_json(nxt), "news": g.news[-25:][::-1],
                     "tactic": {"formation": g.tactic(g.user).formation, "style": g.tactic(g.user).style},
                     "training": g.w.clubs[g.user].training, "window": market.window_open(g.date, g.w.clubs[g.user].country),

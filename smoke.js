@@ -62,6 +62,18 @@
     if(I18N.t('Monday')!==({pt:'Segunda-feira',es:'Lunes',en:'Monday'})[lang]) throw Error('Weekday translation')
   }
   console.log('Verified training, prizes, 2D view and language switching')
+  const fixture = (await api('/api/state')).next
+  if (!fixture?.matchday || !el('.fixture-round')?.textContent.includes('Matchday ' + fixture.matchday)) throw Error('Missing matchday')
+  const cup = document.createElement('div')
+  cup.innerHTML = fixtureRound({phase:'Semi-finals',leg:2})
+  document.body.appendChild(cup)
+  for (const [lang,leg,reply] of [['pt','Volta','Somos melhores'],['es','Vuelta','Somos mejores'],['en','Second leg','We are better']]) {
+    I18N.set(lang)
+    if (!cup.textContent.includes(leg) || !I18N.t('“Yes. We are better, and we will show it.”').includes(reply)) throw Error('Round or press translation: '+lang)
+    if (!I18N.t('João is suspended for the next 1 match in the Copa do Brasil.').includes('Copa do Brasil')) throw Error('Missing suspension competition')
+  }
+  cup.remove()
+  console.log('Verified next match, cup leg, press answer and suspension notice')
   const month = await api('/api/calendar?month=3')
   if(month.days.length!==31 || !month.days[0].date.endsWith('-03-01')) throw Error('Calendar month missing')
   if(!el('#game-nav') || !el('[data-tab="natcall"]') || !prizeArt({n:"Ballon d'Or"}).includes('#br-aw-a')) throw Error('Navigation or prize artwork missing')

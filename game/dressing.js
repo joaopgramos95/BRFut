@@ -105,7 +105,7 @@ async function pressRoom(d) {
       ov.innerHTML = `<div class="card press" role="dialog" aria-label="Press conference"><div class="overline">${n.when === "pre" ? "Press conference before the match" : "Press conference after the match"}</div>
         ${n.over ? `<h2>That is all, thank you.</h2>${n.effects.length ? `<h4>How it was received</h4>${pressFelt(n.effects)}` : '<p class="muted">Nobody will remember it tomorrow.</p>'}<p><button class="primary" data-close>Leave the room</button></p>`
           : `<p class="muted small">Question ${n.i + 1} of ${n.n}</p><h2 class="press-q">${esc(n.q.text)}</h2>${felt && felt.length ? pressFelt(felt) : ""}
-             <div class="press-a">${n.q.answers.map(a => `<button data-say="${a[0]}">“${esc(a[1])}”</button>`).join("")}</div><p><button class="linkbtn" data-skip>Send the assistant</button></p>`}</div>`;
+             <div class="press-a">${n.q.answers.map(a => `<button data-say="${a[0]}">“<span>${esc(a[1])}</span>”</button>`).join("")}</div><p><button class="linkbtn" data-skip>Send the assistant</button></p>`}</div>`;
       ov.querySelectorAll("[data-say]").forEach(b => b.onclick = async () => { const r = await api("/api/press/say", { choice: b.dataset.say }); const x = await api("/api/press"); x.now ? draw(x.now, r.felt) : close(); });
       if (ov.querySelector("[data-skip]")) ov.querySelector("[data-skip]").onclick = async () => { await api("/api/press/skip", {}); close(); };
       if (ov.querySelector("[data-close]")) ov.querySelector("[data-close]").onclick = close;

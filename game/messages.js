@@ -11,9 +11,16 @@ const MSG_ICON = { transfers: ic("sub"), medical: ic("injury"), squad: ic("peopl
 let MSG_FILTER = "", MSG_OPEN = null;
 
 const msgDate = d => dShort(d) + " " + d.slice(0, 4);
+// The server shortens generated subjects in English. Recover the source for old messages too.
+function msgSummary(m) {
+  if (!m.subject?.endsWith("…") || !m.text?.startsWith(m.subject.slice(0, -1))) return esc(m.subject);
+  const colon = m.text.indexOf(":");
+  const source = colon > 0 && colon < 60 ? m.text.slice(0, colon) : m.text;
+  return `<span data-ctx="inbox-summary">${esc(source)}</span>`;
+}
 const msgLine = (m, sel) => `<button class="msg-row ${m.read ? "" : "unread"} ${sel ? "on" : ""}" data-m="${m.id}">
     <span class="msg-i">${MSG_ICON[m.cat] || ic("dot")}</span>
-    <span class="msg-sub"><b>${esc(m.subject)}</b><small>${esc(m.sender)}${m.open ? ' · <span class="msg-act">needs a decision</span>' : ""}</small></span>
+    <span class="msg-sub"><b>${msgSummary(m)}</b><small>${esc(m.sender)}${m.open ? ' · <span class="msg-act">needs a decision</span>' : ""}</small></span>
     <time>${dShort(m.date)}</time></button>`;
 
 // messages that lead somewhere, without waiting for a decision
@@ -76,10 +83,10 @@ async function viewInbox(openId) {
       <div class="spacer"></div><button class="linkbtn" id="msg-all">Mark all as read</button></div>
     <div class="msg-cats">${cats.map(([k, l]) => `<button data-c="${k}" class="${k === MSG_FILTER ? "on" : ""}">${l}${k === "action" && d.open ? ` <span class="badge">${d.open}</span>` : ""}</button>`).join("")}</div>
     <div class="msg-wrap card"><div class="msg-list">${list.map(m => msgLine(m, cur && m.id === cur.id)).join("") || '<p class="muted" style="padding:12px">No messages here.</p>'}</div>
-      <div class="msg-read">${cur ? `<div class="msg-head"><span class="msg-i big">${MSG_ICON[cur.cat] || ic("dot")}</span><div><h2>${esc(cur.subject)}</h2>
+      <div class="msg-read">${cur ? `<div class="msg-head"><span class="msg-i big">${MSG_ICON[cur.cat] || ic("dot")}</span><div><h2>${msgSummary(cur)}</h2>
           <div class="muted small">From <b>${esc(cur.sender)}</b> · ${fmtDate(cur.date)}</div></div></div>
           ${cur.club ? `<div class="msg-club">${club(cur.club)}</div>` : ""}
-          <p class="msg-text">${esc(cur.text)}</p>${msgActions(cur)}
+          <p class="msg-text" data-ctx="inbox-body">${esc(cur.text)}</p>${msgActions(cur)}
           ${cur.action && cur.action.pid ? `<p><a class="pname" data-card="${esc(cur.action.pid)}">Open the player's card</a> · <a href="#" id="msg-tr">Transfers › Offers</a></p>` : ""}`
         : '<p class="muted">Pick a message.</p>'}</div></div>`;
   view.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { MSG_FILTER = b.dataset.c; MSG_OPEN = null; viewInbox(); });

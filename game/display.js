@@ -15,7 +15,10 @@ for (const [key,pt,es] of [
   ["Optional sponsors can also be recoloured. Auto restores the original logo.","Também é possível recolorir os patrocinadores opcionais. Auto restaura o logotipo original.","También puedes cambiar el color de los patrocinadores opcionales. Auto restaura el logotipo original."]
 ]) I18N.add(key,{pt,es});
 
-function drawCalendarMonth(d, match) {
+// Localized dates are rendered by Intl and are excluded from the dictionary walk.
+document.addEventListener("langchange", () => document.getElementById("cal-grid")?.localizeDates?.());
+
+function drawCalendarMonth(d, match, selected) {
   const [year, month] = d.days[0].date.split("-").map(Number);
   const locale = {pt:"pt-BR", es:"es", en:"en-GB"}[I18N.lang];
   const date = (m, day = 1) => new Date(year,m-1,day,12);
@@ -38,7 +41,9 @@ function drawCalendarMonth(d, match) {
       ${day.events.map(e=>`<span class="month-match">${e.opp.badge?`<img src="${esc(e.opp.badge)}" alt="">`:""}<span>${esc(e.opp.name)}</span><strong>${e.played?esc(e.score):""}</strong></span>`).join("")}</button>`).join("")}</div>
     <section class="month-focus" aria-live="polite"></section>`;
   const buttons = [...grid.querySelectorAll(".month-day")];
+  let active = selected ?? Math.max(0,d.days.findIndex(x=>x.today));
   const focus = i => {
+    active = i;
     buttons.forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)));
     const day=d.days[i];
     grid.querySelector(".month-focus").innerHTML=`<b data-raw>${full(i+1)}</b>
@@ -46,7 +51,8 @@ function drawCalendarMonth(d, match) {
       ${day.notes.map(n=>`<div class="cal-note">${esc(n.text)}</div>`).join("")}`;
   };
   buttons.forEach((b,i)=>b.onclick=()=>focus(i));
-  focus(Math.max(0,d.days.findIndex(x=>x.today)));
+  grid.localizeDates = () => drawCalendarMonth(d, match, active);
+  focus(active);
 }
 
 // Shared with both tactical boards and the weekly XI. Lines stay behind the player controls.

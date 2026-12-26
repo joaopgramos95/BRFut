@@ -157,3 +157,8 @@ header#top #btn-next { min-height:44px; padding-inline:clamp(12px,1.7vw,30px); f
  .lineup .squadlist :is(td,th) {padding-inline:3px}
 }
 .so-k span {overflow-wrap:anywhere}
+
+.fixture-competition {min-width:0;overflow-wrap:anywhere;color:#d0ece6;font-size:13px}
+.fixture-round {display:flex;justify-content:center;align-items:baseline;flex-wrap:wrap;gap:2px 7px;margin-top:4px;color:var(--gold);font-size:14px;font-weight:750;line-height:1.35}
+.fixture-round>span {max-width:100%;overflow-wrap:anywhere}
+.fixture-round>span[aria-hidden] {opacity:.7}

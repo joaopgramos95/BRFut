@@ -220,6 +220,21 @@ function matchHtml(m) {
 }
 function showMatch(m) { view.innerHTML = `<div id="press-card"></div>` + matchHtml(m) + `<p><button onclick="show('club')">Back to Home</button></p>`; pressCard($("#press-card"), "post", m.date); }
 
+for (const [key, pt, es] of [
+  ["Matchday", "Rodada", "Jornada"], ["First leg", "Ida", "Ida"],
+  ["Second leg", "Volta", "Vuelta"], ["Single leg", "Jogo único", "Partido único"],
+  ["Series game", "Jogo", "Partido"]
+]) I18N.add(key, {pt, es});
+
+function fixtureRound(n) {
+  const parts = n.phase ? [`<span>${esc(n.phase)}</span>`] : [];
+  if (n.matchday) parts.push(`<span><span>Matchday</span> ${n.matchday}</span>`);
+  if (n.leg) parts.push(`<span>${n.leg === 1 ? "First leg" : "Second leg"}</span>`);
+  if (n.single_leg) parts.push("<span>Single leg</span>");
+  if (n.series_game) parts.push(`<span><span>Series game</span> ${n.series_game}</span>`);
+  return parts.length ? `<div class="fixture-round">${parts.join('<span aria-hidden="true">·</span>')}</div>` : "";
+}
+
 function viewClub() {
   const c = S.club, n = S.next;
   const partner = (label, name, logo) => `<button class="identity" onclick="show('sponsors')">
@@ -233,7 +248,7 @@ function viewClub() {
       <section class="matchday">
         <div class="fixture">
           <div class="overline">Next match${n ? " · " + fmtDate(n.date) : ""}</div>
-          ${n ? `<div class="fixture-teams">${team(n.home, "home")}<em>VS</em>${team(n.away, "away")}</div><b>${esc(n.comp_name)}</b>${n.derby ? `<div class="derby-line">${derbyChip(n.derby)}</div>` : ""}`
+          ${n ? `<div class="fixture-teams">${team(n.home, "home")}<em>VS</em>${team(n.away, "away")}</div><div class="fixture-competition"><b>${esc(n.comp_name)}</b>${fixtureRound(n)}</div>${n.derby ? `<div class="derby-line">${derbyChip(n.derby)}</div>` : ""}`
             : `<p>${S.season_break ? "Season over. Renew contracts, then start the new season." : S.still_in ? "Your next match will be set when the round ends." : "No more matches this season. The calendar stops on 30 December."}</p>`}
         </div>
         <div class="match-links">${n && S.nat_tactic ? `<button onclick="show('natlineup')"><small>${esc(S.nat_tactic.team)} tactic</small>${[S.nat_tactic.formation && esc(S.nat_tactic.formation), S.nat_tactic.style && styleName(S.nat_tactic.style)].filter(Boolean).join(" · ") || "the assistant's choice"}</button>`

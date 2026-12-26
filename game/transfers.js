@@ -190,7 +190,7 @@ async function openNego(pid, kind) {
   const draw = () => {
     if (d.error) { box.innerHTML = head + kindTabs() + `<p class="neg">${esc(d.error)}</p>`; wireTabs(); return; }
     const st = d.stage;
-    const log = d.rounds.map(r => `<div class="ng-msg ${r.who}"><b>${r.who === "you" ? "You" : r.who === "club" ? esc(p.club ? p.club.name : "Club") : esc(p.name)}</b> ${r.who === "you" ? `<span data-raw>${esc(I18N.t(r.text)).replace(/^(You|Você) /, "")}</span>` : esc(r.text)}</div>`).join("");
+    const log = d.rounds.map(r => `<div class="ng-msg ${r.who}"><b>${r.who === "you" ? "You" : r.who === "club" ? esc(p.club ? p.club.name : "Club") : esc(p.name)}</b> ${r.who === "you" ? `<span data-ctx="my-offer">${esc(r.text)}</span>` : esc(r.text)}</div>`).join("");
     const mood = `<div class="ng-mood">${["buy", "loan"].includes(d.kind) ? `<span>${esc(p.club ? p.club.name : "Club")} patience <b class="dots">${dots(d.mood.club)}</b></span>` : ""}
       ${d.kind !== "loan" ? `<span>${esc(p.name.split(" ").slice(-1)[0])}'s patience <b class="dots">${dots(d.mood.player)}</b></span>` : ""}</div>`;
     let form = "";
