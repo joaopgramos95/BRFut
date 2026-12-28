@@ -108,6 +108,44 @@ def top_up(g) -> int:
     return n
 
 
+OPENING_FLOOR = 18        # a career begins, or a league joins one, with at least this many players a club
+
+
+def open_short(g, keys=None) -> int:
+    """At a career's start (and for the clubs that join a save later: fm/newleagues.py): the smallest clubs, of whose squads the data
+    knows little or nothing, call up juniors until they have two goalkeepers and OPENING_FLOOR players. The user's too."""
+    import statistics
+    league = {}
+    for cid, members in g.w.members.items():
+        for c in members:
+            league.setdefault(c, cid)
+    level, n = {}, 0
+    for k in (list(g.w.clubs) if keys is None else keys):
+        c = g.w.clubs.get(k)
+        if c is None or not academy._is_club(k) or getattr(c, "dormant", False) or k not in league:
+            continue
+        keepers = sum(g.w.players[p].position == "GK" for p in c.player_ids)
+        if len(c.player_ids) >= OPENING_FLOOR and keepers:
+            continue
+        lid = league[k]
+        if len(c.player_ids) < 11:                       # a club known by a handful of players: the level of its league
+            if lid not in level:
+                known = [g.w.clubs[x].reputation for x in g.w.members[lid] if x in g.w.clubs and len(g.w.clubs[x].player_ids) >= 11]
+                known = known or [g.w.clubs[x].reputation for x in g.w.members[lid] if x in g.w.clubs and g.w.clubs[x].player_ids]
+                level[lid] = statistics.median(known) if known else 35.0
+            c.reputation = min(c.reputation, level[lid]) if len(c.player_ids) >= 5 else level[lid]
+        rng = random.Random(f"opening|{k}")
+        while keepers < 2:
+            j = academy.new_junior(g, c, rng, age=rng.choice([18, 19, 20]), line="GK")
+            c.academy.append(j)
+            academy.promote(g, k, j["id"])
+            keepers, n = keepers + 1, n + 1
+        while len(c.player_ids) < OPENING_FLOOR:
+            _sign_youth(g, c, rng, rng.choice([18, 19, 19, 20]))
+            n += 1
+    return n
+
+
 def migrate(g):
     assign_ages(g.w.players.values())
     backfill(g)

@@ -136,7 +136,7 @@ def refusal(g, p, club_id: str, loan: bool = False) -> str | None:
         if room.relations(g).get(p.id, 50) < 15:
             return f"{p.name} has worked with you before, and will not do it again."
     d = gap(g, p, club_id)
-    if d > (20 if loan else 14) and (p.age or 26) < 32:
+    if (loan and d > 12) or (not loan and d > 14 and (p.age or 26) < 32):
         return f"{p.name} is not interested in joining a club at {g.w.clubs[club_id].name}'s level."
     return None
 
@@ -424,6 +424,10 @@ def open_talks(g, pid: str, kind: str) -> dict:
     me = g.user
     d = {"pid": pid, "kind": kind, "club": p.club_id, "patience": PATIENCE, "club_patience": PATIENCE,
          "rounds": [], "started": g.date.isoformat(), "expires": (g.date + timedelta(DEAL_DAYS)).isoformat()}
+    if kind == "loan":
+        why = refusal(g, p, me, loan=True)
+        if why:
+            return {"error": why}
     if kind in ("buy", "loan"):
         d["stage"] = "club"
         d["ask"] = round(asking_price(g, pid) * _noise(f"ask|{pid}|{g.date}", 0.97, 1.08), -3)
@@ -529,9 +533,10 @@ def loan_terms_needed(g, p) -> dict:
     squad = sorted(g.w.squad(club.id), key=lambda q: -q.rating)
     rank = squad.index(p)
     young = (p.age or 26) <= 21
-    return {"rank": rank, "key": rank < 11 and not young, "short": len(squad) <= 18,
-            "share": 0.4 if young else 0.6 if rank >= 18 else 0.85,
-            "fee": 0.0 if young or rank >= 18 else round(0.04 * value(p), -3)}
+    reserve = rank >= 18 or p.listed == "loan"
+    return {"rank": rank, "key": rank < 11 and p.listed != "loan", "short": len(squad) <= 18,
+            "share": (0.65 if young else 0.75) if reserve else 0.85,
+            "fee": 0.0 if reserve else max(1000.0, round(0.04 * value(p), -3))}
 
 
 def offer_loan(g, pid: str, until: str, share: float, fee: float, option=None, obligation=False) -> dict:
@@ -539,14 +544,20 @@ def offer_loan(g, pid: str, until: str, share: float, fee: float, option=None, o
     if not d or d["kind"] != "loan" or d["stage"] != "club":
         return {"error": "There are no loan talks for this player."}
     p = g.w.players[pid]
+    from . import budgets
+    if p.loan or p.club_id != d["club"] or p.retired:
+        return {"error": "That loan is not possible."}
     club = g.w.clubs[p.club_id]
     me = g.w.clubs[g.user]
     end = date.fromisoformat(until)
     if end not in loan_ends(g):
         return {"error": "Pick one of the offered end dates."}
-    share = max(0.0, min(1.0, round(float(share), 2)))
-    fee = round(float(fee or 0), -3)
-    option = round(float(option), -3) if option else None
+    fee, option = float(fee or 0), float(option or 0)
+    if not (0 <= share <= 1 and fee >= 0 and option >= 0):
+        return {"error": "That loan is not possible."}
+    share = round(share, 2)
+    fee = round(fee, -3)
+    option = round(option, -3) or None
     obligation = bool(obligation and option)
     terms = f"until {end.strftime('%d %b %Y')}, you pay {round(share * 100)}% of his wage"
     terms += f", loan fee {eur(fee)}" if fee else ""
@@ -554,6 +565,13 @@ def offer_loan(g, pid: str, until: str, share: float, fee: float, option=None, o
     _say(d, "you", f"You propose a loan {terms}.")
     if fee > me.money:
         _say(d, "club", f"You cannot afford that fee: you have {eur(me.money)}.")
+        return d
+    if fee > budgets.transfer_left(g):
+        _say(d, "club", f"Your board stops you: there is {eur(budgets.transfer_left(g))} in the transfer budget (Office › Money).")
+        return d
+    room = max(0.0, budgets.wage_left(g))
+    if share * p.wage > room + 1:
+        _say(d, "club", f"Your board stops you: the wage budget has room for {eur(room)} more a year (Office › Money).")
         return d
     need = loan_terms_needed(g, p)
     from . import partners
@@ -574,7 +592,7 @@ def offer_loan(g, pid: str, until: str, share: float, fee: float, option=None, o
     want = {"share": need["share"], "fee": need["fee"],
             "option": None if not option else round(ask * (0.85 if obligation else 0.95), -3)}
     if obligation and option >= ask:
-        want["share"], want["fee"] = min(want["share"], 0.5), 0.0
+        want["share"], want["fee"] = min(want["share"], 0.65), 0.0
     short = []
     if share < want["share"]:
         short.append(f"you cover at least {round(want['share'] * 100)}% of his wage")
@@ -596,6 +614,7 @@ def offer_loan(g, pid: str, until: str, share: float, fee: float, option=None, o
             d["stage"] = "off"
             return d
         start_loan(g, pid, g.user, end, share, fee, option, obligation)
+        budgets.spent(g, fee)
         d["stage"] = "done"
         _say(d, "club", f"{club.name} agree, and {p.name} is happy to come. He joins you on loan.")
         return d

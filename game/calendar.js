@@ -10,11 +10,11 @@ async function viewCalendar(msg) {
   const icon = { training: ic("training"), window: ic("sub"), money: ic("coin"), intl: ic("globe"), season: ic("star") };
   const res = e => e.played ? ` <b class="cal-res ${e.res}">${e.score}</b>` : "";
   const match = e => `<div class="cal-ev cal-match">${e.opp.badge ? `<img src="${e.opp.badge}" alt="">` : '<span class="nobadge"></span>'}
-      <span><b>${e.home ? "v" : "at"} ${esc(e.opp.name)}</b>${res(e)}<br><span class="muted small">${esc(e.comp_name)} · ${e.home ? "home" : "away"}${e.opp_strength != null ? " · strength " + e.opp_strength : ""}</span></span></div>`;
+      <span><b>${e.home ? "v" : "at"} ${esc(e.opp.name)}</b>${res(e)}<br><span class="muted small">${leagueLogo(e.comp)}${esc(e.comp_name)} · ${e.home ? "home" : "away"}${e.opp_strength != null ? " · strength " + e.opp_strength : ""}</span></span></div>`;
   const next = d.next;
   const card = d.live ? `<p>A match is in progress.</p><button class="primary" id="cal-go">Back to the match</button>`
     : d.replay ? `<p>Finish the replay first.</p>`
-    : d.match_today ? `<h2>Match day</h2><p>${next.home ? "v" : "at"} <b>${esc(next.opp.name)}</b> · ${esc(next.comp_name)}</p>
+    : d.match_today ? `<h2>Match day</h2><p>${next.home ? "v" : "at"} <b>${esc(next.opp.name)}</b> · ${leagueLogo(next.comp)}${esc(next.comp_name)}</p>
         <button class="primary" id="cal-go">Go to the match ▸</button>`
     : `<h2>Advance calendar</h2><p>${next ? `Next match in <b>${d.days_to_next}</b> day${d.days_to_next === 1 ? "" : "s"}: ${next.home ? "v" : "at"} ${esc(next.opp.name)} (${esc(next.comp_name)}).` : "No match of yours on the calendar."}
         ${hint("Move forward one day: training, the market and the rest of the world go on.")}</p>

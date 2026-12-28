@@ -158,18 +158,20 @@ class Game:
         carry over New Year."""
         from . import eurosplit
         from . import extras
+        from . import leaguemodes
         extras.open_season(self)                # a Confederations Cup in June: the clubs' dates keep off it
         carry = {cid: c for cid, c in getattr(self, "comps", {}).items() if eurosplit.carried(c)}
         split = eurosplit.active(self)
         self.comps = {}
         state_of = {c.id: c.state for c in self.w.clubs.values()}
+        playoffs = leaguemodes.on(self.w, "playoffs")
         for cid, clubs in self.members.items():
             if split and eurosplit.euro_league(self, cid):
                 continue
             info = self.w.comps[cid]
             playable = [c for c in clubs if c in self.w.clubs]
             self.comps[cid] = structure.build(cid, info.name, info.country, seeded(self.w, playable), info.kind,
-                                              self.rng, state_of, name_of=self._club_name)
+                                              self.rng, state_of, name_of=self._club_name, playoffs=playoffs)
         self._add_continental()
         national = cups.build_all(self)          # after the continental cups: clubs in them enter later rounds
         self.comps.update(intl.club_cups(self))
@@ -185,6 +187,8 @@ class Game:
             cups.assign(self, comp, intl.club_exclude(self, cid, "cup", intl.comp_conf(self, cid, comp)))
             self.comps[cid] = comp
         self.comps.update(carry)
+        from . import regional
+        regional.build(self)
         extras.season_start(self)               # the optional tournaments the manager chose (fm/extras.py)
         self.add_barrages()
         spacing.resolve(self, news=False)
@@ -192,7 +196,9 @@ class Game:
     def add_barrages(self):
         """The play-offs between divisions (structure.BARRAGES), dated in early December; drawn later. (Europe's,
         once it plays August-May, are drawn with its season in July: fm/eurosplit.py.)"""
-        from . import eurosplit
+        from . import eurosplit, leaguemodes
+        if leaguemodes.on(self.w, "playoffs"):
+            return                              # the play-offs of each league decide everything
         rules = {(u, l): n for u, l, n in structure.promotion_rules(set(self.comps))}
         for upper, (name, lower, lower_home) in structure.BARRAGES.items():
             key = "PO-" + upper
@@ -232,6 +238,9 @@ class Game:
     def reformat_unplayed(self):
         """A competition whose format changed in structure.build since this season was drawn is drawn again, with
         the same clubs, as long as none of its matches has been played (older saves)."""
+        from . import leaguemodes
+        if leaguemodes.on(self.w, "playoffs"):
+            return
         for cid in list(getattr(self, "comps", {})):
             comp = self.comps[cid]
             if cid not in structure.ZONES_FINAL_REDUCIDO or type(comp).__name__ == "ZonesFinalReducido":
@@ -310,7 +319,7 @@ class Game:
             if club_id not in comp.clubs or comp.kind not in ("league", "pool"):
                 continue
             info = self.w.comps.get(cid)
-            tier = 1 if comp.kind == "pool" else ({"BRA-A": 1, "BRA-B": 2, "BRA-C": 3, "BRA-D": 4}.get(cid)
+            tier = 1 if comp.kind == "pool" else ({"BRA-A": 1, "BRA-B": 2, "BRA-C": 3, "BRA-D": 4, "BRA-E": 5}.get(cid)
                                                  or (info.tier if info and info.tier else 1))
             best = tier if best is None else min(best, tier)
         return commercial.DIVISION.get(best, 0.3) if best else commercial.STATE_ONLY
@@ -467,6 +476,7 @@ class Game:
                    all(f.played or f.date.year > self.year for f in c.fixtures) for c in self.comps.values()) or \
             self.date >= date(self.year, 12, 31)
 
+    @gcpause.paused()                      # (a day of matches makes a million small objects)
     def advance_day(self) -> list[Fixture]:
         """Play everything scheduled for self.date, then move to the next day. Returns the matches played."""
         if self.date.weekday() == 0 and getattr(self, "weekly_done", None) != self.date:
@@ -476,12 +486,7 @@ class Game:
         for cid, comp in self.comps.items():
             if cid == "REPLAY":                     # a replay never plays itself (fm/replay.py)
                 continue
-            todo = comp.on(self.date)
-            for f in todo:
-                self.play(comp, f)
-                played.append(f)
-            if todo:
-                comp.after_matches()
+            played.extend(self._play_today(comp))
         self.draw_barrages()
         for f in self.friendlies:
             if f.date == self.date and not f.played:
@@ -493,6 +498,17 @@ class Game:
         prizes.sweep(self)                 # prize money for rounds reached and leagues finished (fm/prizes.py)
         self._daily()
         self.date += timedelta(1)
+        return played
+
+    def _play_today(self, comp):
+        played = []
+        while todo := comp.on(self.date):
+            for f in todo:
+                self.play(comp, f)
+            played.extend(todo)
+            comp.after_matches()
+            if comp.id != "X-INICIO":
+                break
         return played
 
     def advance_to_next_user_match(self) -> Optional[Fixture]:
@@ -545,11 +561,16 @@ class Game:
         if self.user in rec:
             rec[self.user] *= 1 + .04 * staff.edge(self, "fitness")
         lvl = {c.id: sharpness.training_level(c.training) for c in self.w.clubs.values()}
+        neutral, drift = sharpness.NEUTRAL, sharpness.DRIFT
         for p in self.w.players.values():
-            energy.recover_day(p, rec.get(p.club_id, 1.0))
-            sharpness.day(p, lvl.get(p.club_id, 50.0))
+            if p.energy < 100.0:
+                energy.recover_day(p, rec.get(p.club_id, 1.0))
             if p.injured_days:
+                sharpness.day(p, 0.0)      # (towards the injured level)
                 p.injured_days -= 1
+            else:                          # sharpness.day, written out: every player of the world, every day
+                s = getattr(p, "sharpness", neutral)
+                p.sharpness = s + drift * (lvl.get(p.club_id, 50.0) - s)
         from . import eurosplit
         if (self.date.month, self.date.day) == eurosplit.CLOSE_DAY and eurosplit.active(self) and \
                 not getattr(self, "replay", None) and getattr(self, "euro_drawn", None) != self.year:
@@ -563,12 +584,16 @@ class Game:
             finance.monthly(self)
             life.mark(self, "wages")
             economy.refresh_values(self)
+            before = {c.id: c.money for c in self.w.clubs.values()}
             for c in self.w.clubs.values():
                 commercial.monthly_income(c)
             life.mark(self, "sponsors")
             from . import merch
             merch.monthly(self)                 # replica shirt sales (fm/merch.py)
             life.mark(self, "shirts")
+            for c in self.w.clubs.values():
+                c.money -= economy.operating_cost(c, c.money - before[c.id])
+            life.mark(self, "overhead")
             confidence.monthly(self)
         stadium.daily(self)
         jobs.daily(self)
@@ -620,7 +645,10 @@ class Game:
         if club == self.user:
             from . import secondteam
             secondteam.sync(self)           # the second team's match: its line-up swapped in (fm/secondteam.py)
-        squad = [p for p in self.w.squad(club) if not intl.on_duty(self, p.id, day or self.date)]
+        squad = self.w.squad(club)
+        if club == self.user and not getattr(self, "_second_busy", False):
+            squad = secondteam.match_squad(self)      # (the second team's match: the juniors may play too)
+        squad = [p for p in squad if not intl.on_duty(self, p.id, day or self.date)]
         tac = self.tactic(club)
         if club != self.user and opponent:
             tac = ai_match_tactic(self, club, opponent, home, tac)
@@ -664,6 +692,10 @@ class Game:
                   freestyle=freestyle.for_match(self, comp, f))
         from . import referees
         m.set_referee(referees.appoint(self, comp, f))           # his strictness: fouls and cards (fm/referees.py)
+        if f.comp == "X-INICIO":
+            m.period_end = {1: 10, 2: 20}
+            m.added = [0, 0]
+            f.venue = comp.host
         m.hold_ht = live
         m.et_base = et_base
         from . import bigday
@@ -700,15 +732,22 @@ class Game:
             from . import extras as _extras
             side = "u20" if _extras.plays_u20(self, comp, self.user) else \
                 "second" if secondteam.state(self).get("active") else "first"
+            if side == "second":
+                secondteam.log(self, comp, f)   # on the list of its matches (Second team tab)
             secondteam.after_match(self)        # the first team back after the second team's match
             restore_fixed_lineup(self)
         if comp is None:                    # friendly
             for pid, mins in res.player_minutes.items():
-                p = self.w.players[pid]
+                p = self.w.players.get(pid)
+                if p is None:                   # a junior in the second team (extras.after_match)
+                    continue
                 energy.spend(p, mins, 0.6)
                 sharpness.gain(p, mins, 0.7)
             for pid, days in res.injuries.items():
-                self.w.players[pid].hurt(days, self.year)
+                if pid in self.w.players:
+                    self.w.players[pid].hurt(days, self.year)
+            if self.user in (f.home, f.away):
+                _extras.after_match(self, m, res)
             exposure.match_gain(self, f.home, f.away, friendly=True)
             return
         stage = comp.stage_for(f)
@@ -784,6 +823,8 @@ class Game:
         later = {f.comp for f in self.same_day_others(target)}   # the user's other match today waits its turn
         order = [target.comp] + [c for c in self.comps if c != target.comp and c not in later]
         for cid in order:
+            if (cid == "X-INICIO") != (target.comp == "X-INICIO"):
+                continue
             comp = self.comps.get(cid)
             if comp is None:
                 continue
@@ -894,17 +935,14 @@ class Game:
         self.end_day()
         return target
 
+    @gcpause.paused()
     def end_day(self):
         """Everything else scheduled today (other competitions, other friendlies, the national teams), then the
         next day."""
         for cid, comp in self.comps.items():
             if cid == "REPLAY":
                 continue
-            todo = comp.on(self.date)
-            for f in todo:
-                self.play(comp, f)
-            if todo:
-                comp.after_matches()
+            self._play_today(comp)
         for f in self.friendlies:
             if f.date == self.date and not f.played:
                 self.play_friendly(f)
@@ -1034,7 +1072,9 @@ class Game:
         own = {k: v for k, v in rankings.items() if k not in closed}       # Europe's were settled in July
         own_champions = {k: v for k, v in champions.items() if base_id(k) not in closed}
         swaps = [c.swap() for k, c in self.comps.items() if isinstance(c, Barrage) and c.swap() and k not in closed]
-        self.members = next_members(self.members, own, self.w, swaps)
+        from . import regional
+        berths = regional.places(self, own)
+        self.members = next_members(self.members, own, self.w, swaps, berths)
         from . import statefix
         statefix.migrate(self)
         relegated = relegated_clubs(old_members, self.members)
@@ -1169,6 +1209,11 @@ class Game:
         stadium.migrate(g)
         from . import newleagues
         newleagues.migrate(g)               # whole leagues added after the career began (once per save)
+        from .world import fill_badges, refresh_colours
+        fill_badges(g.w)                    # clubs that joined before their badges were found
+        refresh_colours(g)                  # ... and before their colours were (once per save)
+        from . import legends as _legends
+        _legends.refresh_looks(g)           # fictional clubs whose real kits were found later (once per save)
         scouting.refund_signing_fees(g)     # youth signings became free on 2026-12-22: fees given back once
         from . import fans
         fans.ensure(g)                      # older saves: fan bases from today's values (fm/fans.py)
@@ -1386,13 +1431,14 @@ def relegated_clubs(old: dict, new: dict) -> set:
     out = set()
     for upper, lower, _ in structure.promotion_rules(set(old)):
         out |= set(old.get(upper, [])) & set(new.get(lower, []))
-    if "BRA-D" in old:
-        national = {c for k in ("BRA-A", "BRA-B", "BRA-C", "BRA-D") for c in new.get(k, ())}
-        out |= set(old["BRA-D"]) - national
+    last = structure.last_national(old)
+    if last:
+        national = {c for k in structure.NATIONAL for c in new.get(k, ())}
+        out |= set(old[last]) - national
     return out
 
 
-def next_members(members: dict, rankings: dict, w: World, swaps=()) -> dict:
+def next_members(members: dict, rankings: dict, w: World, swaps=(), berths=()) -> dict:
     """Apply promotion/relegation between linked competitions (and the play-offs between divisions won by the
     lower club: `swaps` of (upper, lower, down, up)), and rebuild Série D from the states."""
     new = {cid: list(v) for cid, v in members.items()}
@@ -1406,8 +1452,8 @@ def next_members(members: dict, rankings: dict, w: World, swaps=()) -> dict:
         down = [c for c in rankings[upper] if c in members[upper]][-n:]
         # Older worlds include some Série C clubs in Série D as well. A club
         # already in A/B/C cannot earn a second place by winning promotion from D.
-        if upper == "BRA-C" and lower == "BRA-D":
-            in_higher = {c for k in ("BRA-A", "BRA-B", "BRA-C") for c in members.get(k, ())}
+        if lower == structure.last_national(members):
+            in_higher = {c for k in structure.NATIONAL if k != lower for c in members.get(k, ())}
             up = [c for c in dict.fromkeys(rankings[lower])
                   if c in members[lower] and c not in in_higher][:n]
             down = down[-len(up):] if up else []
@@ -1422,15 +1468,22 @@ def next_members(members: dict, rankings: dict, w: World, swaps=()) -> dict:
                   and not reserves.is_reserve(w, c)][:len(down)]
         new[upper] = [c for c in new[upper] if c not in down] + up
         new[lower] = [c for c in new[lower] if c not in up] + down
-    if "BRA-D" in members and "BRA-D" in rankings:
-        size = len(members["BRA-D"])
-        abc = {c for cid in ("BRA-A", "BRA-B", "BRA-C") for c in new.get(cid, [])}
+    last = structure.last_national(members)        # the Série D, or the Série E in the careers that have it
+    if last and last in rankings:
+        size = len(members[last])
+        above = [k for k in structure.NATIONAL if k in members and k != last]
+        abc = {c for cid in above for c in new.get(cid, [])}
         state_firsts = sorted(cid for cid in members if cid.startswith("BRA-") and cid.endswith("-1")
                               and len(cid.split("-")) == 3)
-        quota = {cid: sum(1 for c in members["BRA-D"] if c in members[cid]) for cid in state_firsts}
+        quota = {cid: sum(1 for c in members[last] if c in members[cid]) for cid in state_firsts}
         # Include all relegated clubs, even those also listed in last year's D.
-        intake = list(dict.fromkeys(c for c in new["BRA-D"]
-                                    if c not in abc and (c in members.get("BRA-C", ()) or c not in members["BRA-D"])))
+        intake = list(dict.fromkeys(c for c in new[last]
+                                    if c not in abc and (c in members.get(above[-1], ()) or c not in members[last])))
+        for club in berths:
+            if club in w.clubs and club not in abc and club not in intake and len(intake) < size:
+                intake.append(club)
+                state = "BRA-" + (w.clubs[club].state or "") + "-1"
+                quota[state] = max(0, quota.get(state, 0)-1)
         for cid in state_firsts:
             k = 0
             for c in rankings.get(cid, []):
@@ -1440,10 +1493,10 @@ def next_members(members: dict, rankings: dict, w: World, swaps=()) -> dict:
                     intake.append(c)
                     k += 1
         if len(intake) < size:
-            for c in rankings["BRA-D"]:
+            for c in rankings[last]:
                 if len(intake) >= size:
                     break
                 if c not in abc and c not in intake:
                     intake.append(c)
-        new["BRA-D"] = intake[:size]
+        new[last] = intake[:size]
     return new

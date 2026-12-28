@@ -25,7 +25,7 @@ async function viewU20(sub, comp) {
 
 function u20Side(body, d) {
   const n = d.next;
-  const nextTxt = n ? `<b>${fmtDate(n.date)}</b> · ${esc(n.comp_name)} · ${club(n.home)} v ${club(n.away)}
+  const nextTxt = n ? `<b>${fmtDate(n.date)}</b> · ${leagueLogo(n.comp)}${esc(n.comp_name)} · ${club(n.home)} v ${club(n.away)}
       <div class="muted small">${n.i_play ? "You play it: the Next match button stops on it." : n.clash ? `Your first team plays that day: ${esc(d.coach)} takes the U20 match.` : `${esc(d.coach)} plays it.`}</div>`
     : '<span class="muted">No U20 match left this season.</span>';
   const POL = { never: "never: juniors only", fringe: "only those outside the first team's regulars", any: "anyone under 20" };
@@ -43,7 +43,7 @@ function u20Side(body, d) {
       <h3 style="margin-top:14px">Next U20 match</h3><div>${nextTxt}</div></div>
     <div class="card"><h3>Competitions${hint("The U20 sides play their own national league, cup and (in Brazil) state championship, and the best of last season's U20 leagues meet in continental cups, for the same trophies as the first teams.")}</h3>${d.comps.length ? `<table class="mtable">${d.comps.map(c => `<tr>
         <td><div class="u20-cup">${trophySvg(c.kind === "continental" ? "big" : c.kind === "league" ? "plate" : c.kind === "state" ? "shield" : "cup", 30, c.champion ? "gold" : "silver", c.parent)}</div></td>
-        <td><a href="#" data-table="${esc(c.id)}">${esc(c.name)}</a>${c.champion ? `<div class="muted small">Champion: ${esc(c.champion.name)}</div>` : ""}</td>
+        <td>${leagueLogo(c.id)}<a href="#" data-table="${esc(c.id)}">${esc(c.name)}</a>${c.champion ? `<div class="muted small">Champion: ${esc(c.champion.name)}</div>` : ""}</td>
         <td class="num">${esc(c.where)}</td></tr>`).join("")}</table>` : '<p class="muted">Your U20 side plays in no competition this season.</p>'}</div>
     <div class="card" style="grid-column:1/-1"><h3>Squad · ${d.squad.length} players</h3>
       <table class="mtable"><tr><th>Pos</th><th>Player</th><th></th><th class="num">Age</th><th class="num">Ovr</th><th class="num">Pot</th><th>Energy</th><th></th>
@@ -61,7 +61,7 @@ function u20Side(body, d) {
 
 function u20Matches(body, d) {
   body.innerHTML = `<div class="card scroll"><h3>U20 matches · ${S.year}</h3>${d.fixtures.length ? `<table>${d.fixtures.map((f, i) =>
-    `<tr><td>${f.date}</td><td class="muted">${esc(f.comp_name)}</td><td>${club(f.home)}</td>
+    `<tr><td>${f.date}</td><td class="muted">${leagueLogo(f.comp)}${esc(f.comp_name)}</td><td>${club(f.home)}</td>
      <td class="num">${f.played ? `<a href="#" data-i="${i}">${f.hg} – ${f.ag}${f.pens ? ` <span class="muted small">(${f.pens[0]}–${f.pens[1]} p)</span>` : ""}</a>` : "v"}</td><td>${club(f.away)}</td></tr>`).join("")}</table>`
     : '<p class="muted">No U20 matches this season.</p>'}</div>`;
   body.querySelectorAll("a[data-i]").forEach(a => a.onclick = e => { e.preventDefault(); showMatch(d.fixtures[+a.dataset.i]); });
@@ -73,7 +73,7 @@ async function u20Honours(body) {
       <div class="tname small">${esc(t.comp)}</div><div class="muted small">${t.year}</div></div>`).join("")}</div>`
     : '<p class="muted">No U20 title yet.</p>'}</div>
     <div class="card"><h3>U20 champions</h3>${h.comps.length ? `<table class="mtable">${h.comps.map(e => `<tr><td><div class="u20-cup">${trophySvg(e.shape, 30, "gold", e.parent)}</div></td>
-      <td><b>${esc(e.name)}</b></td><td>${e.winners.slice(0, 4).map(w => `<span class="small">${w.year}: ${w.winner ? esc(w.winner.name) : "?"}</span>`).join(" · ")}</td></tr>`).join("")}</table>`
+      <td>${leagueLogo(e.id)}<b>${esc(e.name)}</b></td><td>${e.winners.slice(0, 4).map(w => `<span class="small">${w.year}: ${w.winner ? esc(w.winner.name) : "?"}</span>`).join(" · ")}</td></tr>`).join("")}</table>`
     : '<p class="muted">No U20 competition has finished yet.</p>'}</div>`;
 }
 

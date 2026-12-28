@@ -296,7 +296,14 @@ def build(g, mid_season: bool = False):
         comp.dates = [pick_dates(g.year, 1, ((start.month, start.day), (end.month, end.day), pri, sec))]
         out[comp.id] = comp
         parent[comp.id] = "INTERCONTINENTAL"
+    from . import regional
+    if not women(g) and "BRA-RJ-1" in g.members:
+        opg = regional.knockout(g, regional.OPG, regional.rio_field(g, youth=True))
+        if opg:
+            add(opg, "OPG", ((8, 4), (11, 26), {2}, {3}))
     s["comps"], s["parent"], s["year"] = out, parent, g.year
+    if regional.OPG in out:
+        regional.space(g)
     s["stats"], s["susp"] = {}, {}
     for c in g.w.clubs.values():
         for j in getattr(c, "academy", None) or ():      # cards in the first team's competitions (fm/extras.py)
@@ -807,6 +814,9 @@ def play_day(g, skip=()):
             comp.after_matches()
             _title(g, cid, comp)
     _draw_intercontinental(g)
+    if any(f.date == g.date for c in s["comps"].values() if c.country == "Brazil" for f in c.fixtures):
+        from . import regional
+        regional.space(g)
 
 
 def _draw_intercontinental(g):
@@ -898,6 +908,8 @@ def rekey(g, old: str, new: str):
     if old in s["susp"]:
         s["susp"][new] = s["susp"].pop(old)
     _CACHE.pop(old, None)
+    from . import secondteam
+    secondteam.rekey(g, old, new)
     ul = s.get("lineup")
     if ul:
         ul["slots"] = [new if x == old else x for x in ul.get("slots") or []]

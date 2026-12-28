@@ -164,6 +164,7 @@ COUNTRY_PACK = {
     "Germany": "de", "Austria": "de", "Switzerland": "de",
     "France": "fr", "Belgium": "fr", "Italy": "it", "Netherlands": "nl",
     "Norway": "nordic", "Sweden": "nordic", "Finland": "nordic", "Denmark": "nordic",
+    "Iceland": "nordic", "Faroe Islands": "nordic", "Greenland": "nordic", "Madagascar": "af",
     "Slovakia": "slavic", "Slovenia": "slavic", "Poland": "slavic", "Hungary": "slavic", "Serbia": "slavic",
     "Croatia": "slavic", "Ukraine": "slavic", "Czechia": "slavic", "Bosnia and Herzegovina": "slavic",
     "Greece": "el", "Turkey": "tr", "Russia": "ru", "China": "zh", "Japan": "ja", "South Korea": "ko",

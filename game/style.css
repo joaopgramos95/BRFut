@@ -72,6 +72,15 @@ input, select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); 
 /* ---------------------------------------------------------------- pitch and shirts */
 .lineup { display: grid; gap: 16px; grid-template-columns: minmax(420px, 560px) 1fr; align-items: start; }
 @media (max-width: 1000px) { .lineup { grid-template-columns: 1fr; } }
+#sec-matches { min-width: 0; }
+#sec-matches table { width: 100%; table-layout: fixed; font-size: .9em; }
+#sec-matches td { white-space: normal; overflow-wrap: anywhere; width: 30%; padding-left: 3px; padding-right: 4px; }
+#sec-matches td:first-child { width: 28%; } #sec-matches td.num { width: 12%; text-align: center; }
+@media (min-width: 1001px) {          /* the second team's matches: under its pitch, beside the squad list */
+  .lineup:has(> #sec-matches) { grid-template-rows: auto 1fr; }
+  .lineup:has(> #sec-matches) > .squadlist { grid-row: 1 / span 2; grid-column: 2; }
+  .lineup > #sec-matches { grid-column: 1; grid-row: 2; }
+}
 .pitchwrap { display: flex; gap: 10px; align-items: stretch; }
 .pitch { position: relative; flex: 1; container-type: inline-size; aspect-ratio: 68 / 92; border-radius: 10px; overflow: hidden;
   background: repeating-linear-gradient(180deg, #2f8a45 0 9.09%, #2a7f3f 9.09% 18.18%);
@@ -135,13 +144,16 @@ input, select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); 
 /* ---------------------------------------------------------------- live matchday */
 body.inlive nav#tabs, body.inlive nav#groups { opacity: .55; }
 main > .live { display: flex; flex-direction: column; gap: 12px; }
+/* each a layer of its own: a change of any text (the minute, the comments) made the Mac app paint all the badges of the day's
+   matches again, a fifth of a second on a day of forty, and the 2D pitch stumbled */
+.live > .games, .live > .featured, #lv-2d, .live .tbar img, #lv-2d .p2-club img { will-change: transform; }
 #lv-panel { scroll-margin-top: 64px; }
 .livebar { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 150px 1fr auto; gap: 14px; align-items: center;
   background: #14251b; color: #fff; padding: 10px 14px; border-radius: var(--radius); box-shadow: 0 2px 8px rgba(0,0,0,.18); }
 .livebar .clock b { font-size: 24px; font-variant-numeric: tabular-nums; } .livebar .clock span { color: #a7c4b0; font-size: 12px; }
 .livebar .prog { height: 8px; background: rgba(255,255,255,.15); border-radius: 99px; overflow: hidden; position: relative; }
 .livebar .prog::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.45); }
-.livebar .prog i { display: block; height: 100%; background: linear-gradient(90deg, #4fbf6c, #a5e27a); transition: width .3s; }
+.livebar .prog i { display: block; height: 100%; background: linear-gradient(90deg, #4fbf6c, #a5e27a); transform-origin: 0 50%; transition: transform .3s; will-change: transform; }
 .livebar .ctrl { display: flex; gap: 6px; align-items: center; }
 .livebar .muted { color: #a7c4b0; font-size: 12px; }
 .livebar button { padding: 4px 10px; }
@@ -172,7 +184,7 @@ main > .live { display: flex; flex-direction: column; gap: 12px; }
 .grow .gs { background: #1b1f1c; color: #fff; text-align: center; border-radius: 4px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 2px 0; }
 .grow .gev { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grow.mine { border-color: var(--accent); background: #eaf6ee !important; box-shadow: 0 0 0 3px rgba(15,122,61,.12); }
-.grow.flash .gs { animation: goal 1.6s ease; }
+.grow.flash .gs { animation: goal 1.6s ease; will-change: transform; }
 @keyframes goal { 0%, 60% { background: #f2c811; color: #1b1f1c; transform: scale(1.15); } 100% { } }
 @media (max-width: 1100px) { .grow { grid-template-columns: minmax(0,1fr) 62px minmax(0,1fr) 150px; } .grow .gst { display: none; }
   .featured { grid-template-columns: 1fr; } }
@@ -1032,3 +1044,22 @@ button .ic { width: 1.25em; height: 1.25em; }
 .aw-team { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 3px 12px; margin-top: 6px; font-size: 13px; }
 .aw-team > div { display: flex; align-items: center; gap: 6px; min-width: 0; } .aw-pos { width: 32px; flex: none; } .aw-team .crest { flex: none; }
 .aw-shelf { margin-bottom: 14px; } .aw-won svg { color: #b9811c; } .aw-side .crest { vertical-align: middle; } .aw-side .linkbtn { margin-top: 8px; }
+/* New game: the optional items, and the clubs that trade leagues */
+.ng-group { margin-top: 18px; } .ng-group h3 { margin: 0 0 6px; }
+.ng-opts { display: grid; border: 1px solid var(--line); border-radius: 10px; }
+.ng-opt { display: flex; gap: 12px; align-items: center; padding: 11px 14px; } .ng-opt + .ng-opt { border-top: 1px solid var(--line); }
+.ng-opt input { width: 17px; height: 17px; flex: none; margin: 0; } label.ng-opt { cursor: pointer; }
+.ng-opt > span:not(.ng-pick) { flex: 1; min-width: 0; } .ng-pick { display: flex; gap: 10px; align-items: center; white-space: nowrap; }
+.ng-foot { margin-top: 18px; justify-content: flex-end; }
+.sw-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } .sw-cols section { min-width: 0; }
+.sw-cols .row { flex-wrap: nowrap; } .sw-cols select { min-width: 0; flex: 1; } .sw-q { width: 100%; box-sizing: border-box; margin: 8px 0; }
+.sw-list { height: 340px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.sw-list button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-radius: 0; padding: 7px 12px; white-space: normal; color: inherit; }
+.sw-list button + button { border-top: 1px solid var(--line); } .sw-list button:hover { background: #3fae6a1c; }
+.sw-list button[aria-selected="true"] { background: #3fae6a4d; } .sw-list p { padding: 0 12px; }
+.sw-list .crest, .sw-now .crest, .sw-made .crest { width: 24px; height: 24px; object-fit: contain; vertical-align: middle; }
+.sw-bar { display: flex; gap: 14px; align-items: center; margin-top: 12px; } .sw-now { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; flex: 1; }
+.sw-x { font-size: 18px; } #sw-msg:empty { display: none; } #sw-made h3 { margin: 18px 0 6px; }
+.sw-made > div { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.pt-tick { width: 1%; } #nat-best[hidden], #nat-all[hidden] { display: none; }
+@media (max-width: 700px) { .sw-cols { grid-template-columns: 1fr; } .sw-list { height: 220px; } .sw-bar { flex-direction: column; align-items: stretch; } .sw-made > div { grid-template-columns: 1fr auto; } .sw-made > div > span { grid-column: 1; } .sw-made > div > button { grid-column: 2; grid-row: 1 / span 2; } }

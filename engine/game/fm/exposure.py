@@ -44,14 +44,16 @@ TOP_LEAGUE_PRESTIGE = {
     "South Korea": 42, "Norway": 40, "Sweden": 40, "Morocco": 40, "Romania": 38,
     # added 2026-12-25
     "Israel": 42, "Serbia": 42, "United Arab Emirates": 42, "Qatar": 42, "Hungary": 40, "Finland": 34,
+    # added 2026-12-27
+    "Iceland": 28, "Faroe Islands": 18, "Madagascar": 12, "Greenland": 5,
 }
 # the women's leagues among themselves (fm/women.py)
 W_PRESTIGE = {"W-ENG-1": 85, "W-USA-1": 82, "W-ESP-1": 76, "W-GER-1": 74, "W-FRA-1": 72, "W-ITA-1": 62, "W-JPN-1": 58,
               "W-BRA-1": 58, "W-SWE-1": 55, "W-MEX-1": 54, "W-NED-1": 52, "W-AUS-1": 50, "W-NOR-1": 48, "W-ENG-2": 46,
               "W-ARG-1": 44}
 POOL_PRESTIGE = 40          # countries present only with their top clubs
-BRA_NATIONAL = {"BRA-A": 68, "BRA-B": 46, "BRA-C": 32, "BRA-D": 22}
-BRA_STATE_ONLY = {1: 13, 2: 8, 3: 5, 4: 3}
+BRA_NATIONAL = {"BRA-A": 68, "BRA-B": 46, "BRA-C": 32, "BRA-D": 22, "BRA-E": 17}
+BRA_STATE_ONLY = {1: 13, 2: 8, 3: 5, 4: 3, 5: 2}
 CONTINENTAL_BONUS = {"CHAMPIONS": 15, "LIBERTADORES": 12, "EUROPA": 8, "AFC": 6, "CONCACAF": 6, "SUDAMERICANA": 5,
                      "CAF": 5, "CONFERENCE": 4, "CLUBWC": 10,
                      "W-CHAMPIONS": 13, "W-EUROPACUP": 5, "W-LIBERTADORES": 9, "W-CONCACAF": 6, "W-AFC": 5}

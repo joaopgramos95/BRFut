@@ -1,4 +1,4 @@
-BRFut 1.0.6 shows matchdays, cup rounds and legs on the next-match banner. It improves translations in press conferences, messages, club news and transfer negotiations, and updates calendar dates when switching languages.
+BRFut 1.0.7 adds Copa Rio, Copa Paulista, Copa FGF, Copa Sul-Sudeste, Torneio OPG and the optional Torneio Início, with new trophies and competition logos. Includes the club map, updated loan negotiations and tighter finances for smaller clubs. New competitions enter existing careers at the next season setup.
 
 [Match recording credits](https://github.com/joaopgramos95/BRFut/blob/main/game/sounds/CREDITS.txt)
 

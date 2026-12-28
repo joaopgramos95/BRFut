@@ -201,8 +201,9 @@ def available(w) -> list:
     return out
 
 
-def inject(w, keys, user=None) -> list:
-    """Put the chosen women's clubs into world w (before the Game is made). Returns their ids."""
+def inject(w, keys, user=None, stay=()) -> list:
+    """Put the chosen women's clubs into world w (before the Game is made). Returns their ids. stay: clubs that do
+    not go down to make room (fm/leagueswap.py)."""
     import copy
     from .legends import insert
     keys = [k for k in dict.fromkeys(keys or [])]
@@ -224,7 +225,7 @@ def inject(w, keys, user=None) -> list:
             w.players[pid] = ww.players[pid]
         c.money = round(_money(c), -3)
         made.append(k)
-    protect = set(made) | ({user} if user else set())
+    protect = set(made) | set(stay) | ({user} if user else set())
     for k in sorted(made, key=lambda x: -w.clubs[x].reputation):
         insert(w, k, _home(w, rows[k]), protect)
         c = w.clubs[k]

@@ -35,11 +35,12 @@ TICKET_PRICE = {"Brazil": 15.0, "England": 60.0, "Spain": 45.0, "Germany": 35.0,
                 "Portugal": 20.0, "Netherlands": 30.0, "USA": 40.0, "Argentina": 12.0, "Saudi Arabia": 15.0,
                 "Japan": 30.0, "Mexico": 15.0, "Scotland": 30.0, "Belgium": 25.0, "Turkey": 15.0}
 DEFAULT_PRICE = 15.0
+TICKET_PRICE.update({"Madagascar": 2.0, "Greenland": 5.0})
 BIG_EUROPE = {"England", "Spain", "Germany", "Italy", "France"}
 EUROPE_ASIA = {"Portugal", "Netherlands", "Belgium", "Turkey", "Scotland", "Switzerland", "Austria", "Greece",
                "Russia", "Ukraine", "Croatia", "Serbia", "Poland", "Czechia", "Denmark", "Norway", "Sweden", "Finland",
                "Hungary", "Slovakia", "Slovenia", "Japan", "South Korea", "China", "Saudi Arabia", "Qatar", "USA",
-               "Australia", "Canada", "Ireland", "Wales", "Bosnia", "Iran", "Israel", "United Arab Emirates"}
+               "Australia", "Canada", "Ireland", "Wales", "Bosnia", "Iran", "Israel", "United Arab Emirates", "Iceland", "Faroe Islands"}
 ELASTIC_ABOVE, ELASTIC_BELOW = 1.3, 0.5
 RENT_SHARE = 0.08
 

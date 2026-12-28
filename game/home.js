@@ -66,7 +66,7 @@ I18N.add("Download BRFut", {pt:"Baixar BRFut", es:"Descargar BRFut"});
 I18N.add("Other Linux distributions", {pt:"Outras distribuições Linux", es:"Otras distribuciones Linux"});
 
 function showDownloads() {
-  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.6/BRFut-1.0.6-";
+  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.7/BRFut-1.0.7-";
   const link = (name, file) => `<a href="${base}${file}" target="_blank" rel="noopener noreferrer">
     <span>${name}</span><b data-raw>${file.split(".").pop().toUpperCase()} ↓</b></a>`;
   const box = document.createElement("dialog");
@@ -110,9 +110,19 @@ function confirmBox(cur, what, go) {
 // ------------------------------------------------------------------------------- picking a club
 let PICK_STATE = null;      // last country/league browsed in the Clubs tab
 async function clubPicker(el, onPick, actionLabel, opts = {}) {
-  const fresh = (opts.fresh ? "&fresh=1" : "") + (opts.women ? "&women=1" : "");
+  if (opts.map) {                          // the world map (map.js) or the list, as the user left it
+    const key = "brfut.picker." + opts.map, now = localStorage.getItem(key) || (opts.map === "new" ? "map" : "list");
+    el.innerHTML = `<div class="mp-switch" role="group"><button type="button" data-v="map">World map</button><button type="button" data-v="list">List</button></div><div class="mp-host"></div>`;
+    const host = el.querySelector(".mp-host"), open = v => {
+      el.querySelectorAll(".mp-switch button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+      return v === "map" ? clubMap(host, onPick, opts) : clubPicker(host, onPick, actionLabel, { ...opts, map: null });
+    };
+    el.querySelectorAll(".mp-switch button").forEach(b => b.onclick = () => { localStorage.setItem(key, b.dataset.v); open(b.dataset.v); });
+    return open(now);
+  }
+  const fresh = (opts.fresh ? "&fresh=1" : "") + (opts.women ? "&women=1" : "") + ((opts.swaps || []).length ? "&swaps=" + encodeURIComponent(JSON.stringify(opts.swaps)) : "");
   el.innerHTML = `<div class="row"><input id="cp-q" placeholder="Search a club…" style="min-width:240px"><button id="cp-go">Search</button>
-    <span class="muted">or browse</span><select id="cp-country"><option>Loading…</option></select><select id="cp-comp"></select></div><div id="cp-list" class="cp-list"></div>`;
+    <span class="muted">or browse</span><select id="cp-country"><option>Loading…</option></select><select id="cp-comp"></select><span id="cp-logo"></span></div><div id="cp-list" class="cp-list"></div>`;
   const B = await api("/api/browse?x=1" + fresh);
   const cs = $("#cp-country"), cc = $("#cp-comp");
   const keep = opts.keep && PICK_STATE;
@@ -128,7 +138,7 @@ async function clubPicker(el, onPick, actionLabel, opts = {}) {
       <span class="cp-act">${actionLabel} ›</span></button>`).join("") : '<p class="muted">No club found.</p>';
     $("#cp-list").querySelectorAll(".cp-club").forEach(b => b.onclick = () => onPick(clubs.find(c => c.id === b.dataset.id)));
   };
-  const list = async () => { if (opts.keep) PICK_STATE = { country: cs.value, comp: cc.value };
+  const list = async () => { $("#cp-logo").innerHTML = leagueLogo(cc.value, "mid"); if (opts.keep) PICK_STATE = { country: cs.value, comp: cc.value };
     $("#cp-list").innerHTML = '<p class="muted">Loading…</p>'; draw(await api("/api/browse?comp=" + encodeURIComponent(cc.value) + fresh)); };
   const search = async () => {
     const t = $("#cp-q").value.trim(); if (!t) return;
@@ -139,7 +149,7 @@ async function clubPicker(el, onPick, actionLabel, opts = {}) {
   comps(true);
 }
 
-// New game: who is managing (each player names their own manager), the level of play, then the club.
+// New game: who is managing (each player names their own manager), the level of play, the optional items, then the club.
 const WHO = [["men", "Men's football", "Over 1,800 clubs of the men's game. You can also let women's teams into these leagues, on the next screen."],
   ["women", "Women's football", "A world of women's clubs only: NWSL, WSL and WSL2, Brasileirão Feminino, Liga F, Frauen-Bundesliga and nine more leagues, the Champions League, the Libertadores and the World Cup."]];
 const modeIcon = d => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -164,7 +174,8 @@ function newGameView(cur, step = 1, pick = {}) {
       if (name.length < 2) { $("#ng-msg").textContent = "Write the manager's name first."; return $("#ng-name").focus(); }
       newGameView(cur, 2, { ...pick, name });
     };
-    view.querySelectorAll(".ng-whob").forEach(b => b.onclick = () => { pick.women = b.dataset.w === "women";
+    view.querySelectorAll(".ng-whob").forEach(b => b.onclick = () => { const w = b.dataset.w === "women"; if (w !== !!pick.women) pick.swaps = [];      // (another world of clubs)
+      pick.women = w;
       view.querySelectorAll(".ng-whob").forEach(x => x.classList.toggle("on", x === b)); });
     $("#ng-next").onclick = go;
     $("#ng-name").onkeydown = e => { if (e.key === "Enter") go(); };
@@ -174,43 +185,30 @@ function newGameView(cur, step = 1, pick = {}) {
   if (step === 2) {
     view.innerHTML = `<div class="card ng-card"><button class="linkbtn" id="ng-back">‹ Back</button><h2>Level of play</h2>
       <p class="muted">Manager: <b>${esc(pick.name)}</b>. How does the career begin?</p>
-      ${pick.women ? "" : `<label class="ng-extras"><input type="checkbox" id="ng-extras" ${pick.extras ? "checked" : ""}> <b>Optional tournaments</b>
-        ${hint("Cups that no longer exist, with the rules of their last edition (Copa Sul-Minas, Torneio Rio-São Paulo, Copa Mercosul, Copa CONMEBOL, Supercopa Libertadores, UEFA Cup Winners' Cup, UEFA Intertoto Cup, FIFA Confederations Cup), the EFL Trophy, and invented ones: a cup for the clubs of each big capital city and the State Champions Trophy. You choose which of them to play before every season.")}</label>`}
-      <label class="ng-extras"><input type="checkbox" id="ng-free" ${pick.freestyle ? "checked" : ""}> <b>Freestyle mode</b>
-        ${hint("The same game, with these changes in every match of the career: unlimited substitutions; rolling substitutions (a player who came off may go back on, as often as you like, and he gets his legs back on the bench; one sent off or injured may not); a side's 10th foul of each half gives the other side a shootout in the American style (a run at the keeper from 35 yards, five seconds to score; about 4 in 10 go in); and the assistant, when he makes the changes, rotates every minute as often as it helps, to bring on a player who plays the role better or to rest a tired one. Without it, you can still play single matches of the optional tournaments this way, on their pre-match screen.")}</label>
-      ${pick.women ? "" : `<label class="ng-extras"><input type="checkbox" id="ng-ffp" ${pick.fairPlay ? "checked" : ""}> <b>Financial fair play</b>
-        ${hint("In the leagues that have the rule, the squad may cost only a share of the club's income. The accounts are checked at the end of every season: a warning first, then fines and a ban on paying transfer fees. Without it you spend as you like, within the club's budgets.")}</label>`}
-      ${pick.women ? "" : `<div class="ng-extras"><b>Fictional and legendary teams</b>
-        ${hint("Clubs of films and TV (AFC Richmond, Tabajara FC, ...), the great club sides of history (Flamengo 1981, Milan 1989, ...) and the great national teams (every World Cup winner). They join the competitions of their country; their players never age and can be bought like anyone.")}
-        <span class="muted small">${(pick.legends || []).length ? `${pick.legends.length} chosen` : "none"}</span> <button class="linkbtn" id="ng-leg">Choose…</button></div>
-      <div class="ng-extras"><b>Women's teams in the men's leagues</b>
-        ${hint("No realism, just fun: women's clubs enter the top division of their country and play against the men. The weakest clubs go down a division to make room. The players' ratings are EA's own, on the same scale as the men's.")}
-        <span class="muted small">${(pick.womenClubs || []).length ? `${pick.womenClubs.length} chosen` : "none"}</span> <button class="linkbtn" id="ng-wom">Choose…</button></div>`}
       <div class="htiles ng-modes">${MODES.map(m => `<button class="htile ng-mode${pick.mode === m.id ? " on" : ""}" data-m="${m.id}">
         <span class="hicon">${modeIcon(m.icon)}</span><b>${m.title}</b><span class="muted small">${m.sub}</span></button>`).join("")}</div></div>`;
     $("#ng-back").onclick = () => newGameView(cur, 1, pick);
-    if (!pick.women) $("#ng-extras").onchange = e => { pick.extras = e.target.checked; };
-    $("#ng-free").onchange = e => { pick.freestyle = e.target.checked; };
-    if (!pick.women) $("#ng-ffp").onchange = e => { pick.fairPlay = e.target.checked; };
-    if (!pick.women) { $("#ng-leg").onclick = () => newGameView(cur, "legends", pick); $("#ng-wom").onclick = () => newGameView(cur, "women", pick); }
     view.querySelectorAll(".ng-mode").forEach(b => b.onclick = () => newGameView(cur, 3, { ...pick, mode: b.dataset.m }));
     return;
   }
+  if (step === 3) return optionsView(cur, pick);
   if (step === "legends") return legendsView(cur, pick);
   if (step === "women") return womenView(cur, pick);
+  if (step === "swaps") return swapsView(cur, pick);
   const mode = MODES.find(m => m.id === pick.mode);
   const mine = (pick.legendData || []).filter(x => x.kind !== "nation" && (pick.legends || []).includes(x.key));
   const nLeg = pick.women ? 0 : (pick.legends || []).length;
+  const nSw = (pick.swaps || []).length;
   const wIds = pick.women ? [] : (pick.womenClubs || []), wMine = (pick.womenData || []).flatMap(l => l.clubs).filter(c => wIds.includes(c.id));
   view.innerHTML = `<div class="card"><button class="linkbtn" id="ng-back">‹ Back</button><h2>New game</h2>
-    <p class="muted">${esc(pick.name)} · ${mode.title}${pick.women ? " · Women's football" : ""}${pick.extras && !pick.women ? " · optional tournaments" : ""}${pick.freestyle ? " · Freestyle" : ""}${pick.fairPlay && !pick.women ? " · financial fair play" : ""}${nLeg ? ` · ${nLeg} fictional or legendary team${nLeg > 1 ? "s" : ""}` : ""}${wIds.length ? ` · ${wIds.length} women's team${wIds.length > 1 ? "s" : ""}` : ""}. Choose the club${pick.mode === "billionaire" ? " the new owners have bought" : pick.mode === "rags" ? " to rescue" : ""}. Seasons follow the calendar year, starting in 2027.</p>
+    <p class="muted">${esc(pick.name)} · ${mode.title}${pick.women ? " · Women's football" : ""}${pick.extras && !pick.women ? " · optional tournaments" : ""}${pick.freestyle ? " · Freestyle" : ""}${pick.fairPlay && !pick.women ? " · financial fair play" : ""}${pick.playoffs ? " · play-offs" : ""}${pick.serieE && !pick.women ? " · Série E" : ""}${nLeg ? ` · ${nLeg} fictional or legendary team${nLeg > 1 ? "s" : ""}` : ""}${wIds.length ? ` · ${wIds.length} women's team${wIds.length > 1 ? "s" : ""}` : ""}${nSw ? ` · ${nSw} league swap${nSw > 1 ? "s" : ""}` : ""}. Choose the club${pick.mode === "billionaire" ? " the new owners have bought" : pick.mode === "rags" ? " to rescue" : ""}. Seasons follow the calendar year, starting in 2027.${pick.playoffs || pick.serieE && !pick.women ? " The league chosen here is the club's own today; with the options you ticked it may start in another division." : ""}</p>
     ${wMine.length ? `<div class="lg-mine"><span class="muted small">Manage one of the women's teams you added:</span> ${wMine.map(c => `<button class="chip wm-pick" data-id="${esc(c.id)}">${c.badge ? `<img class="crest" src="${c.badge}" alt="">` : ""} ${esc(c.name)}</button>`).join(" ")}</div>` : ""}
     ${mine.length && !pick.women ? `<div class="lg-mine"><span class="muted small">Manage one of the teams you added:</span> ${mine.map(x => `<button class="chip lg-pick" data-k="${esc(x.key)}">${flagImg(x.flag)} ${esc(x.name)}</button>`).join(" ")}</div>` : ""}
     <div id="picker"></div></div>`;
-  $("#ng-back").onclick = () => newGameView(cur, 2, pick);
+  $("#ng-back").onclick = () => newGameView(cur, 3, pick);
   const start = c => confirmBox(cur, `${esc(pick.name)} takes charge of ${esc(c.name)}${pick.mode === "realism" ? "" : ` (${mode.title})`}?`, () =>
     busy("Setting up the world…", async () => {
-      const r = await api("/api/new", { club: c.id, name: pick.name, mode: pick.mode, extras: !!pick.extras, freestyle: !!pick.freestyle, fair_play: !!pick.fairPlay && !pick.women, legends: pick.legends || [], women: !!pick.women, womenClubs: wIds });
+      const r = await api("/api/new", { club: c.id, name: pick.name, mode: pick.mode, extras: !!pick.extras, freestyle: !!pick.freestyle, fair_play: !!pick.fairPlay && !pick.women, playoffs: !!pick.playoffs, serie_e: !!pick.serieE && !pick.women, legends: pick.legends || [], women: !!pick.women, womenClubs: wIds, swaps: pick.swaps || [] });
       if (r && r.error) throw new Error(r.error);
       const used = JSON.parse(localStorage.getItem("brfut-managers") || "[]").filter(n => n !== pick.name);
       localStorage.setItem("brfut-managers", JSON.stringify([pick.name, ...used].slice(0, 6)));
@@ -218,7 +216,107 @@ function newGameView(cur, step = 1, pick = {}) {
     }));
   view.querySelectorAll(".lg-pick").forEach(b => b.onclick = () => { const x = mine.find(m => m.key === b.dataset.k); start({ id: "LEG:" + x.key, name: x.name }); });
   view.querySelectorAll(".wm-pick").forEach(b => b.onclick = () => start(wMine.find(c => c.id === b.dataset.id)));
-  clubPicker($("#picker"), start, "Manage", { fresh: true, women: !!pick.women });
+  clubPicker($("#picker"), start, "Manage", { fresh: true, women: !!pick.women, swaps: pick.swaps, map: "new" });
+}
+
+// New game: everything that is optional, on a screen of its own. All off is the game as it is.
+function optionsView(cur, pick) {
+  const tick = (id, key, title, sub, more) => `<label class="ng-opt"><input type="checkbox" id="${id}" data-key="${key}" ${pick[key] ? "checked" : ""}>
+    <span><b>${title}</b> ${more}<br><span class="muted small">${sub}</span></span></label>`;
+  const choose = (id, n, title, sub, more) => `<div class="ng-opt"><span><b>${title}</b> ${more}<br><span class="muted small">${sub}</span></span>
+    <span class="ng-pick"><span class="muted small">${n ? `${n} chosen` : "none"}</span> <button id="${id}">Choose…</button></span></div>`;
+  const men = !pick.women, nSwaps = (pick.swaps || []).length;
+  const group = (title, items) => { const xs = items.filter(Boolean); return xs.length ? `<section class="ng-group"><h3>${title}</h3><div class="ng-opts">${xs.join("")}</div></section>` : ""; };
+  view.innerHTML = `<div class="card ng-card"><button class="linkbtn" id="ng-back">‹ Back</button><h2>Optional items</h2>
+    <p class="muted">Nothing here is needed: leave it all as it is for the normal game.</p>
+    ${group("Competitions", [
+      men && tick("ng-extras", "extras", "Optional tournaments", "Cups of the past, city cups and other extra tournaments.", hint("Cups that no longer exist, with the rules of their last edition (Copa Sul-Minas, Torneio Rio-São Paulo, Copa Mercosul, Copa CONMEBOL, Supercopa Libertadores, UEFA Cup Winners' Cup, UEFA Intertoto Cup, FIFA Confederations Cup), the EFL Trophy, and invented ones: a cup for the clubs of each big capital city and the State Champions Trophy. You choose which of them to play before every season.")),
+      tick("ng-po", "playoffs", "Play-offs in every league", "Bigger divisions in two groups, then knockout rounds up to a final.", hint("As the Brasileirão was decided until 2002, now in every league. Divisions grow to as many as 28 clubs, with the strongest of the divisions below. The clubs are split into two groups and play everyone in their group home and away; then come the round of 16 (in leagues of 20 clubs or more), the quarter-finals, the semi-finals and the final, over two legs. In groups of nine clubs or fewer, everyone meets four times. The last divisions with the most clubs have four or eight groups.")),
+      men && tick("ng-se", "serieE", "Brasileirão Série E", "A fifth national division in Brazil.", hint("The fifth division that Brazilian clubs proposed to the CBF in 2025 and that never came to be: the Série D shrinks to 20 clubs, played like the Série C, and below it comes a Série E of 64 clubs, filled through the state championships."))])}
+    ${group("Clubs", [
+      choose("ng-swp", nSwaps, "Clubs in other leagues", "Move clubs to another league or division before the career starts.", hint("Two clubs trade places, so every league keeps its size. They may be from different countries.")),
+      men && choose("ng-leg", (pick.legends || []).length, "Fictional and legendary teams", "Clubs of films and TV, and the great sides of history.", hint("Clubs of films and TV (AFC Richmond, Tabajara FC, ...), the great club sides of history (Flamengo 1981, Milan 1989, ...) and the great national teams (every World Cup winner). They join the competitions of their country; their players never age and can be bought like anyone.")),
+      men && choose("ng-wom", (pick.womenClubs || []).length, "Women's teams in the men's leagues", "Women's clubs enter the top division of their country.", hint("No realism, just fun: women's clubs enter the top division of their country and play against the men. The weakest clubs go down a division to make room. The players' ratings are EA's own, on the same scale as the men's."))])}
+    ${group("Rules", [
+      tick("ng-free", "freestyle", "Freestyle mode", "Unlimited rolling substitutions, and shootouts after ten fouls.", hint("The same game, with these changes in every match of the career: unlimited substitutions; rolling substitutions (a player who came off may go back on, as often as you like, and he gets his legs back on the bench; one sent off or injured may not); a side's 10th foul of each half gives the other side a shootout in the American style (a run at the keeper from 35 yards, five seconds to score; about 4 in 10 go in); and the assistant, when he makes the changes, rotates every minute as often as it helps, to bring on a player who plays the role better or to rest a tired one. Without it, you can still play single matches of the optional tournaments this way, on their pre-match screen.")),
+      men && tick("ng-ffp", "fairPlay", "Financial fair play", "A limit on what the squad may cost, with fines and transfer bans.", hint("In the leagues that have the rule, the squad may cost only a share of the club's income. The accounts are checked at the end of every season: a warning first, then fines and a ban on paying transfer fees. Without it you spend as you like, within the club's budgets."))])}
+    <div class="row ng-foot"><button class="primary" id="ng-next">Choose the club ▸</button></div></div>`;
+  $("#ng-back").onclick = () => newGameView(cur, 2, pick);
+  $("#ng-next").onclick = () => newGameView(cur, 4, pick);
+  view.querySelectorAll(".ng-opt input").forEach(i => i.onchange = () => { pick[i.dataset.key] = i.checked; });
+  for (const [id, to] of [["#ng-swp", "swaps"], ["#ng-leg", "legends"], ["#ng-wom", "women"]]) if ($(id)) $(id).onclick = () => newGameView(cur, to, pick);
+}
+
+// New game: clubs that trade leagues (fm/leagueswap.py). A list on each side; one club of each, and they change places.
+const SW_AT = [{}, {}];          // the league shown on each side
+async function swapsView(cur, pick) {
+  const base = "/api/browse?fresh=1" + (pick.women ? "&women=1" : "");
+  const url = more => base + ((pick.swaps || []).length ? "&swaps=" + encodeURIComponent(JSON.stringify(pick.swaps)) : "") + more;
+  view.innerHTML = '<div class="card"><p class="muted">Loading…</p></div>';
+  const B = await api(base), done = () => newGameView(cur, 3, pick), sel = [null, null];
+  const here = c => B.find(b => b.country === c) || B[0];
+  [["Brazil", 0], ["Brazil", 1]].forEach(([c, n], i) => {
+    if (!B.some(b => b.country === SW_AT[i].country && b.comps.some(x => x.id === SW_AT[i].comp))) {
+      const x = here(c); SW_AT[i] = { country: x.country, comp: (x.comps[n] || x.comps[0]).id }; } });
+  const crest = c => c.badge ? `<img class="crest" src="${c.badge}" alt="" loading="lazy">` : "";
+  view.innerHTML = `<div class="card"><button class="linkbtn" id="sw-back">‹ Back</button><h2>Clubs in other leagues</h2>
+    <p class="muted">Pick a club on each side and swap them: each takes the other's place, so every league keeps its size. Between countries, Brazilian clubs give up their state championship too. Clubs keep their city, players and money.</p>
+    <div class="sw-cols">${[0, 1].map(i => `<section data-side="${i}"><div class="row"><select class="sw-country" aria-label="Country">${B.map(b => `<option value="${esc(b.country)}">${esc(b.country)}</option>`).join("")}</select>
+      <select class="sw-comp" aria-label="League"></select></div>
+      <input class="sw-q" placeholder="Search a club…" aria-label="Search a club"><div class="sw-list" role="listbox"></div></section>`).join("")}</div>
+    <div class="sw-bar"><div class="sw-now" id="sw-now"></div><button class="primary" id="sw-go" disabled>Swap</button></div>
+    <p class="neg small" id="sw-msg" role="alert"></p>
+    <div id="sw-made"></div>
+    <div class="row wm-foot"><button class="primary" id="sw-done">Done ▸</button> <span class="muted small" id="sw-n"></span></div></div>`;
+  const side = i => view.querySelector(`[data-side="${i}"]`);
+  const now = () => {
+    $("#sw-now").innerHTML = [0, 1].map(i => sel[i] ? `<span>${crest(sel[i])} <b>${esc(sel[i].name)}</b> <span class="muted small">${esc(sel[i].comp_name)}</span></span>` : '<span class="muted">pick a club</span>').join('<span class="sw-x" aria-hidden="true">⇄</span>');
+    $("#sw-go").disabled = !(sel[0] && sel[1]);
+  };
+  const rows = (i, clubs, found) => {
+    const box = side(i).querySelector(".sw-list");
+    box.innerHTML = clubs.length ? clubs.map(c => `<button role="option" data-id="${esc(c.id)}" aria-selected="${!!sel[i] && sel[i].id === c.id}">${crest(c)}<span><b>${esc(c.name)}</b>
+      <span class="muted small">${found ? esc(c.comp_name) : `strength ${c.strength}`}</span></span></button>`).join("") : '<p class="muted">No club found.</p>';
+    box.querySelectorAll("button").forEach(b => b.onclick = () => { sel[i] = clubs.find(c => c.id === b.dataset.id); $("#sw-msg").textContent = "";
+      box.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", x === b)); now(); });
+  };
+  const asked = [0, 0];
+  const list = async i => {
+    const n = ++asked[i], at = SW_AT[i], q = side(i).querySelector(".sw-q").value.trim();
+    const comp = here(at.country).comps.find(c => c.id === at.comp);
+    const clubs = await api(url(q ? "&find=" + encodeURIComponent(q) : "&comp=" + encodeURIComponent(at.comp)));
+    if (n !== asked[i] || !side(i)) return;                         // a newer list is on its way
+    rows(i, q ? clubs : clubs.map(c => ({ ...c, comp: comp.id, comp_name: comp.name })), !!q);
+  };
+  const comps = i => { side(i).querySelector(".sw-comp").innerHTML = here(SW_AT[i].country).comps.map(c => `<option value="${esc(c.id)}" ${c.id === SW_AT[i].comp ? "selected" : ""}>${esc(c.name)}</option>`).join(""); };
+  const made = R => {
+    pick.swaps = R.swaps;
+    $("#sw-n").textContent = R.rows.length ? `${R.rows.length} chosen` : "none chosen";
+    $("#sw-made").innerHTML = R.rows.length ? `<h3>Swaps made</h3><div class="sw-made">${R.rows.map((r, k) => `<div>${[r.a, r.b].map(c => `<span>${crest(c)} <b>${esc(c.name)}</b> <span class="muted small">to</span> <span class="small">${esc(c.comp)}</span></span>`).join("")}
+      <button class="linkbtn" data-undo="${k}">Undo</button></div>`).join("")}</div>${R.rows.length > 1 ? '<button class="linkbtn" id="sw-none">Undo all</button>' : ""}` : "";
+    view.querySelectorAll("[data-undo]").forEach(b => b.onclick = () => ask(pick.swaps.filter((_, k) => k !== +b.dataset.undo)));
+    if ($("#sw-none")) $("#sw-none").onclick = () => ask([]);
+  };
+  const ask = async swaps => {
+    const R = await api("/api/new/swaps", { swaps, women: !!pick.women });
+    if (!$("#sw-go")) return;
+    const added = R.swaps.length > (pick.swaps || []).length;
+    made(R);
+    $("#sw-msg").textContent = R.error || "";
+    if (added || !R.error) { sel[0] = sel[1] = null; view.querySelectorAll(".sw-q").forEach(x => { x.value = ""; }); }
+    now(); list(0); list(1);
+  };
+  [0, 1].forEach(i => {
+    const cs = side(i).querySelector(".sw-country"), cc = side(i).querySelector(".sw-comp"), q = side(i).querySelector(".sw-q");
+    const fresh = () => { sel[i] = null; q.value = ""; now(); list(i); };
+    cs.value = SW_AT[i].country; comps(i);
+    cs.onchange = () => { SW_AT[i] = { country: cs.value, comp: here(cs.value).comps[0].id }; comps(i); fresh(); };
+    cc.onchange = () => { SW_AT[i].comp = cc.value; fresh(); };
+    typeSearch(q, () => { sel[i] = null; now(); list(i); });
+  });
+  $("#sw-go").onclick = () => ask([...(pick.swaps || []), [sel[0].id, sel[0].comp, sel[1].id, sel[1].comp]]);
+  $("#sw-back").onclick = done; $("#sw-done").onclick = done;
+  now(); ask(pick.swaps || []);
 }
 
 // New game: which fictional clubs and legendary sides join the world (fm/legends.py)
@@ -243,7 +341,7 @@ async function legendsView(cur, pick) {
   view.querySelectorAll(".lg-item input").forEach(i => i.onchange = () => { i.checked ? on.add(i.dataset.k) : on.delete(i.dataset.k); sync(); });
   view.querySelectorAll(".lg-all").forEach(b => b.onclick = () => { D.filter(x => x.kind === b.dataset.k).forEach(x => on.add(x.key)); sync(); });
   view.querySelectorAll(".lg-none").forEach(b => b.onclick = () => { D.filter(x => x.kind === b.dataset.k).forEach(x => on.delete(x.key)); sync(); });
-  const done = () => newGameView(cur, 2, { ...pick, legends: D.map(x => x.key).filter(k => on.has(k)) });
+  const done = () => newGameView(cur, 3, { ...pick, legends: D.map(x => x.key).filter(k => on.has(k)) });
   $("#lg-back").onclick = done; $("#lg-done").onclick = done;
   count();
 }
@@ -269,7 +367,7 @@ async function womenView(cur, pick) {
   view.querySelectorAll(".wm-none").forEach(b => b.onclick = () => { league(b).forEach(c => on.delete(c.id)); sync(); });
   view.querySelectorAll(".wm-top").forEach(b => b.onclick = () => { on.clear(); D.forEach(l => l.clubs.slice(0, +b.dataset.n).forEach(c => on.add(c.id))); sync(); });
   $("#wm-clear").onclick = () => { on.clear(); sync(); };
-  const done = () => newGameView(cur, 2, { ...pick, womenClubs: [...on] });
+  const done = () => newGameView(cur, 3, { ...pick, womenClubs: [...on] });
   $("#lg-back").onclick = done; $("#lg-done").onclick = done;
   sync();
 }

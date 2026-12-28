@@ -144,7 +144,11 @@ BRASFOOT_ANALOGUES = {"jogo equilibrado": "equilibrado", "ataque total": "ataque
 
 ATTRS = ("pace", "shooting", "passing", "technique", "defending", "physical", "stamina", "aerial", "goalkeeping")
 EXTRA = ("delivery", "air", "flair")      # crossing/curve, heading/jumping/strength, dribbling/agility/balance
-_COL = {k: i for i, k in enumerate(ATTRS + EXTRA)}
+# what team_metrics reads of the players of each line, in the order of its sums
+_READ = {"GK": ("goalkeeping",),
+         "DF": ("passing", "aerial", "defending", "pace", "delivery", "air"),
+         "MF": ("passing", "technique", "shooting", "pace", "physical", "stamina", "defending", "delivery", "air", "flair"),
+         "FW": ("technique", "shooting", "pace", "aerial", "physical", "stamina", "delivery", "air", "flair")}
 
 
 def flair_skill(p) -> float:
@@ -169,9 +173,13 @@ def team_metrics(on: list, slots: dict, condition: dict, style: str = None, fami
     phi = 0.4 + 0.6 * familiarity
     fluid = phi * STYLES[style].get("fluid", 0.0) if style else 0.0
     from .matchmodel import aerial_skill, delivery_skill
+    own = {"delivery": delivery_skill, "air": aerial_skill, "flair": flair_skill}
     if memo is None:
         memo = {}
-    sums = {r: [0.0] * len(ATTRS + EXTRA) for r in ("GK", "DF", "MF", "FW")}
+    # (written out line by line: with the changes of Freestyle this runs dozens of times a match)
+    g0 = d0 = d1 = d2 = d3 = d4 = d5 = 0.0
+    m0 = m1 = m2 = m3 = m4 = m5 = m6 = m7 = m8 = m9 = 0.0
+    f0 = f1 = f2 = f3 = f4 = f5 = f6 = f7 = f8 = 0.0
     skill = dict.fromkeys(("GK", "DF", "MF", "FW"), 0.0)
     count = dict.fromkeys(("GK", "DF", "MF", "FW"), 0)
     for p, slot in on:
@@ -186,10 +194,22 @@ def team_metrics(on: list, slots: dict, condition: dict, style: str = None, fami
                 sharp_factor(sharp_of(p)),                             # fm/sharpness.py
                 morale_factor(getattr(p, "morale", 50.0), team_morale),    # fm/morale.py
                 (1.0 + phi * bonus(p, style) / 100.0 if style else 1.0) * (mind(p, slot) if mind else 1.0),
-                [p.attrs.get(k, 40.0) for k in ATTRS] + [delivery_skill(p), aerial_skill(p), flair_skill(p)])
+                [own[k](p) if k in own else p.attrs.get(k, 40.0) for k in _READ[role]])
         pf, en, sh, mo, suits, values = known
         f = pf * condition.get(p.id, 1.0) * en * sh * mo * boost * suits   # boost: the underdog of a rivalry
-        sums[role] = [x + v * f for x, v in zip(sums[role], values)]
+        if role == "MF":
+            a, b, c, d, e, g, h, i, j, k = values
+            m0 += a * f; m1 += b * f; m2 += c * f; m3 += d * f; m4 += e * f
+            m5 += g * f; m6 += h * f; m7 += i * f; m8 += j * f; m9 += k * f
+        elif role == "DF":
+            a, b, c, d, e, g = values
+            d0 += a * f; d1 += b * f; d2 += c * f; d3 += d * f; d4 += e * f; d5 += g * f
+        elif role == "FW":
+            a, b, c, d, e, g, h, i, j = values
+            f0 += a * f; f1 += b * f; f2 += c * f; f3 += d * f; f4 += e * f
+            f5 += g * f; f6 += h * f; f7 += i * f; f8 += j * f
+        else:
+            g0 += values[0] * f
         skill[role] += p.rating * f
         count[role] += 1
     scale = {}
@@ -197,31 +217,36 @@ def team_metrics(on: list, slots: dict, condition: dict, style: str = None, fami
         n = count[r]
         scale[r] = (min(1.0, n / max(1, slots.get(r, 1))) ** 0.5) / n if n else 0.0
 
-    def a(role, attr):
-        return sums[role][_COL[attr]] * scale[role] if count[role] else 20.0
-
     def sk(role):
         return skill[role] * scale[role] if count[role] else (25.0 if role == "GK" else 20.0)
 
+    def line(role, sums):                    # a line's averages; 20 for a line with nobody in it
+        k = scale[role]
+        return [x * k for x in sums] if count[role] else [20.0] * len(sums)
+
+    d_pass, d_aerial, d_def, d_pace, d_del, d_air = line("DF", (d0, d1, d2, d3, d4, d5))
+    m_pass, m_tech, m_shoot, m_pace, m_phys, m_stam, m_def, m_del, m_air, m_flair = \
+        line("MF", (m0, m1, m2, m3, m4, m5, m6, m7, m8, m9))
+    f_tech, f_shoot, f_pace, f_aerial, f_phys, f_stam, f_del, f_air, f_flair = line("FW", (f0, f1, f2, f3, f4, f5, f6, f7, f8))
     m = {
-        "build": .6 * a("MF", "passing") + .2 * a("DF", "passing") + .2 * a("MF", "technique"),
-        "create": .5 * a("MF", "technique") + .3 * a("MF", "passing") + .2 * a("FW", "technique"),
-        "finish": .7 * a("FW", "shooting") + .3 * a("MF", "shooting"),
-        "speed": .6 * a("FW", "pace") + .4 * a("MF", "pace"),
-        "aerial": .6 * a("FW", "aerial") + .4 * a("DF", "aerial"),
-        "power": .5 * a("FW", "physical") + .5 * a("MF", "physical"),
-        "press": .5 * a("MF", "stamina") + .3 * a("FW", "stamina") + .2 * a("MF", "physical"),
-        "block": .6 * a("DF", "defending") + .4 * a("MF", "defending"),
-        "back_pace": a("DF", "pace"),
-        "gk": a("GK", "goalkeeping") if count["GK"] else 25.0,
-        "delivery": .45 * a("MF", "delivery") + .35 * a("DF", "delivery") + .20 * a("FW", "delivery"),
-        "air_att": .75 * a("FW", "air") + .25 * a("MF", "air"),
-        "air_set": .45 * a("FW", "air") + .40 * a("DF", "air") + .15 * a("MF", "air"),
-        "air_def": .80 * a("DF", "air") + .20 * a("MF", "air"),
-        "flair": .50 * a("FW", "flair") + .50 * a("MF", "flair"),
+        "build": .6 * m_pass + .2 * d_pass + .2 * m_tech,
+        "create": .5 * m_tech + .3 * m_pass + .2 * f_tech,
+        "finish": .7 * f_shoot + .3 * m_shoot,
+        "speed": .6 * f_pace + .4 * m_pace,
+        "aerial": .6 * f_aerial + .4 * d_aerial,
+        "power": .5 * f_phys + .5 * m_phys,
+        "press": .5 * m_stam + .3 * f_stam + .2 * m_phys,
+        "block": .6 * d_def + .4 * m_def,
+        "back_pace": d_pace,
+        "gk": g0 * scale["GK"] if count["GK"] else 25.0,
+        "delivery": .45 * m_del + .35 * d_del + .20 * f_del,
+        "air_att": .75 * f_air + .25 * m_air,
+        "air_set": .45 * f_air + .40 * d_air + .15 * m_air,
+        "air_def": .80 * d_air + .20 * m_air,
+        "flair": .50 * f_flair + .50 * m_flair,
     }
     # fast and precise: pace and accuracy must come together (geometric mean)
-    m["precision"] = math.sqrt(max(1.0, m["speed"]) * max(1.0, .5 * a("MF", "passing") + .5 * a("FW", "shooting")))
+    m["precision"] = math.sqrt(max(1.0, m["speed"]) * max(1.0, .5 * m_pass + .5 * f_shoot))
     # generic composites (overall quality, as in a classic engine)
     m["gen_attack"] = .50 * sk("FW") + .35 * sk("MF") + .15 * sk("DF")
     m["gen_defence"] = .50 * sk("DF") + .30 * sk("MF") + .20 * sk("GK")

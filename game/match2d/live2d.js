@@ -10,7 +10,7 @@ const P2D = (() => {
   if (!["key", "all", "off"].includes(view2)) view2 = "key";
   let broken = false, box = null, pitch = null, c = null, T = null, key = "", seen = 0, info = [], teams = ["", ""];
   let t = 0, target = 0, next = 0, moving = false, alive = false, token = 0, opened = 0, last = 0, ran = 0;
-  let held = null, after = null, free = false, ready = null, waits = [], hooks = [], st = null, pens = null, minute = "", drawn = "";
+  let held = null, after = null, free = false, ready = null, waits = [], hooks = [], st = null, pens = null, minute = "", drawn = "", time = null, rests = false, dim = 0;
   const q = s => box && box.querySelector(s);
   const on = () => view2 !== "off" && !broken && !!box && box.isConnected;
   // cues after which the screen may know what the minute brought
@@ -42,14 +42,14 @@ const P2D = (() => {
     teams = sides.map(s => s.name);
     const club = (s, cls) => `<span class="p2-club ${cls}">${s.badge ? `<img src="${s.badge}" alt="">` : s.flag ? flagImg(s.flag) : ""}<b>${esc(s.name)}</b></span>`;
     box.hidden = false; box.parentElement.classList.add("with2d");
-    box.innerHTML = `<div class="p2-strip" data-raw>${club(sides[0], "h")}<span class="p2-mid"><b id="p2-score">0 × 0</b><span id="p2-clock"></span></span>${club(sides[1], "a")}</div>
+    box.innerHTML = `<div class="p2-strip" data-raw>${club(sides[0], "h")}<span class="p2-mid"><b id="p2-score">0 × 0</b><canvas id="p2-clock" aria-hidden="true"></canvas></span>${club(sides[1], "a")}</div>
       <div class="p2-field"><canvas aria-hidden="true"></canvas><div class="p2-banner" data-raw hidden></div><div class="p2-note" data-raw hidden></div></div>
       <div class="p2-foot"><p class="p2-say" data-raw aria-live="polite"></p><button class="p2-names" aria-pressed="false">Names</button></div>`;
-    pitch = new M2D.Pitch(q("canvas"));
+    pitch = new M2D.Pitch(q(".p2-field canvas"));
     const b = q(".p2-names"), names = v => { pitch.names = v; b.setAttribute("aria-pressed", v); b.classList.toggle("on", v); localStorage.setItem(KEY + "names", v ? "1" : ""); };
     names(!!localStorage.getItem(KEY + "names"));
     b.onclick = () => { names(!pitch.names); draw(); };
-    drawn = "";
+    drawn = ""; time = null; rests = false; dim = 0;
   }
   function fit() {
     if (!on() || !T) return;
@@ -61,7 +61,7 @@ const P2D = (() => {
   document.addEventListener("langchange", () => { drawn = ""; if (on() && T) draw(); });
 
   async function pull() {                          // the records not filmed yet
-    const r = await desktopRequest(`/api/live/2d?since=${seen}&key=${encodeURIComponent(key)}`);
+    const r = await api(`/api/live/2d?since=${seen}&key=${encodeURIComponent(key)}`);
     if (!r.live) return [];
     if (r.key !== key) {
       c = new M2D.Choreographer(r); T = c.track; key = r.key; seen = 0;
@@ -103,14 +103,22 @@ const P2D = (() => {
   }
   function step(ms) {                              // ms of the user's time
     try {
+      const to = rests ? .62 : 0, fade = dim !== to;
+      if (fade) dim = to > dim ? Math.min(to, dim + ms / 240) : Math.max(to, dim - ms / 240);
       if (moving && T) {
         ran += ms;
         if (t < target) { t = Math.min(target, t + ms / 1000 * FPS * LIVE_SPEED); pass(t, false); draw(); }
+        else if (pitch.gliding || fade) draw();            // the film rests, the players still run to their places
       }
       waits = waits.filter(([ok, r]) => ok() ? (r(), false) : true);
     } catch (e) { fail(e); }
   }
-  function jump(f) { t = f; target = Math.max(target, f); pass(f, true); draw(); }
+  function jump(f, soft) {                         // soft: the players run there (unless they change ends on the way)
+    let cut = !soft;
+    for (let i = Math.floor(t) + 1; i <= f && !cut; i++) cut = !!T.cut[i];
+    if (cut) pitch.off = pitch.seen = pitch.speed = null; else pitch.glide(T, f, ran, (9 + 2 * LIVE_SPEED) / 1000);
+    t = f; target = Math.max(target, f); pass(f, true); draw();
+  }
   function pass(f, quiet) {                        // the cues and the hooks up to frame f
     while (next < T.cues.length && T.cues[next].f <= f) meet(T.cues[next++], quiet);
     const due = hooks.filter(h => h[0] <= f);
@@ -137,6 +145,22 @@ const P2D = (() => {
     const at = (base, sec) => `${base + Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
     return r.extra ? `${r.minute}:00 +${at(r.extra - 1, k * 60)}` : at(Math.max(0, r.minute - 1), k * 60);
   }
+  // The clock is a small picture of its own: it changes several times a second, and a change of the page's text makes the
+  // browser (WebKit above all) lay out and paint again far more than the clock, so that the players stumble.
+  function tell(txt) {
+    const cv = q("#p2-clock"), dpr = Math.min(3, window.devicePixelRatio || 1);
+    if (time && time.txt === txt && time.dpr === dpr) return;
+    let look = time && time.dpr === dpr ? time.look : null;
+    if (!look) { const c = getComputedStyle(cv); look = { font: `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`, px: parseFloat(c.fontSize) || 16, color: c.color }; }
+    const g = cv.getContext("2d"), { font, px, color } = look, h = Math.ceil(px * 1.5);
+    g.font = font; const w = Math.max(Math.ceil(px * 3.2), Math.ceil(g.measureText(txt.replace(/\d/g, "0")).width) + 2);
+    if (!time || time.w < w || time.dpr !== dpr) { cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + "px"; cv.style.height = h + "px"; time = { w }; }
+    Object.assign(time, { txt, dpr, look });
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, time.w, h);
+    g.font = font; g.fillStyle = color; g.textBaseline = "alphabetic";
+    let x = 0; const wide = g.measureText("0").width;                 // every figure as wide as the next: the clock does not tremble
+    for (const ch of txt) { const own = g.measureText(ch).width, d = /\d/.test(ch) ? wide : own; g.fillText(ch, x + (d - own) / 2, h * .75); x += d; }
+  }
   const BIG = { goal: 32, red: 30, half: 30, extra: 30, etHalf: 30, full: 60, nogoal: 26, var: 17, penalty: 16, challenge: 19, verdict: 15 };
   const keeper = side => (LV.match.sides[side].on.find(p => p.role === "GK") || {}).name || KICKS[I18N.lang].keeper;
   function draw() {
@@ -152,14 +176,14 @@ const P2D = (() => {
       }
       if (!big && !e.last && old < BIG[e.t]) big = e;
     }
-    pitch.draw(T, t, marks);
+    pitch.draw(T, t, marks, ran, dim);
     const put = (s, html) => { const x = q(s); if (x.innerHTML !== html) x.innerHTML = html; };
-    put("#p2-clock", esc(clock(f)));
+    tell(clock(f));
     put("#p2-score", `${st.score[0]} × ${st.score[1]}${pens ? ` <small>(${pens[0]}–${pens[1]})</small>` : ""}`);
-    const b = q(".p2-banner"); b.hidden = !big;
+    const b = q(".p2-banner"); if (b.hidden === !!big) b.hidden = !big;
     if (big) {
       const B = M2D.banner, name = info[big.p] ? esc(info[big.p].name) : "", now = `<span>${esc(teams[0])} ${st.score[0]} × ${st.score[1]} ${esc(teams[1])}</span>`;
-      b.className = "p2-banner" + (big.t === "red" || big.t === "nogoal" ? " red" : "") + (pitch.upright && T.pos[big.f * T.width + T.n * 2] > 52 ? " low" : "");      // never over the goal it speaks of
+      const cls = "p2-banner" + (big.t === "red" || big.t === "nogoal" ? " red" : "") + (pitch.upright && T.pos[big.f * T.width + T.n * 2] > 52 ? " low" : ""); if (b.className !== cls) b.className = cls;      // never over the goal it speaks of
       const html = big.t === "goal" ? `<b>${B("goal")}</b>${name}${big.og ? ` (${B("og")})` : ""}<br>${now}` : big.t === "red" ? `<b>${B("red")}</b>${name}`
         : ["half", "extra", "full"].includes(big.t) ? `<b>${B(big.t)}</b>${now}` : big.t === "etHalf" ? `<b>${B("half")}</b>${now}`
         : big.t === "verdict" ? `<b>${B(big.won ? "won" : "lost")}</b>` : big.t === "var" ? `<b>${B("var")}</b>` : `<b>${B(big.t)}</b>${esc(teams[big.side])}`;
@@ -175,7 +199,7 @@ const P2D = (() => {
     put(".p2-say", say);
   }
   function between(yes, label) {                   // key moments: the pitch rests while the minutes go by
-    q(".p2-field").classList.toggle("rests", yes);
+    rests = yes;
     const n = q(".p2-note"); n.hidden = !yes; if (yes) n.textContent = `${label}'`;
   }
 
@@ -196,22 +220,27 @@ const P2D = (() => {
       match: { ...d.match, events: now.events, stats: now.stats, sides: d.match.sides.map((s, i) => ({ ...s, goals: now.sides[i].goals })) } };
   }
   async function show(recs) {
-    const s0 = T.segments.length, q0 = T.cues.length;
-    if (t < T.frames - 1) jump(T.frames - 1);
+    const s0 = T.segments.length, q0 = T.cues.length, d = held;
+    if (t < T.frames - 1 - (view2 === "all" ? 2 * FPS * LIVE_SPEED : 0)) jump(T.frames - 1);
     for (const r of recs) c.minute(r);
     const bar = document.getElementById("lv-min"); if (bar) bar.textContent = `${recs[recs.length - 1].label}'`;
     const news = T.cues.slice(q0).filter(e => NEWS.has(e.t)), end = T.frames - 1;
     hooks.push([news.length ? Math.min(end, news[news.length - 1].f) : t + 1, () => { if (held) apply(held); }]);
-    if (view2 === "all") return reach(end);
+    if (view2 === "all") {                         // the next minute is fetched while the last steps of this one are played
+      const stop = !d || d.pen || d.call || !["1H", "2H", "ET"].includes(d.phase) || recs[recs.length - 1].end;
+      if (stop) return reach(end);
+      target = end;
+      return until(() => t >= end || (t >= end - FPS / 2 * LIVE_SPEED && !hooks.length));
+    }
     const keys = T.segments.slice(s0).filter(s => s.key);
     minute = String(recs[recs.length - 1].label);
-    if (!keys.length) { between(true, minute); jump(end); return rest(SPEEDS[LIVE_SPEED]); }
+    if (!keys.length) { between(true, minute); jump(end, true); return rest(SPEEDS[LIVE_SPEED]); }
     for (const s of keys) {
       between(false);
-      if (s.a > t + 1) jump(s.a);
+      if (s.a > t + 1) jump(s.a, true);
       await reach(Math.min(end, s.b));
     }
-    jump(end);
+    jump(end, true);
   }
   async function run() {
     const me = ++token, ok = () => me === token && on();
@@ -259,7 +288,7 @@ const P2D = (() => {
     if (!seen2d()) box.scrollIntoView({ behavior: "smooth", block: "center" });
     if (!on()) return;
     const [a, b, hit] = c.shootKick(side, who, ok, info);
-    t = a; pass(a, true); sndPlay("whistle");
+    jump(a, true); sndPlay("whistle");
     await reach(hit);
     if (ok) pens = pens.map((n, i) => n + (i === side));
     target = b - 1; draw();

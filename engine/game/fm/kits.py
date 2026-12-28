@@ -9,6 +9,7 @@ site does not have, whose kits come from the club colours.
 """
 from __future__ import annotations
 
+import copy
 import json
 from dataclasses import asdict
 from pathlib import Path
@@ -26,7 +27,9 @@ VERSION = 4                       # 4: real sashes from the right shoulder use t
 # Flamengo's stylised CRF monogram, Vasco's Cruz de Malta.
 NO_CREST = {("Brazil", "Flamengo"): "crf", ("Brazil", "Vasco"): "cross"}
 EMBLEMS_VERSION = 1               # 1: Flamengo's kits get the CRF monogram
+OWN_KITS = (ROOT / "data" / "scope" / "club_kits.json", ROOT / "data" / "legends" / "kits.json")
 _cache: dict | None = None
+_own: dict | None = None
 
 
 def load_cof() -> dict:
@@ -35,6 +38,19 @@ def load_cof() -> dict:
     if _cache is None:
         _cache = json.loads(COF_KITS.read_text(encoding="utf-8")) if COF_KITS.exists() else {}
     return _cache
+
+
+def own() -> dict:
+    """club id -> {"colors", "home"/"away"/"third": Kit fields}: real clubs' kits read by hand from photos of
+    their shirts (data/scope/club_kits.json) and fictional clubs' as the film or series shows them."""
+    global _own
+    if _own is None:
+        _own = {}
+        for path in OWN_KITS:
+            if path.exists():
+                _own.update(json.loads(path.read_text(encoding="utf-8")))
+        _own.pop("_note", None)
+    return _own
 
 
 def _contrast(hexcolor: str) -> str:
@@ -80,6 +96,9 @@ def initial(club, cof: dict | None):
     for name, default in (("home", (c1, c2)), ("away", (c2, c1)), ("third", ("#222222", c1))):
         a = (cof or {}).get(name)
         club.kits[name] = from_cof(a, default) if a and a.get("body") else _plain(*default)
+    for name, fields in (own().get(getattr(club, "id", None)) or {}).items():
+        if name in ("home", "away", "third"):
+            club.kits[name] = Kit(**copy.deepcopy(fields))
     emblem = NO_CREST.get((getattr(club, "country", None), getattr(club, "name", None)))
     if emblem is not None:
         for k in club.kits.values():
@@ -91,9 +110,17 @@ def initial(club, cof: dict | None):
 
 def fresh(club) -> dict:
     """The club's kits as the data has them (the club itself is not changed)."""
-    probe = type("C", (), {"colors": club.colors, "kits": {}, "country": club.country, "name": club.name})()
+    probe = type("C", (), {"id": club.id, "colors": club.colors, "kits": {}, "country": club.country, "name": club.name})()
     initial(probe, load_cof().get(club.id))
     return probe.kits
+
+
+def renew(club, colors):
+    """The club takes these colours and the kits made from them; a kit the user has edited stays."""
+    club.colors = tuple(colors)
+    for name, kit in fresh(club).items():
+        if name not in club.kits or not getattr(club.kits[name], "custom", False):
+            club.kits[name] = kit
 
 
 def migrate(game):

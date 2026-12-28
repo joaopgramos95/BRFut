@@ -9,6 +9,10 @@ Netherlands and Turkey, the third of Italy and France, the sixth of England (Nat
 third and fourth of Portugal, and the top flights of Serbia, Hungary, Finland and Qatar (pools before), Israel and
 the United Arab Emirates.
 
+On 2026-12-27 (scripts/add_leagues.py, scripts/add_states.py): Iceland's two divisions, the Faroe Islands, Greenland and
+Madagascar, and the state divisions Brazil lacked: the third of Minas Gerais and Rio Grande do Sul, the fourth of Rio, the
+fifth of São Paulo, and the second of eleven more states.
+
 Once per version and save (migrate, called by Game.load):
   * the clubs the save lacks are read from the ledger (world.load) and added with their squads as the data has
     them (the squads and ages of the data, as in a new game); a player who is already in the save (the same
@@ -26,7 +30,11 @@ import json
 import random
 import unicodedata
 
-VERSION = 2
+VERSION = 3
+
+
+NEW_STATES = ["BRA-AC-2", "BRA-AP-2", "BRA-DF-2", "BRA-ES-2", "BRA-MA-2", "BRA-MS-2", "BRA-PB-2", "BRA-PI-2", "BRA-RN-2", "BRA-SE-2",
+              "BRA-TO-2", "BRA-MG-3", "BRA-RS-3", "BRA-RJ-4", "BRA-SP-5"]
 
 
 def _norm(s: str) -> str:
@@ -44,10 +52,12 @@ def migrate(g) -> int:
         return 0
     leagues = fill_leagues()
     # a pool of a few clubs, by its kind or (saves in which only the kind had changed) by its size: a league has ten or more
-    pools = [lid for lid in leagues if lid in g.w.comps and (g.w.comps[lid].kind == "pool" or len(g.members.get(lid, ())) < 8)]
-    need = pools + [lid for lid in leagues if lid not in g.w.comps]
-    if not pools:              # a world built after the change, or not from the real data (tests): nothing to add
-        g.newleagues_version = VERSION
+    pools = [lid for lid in leagues if lid in g.w.comps and (g.w.comps[lid].kind == "pool" or len(g.members.get(lid, ())) < 8)
+             and lid != "GRL-1"]
+    need = pools + [lid for lid in leagues if lid not in g.w.comps] + [lid for lid in NEW_STATES if lid not in g.w.comps]
+    from . import women
+    if not need or women.women(g) or not {"BRA-A", "BRA-SP-4", "BRA-RJ-3"} <= set(g.w.comps):
+        g.newleagues_version = VERSION          # a world built after the change, or not from the real data (tests): nothing to add
         return 0
     from . import world as _world
     fresh = _world.load()
@@ -94,6 +104,7 @@ def add_leagues(g, fresh, lids) -> int:
                 keep.append(pid)
             c.player_ids = keep
             w.clubs[key] = c
+            w._reserve_parents = None              # (fm/reserves.py works its list out again)
             added.append(key)
         old = [k for k in w.members.get(lid, []) if k in w.clubs]
         members = list(dict.fromkeys([k for k in fresh.members[lid] if k in w.clubs] + old))
@@ -166,5 +177,7 @@ def _set_up(g, keys):
                 coaching.appointed(g, k, quiet=True)
             else:
                 managers.appoint(g, k, g.date, rng, quiet=True)
+    from . import renewal
+    renewal.open_short(g, keys)          # the smallest clubs, known by few players or none
     transfers.ensure(g)
     economy.refresh_values(g)

@@ -93,6 +93,7 @@ def _limits(comp, f, today: int, last: int, window: int = WINDOW):
 
 def space(g, news: bool = True) -> int:
     """Give the optional matches still to play their best days. Returns the moves."""
+    from . import regional
     g.extras_spaced = True
     mine = [(cid, comp) for cid, comp in g.comps.items() if _extra(cid, comp)]
     today = g.date.toordinal()
@@ -108,6 +109,7 @@ def space(g, news: bool = True) -> int:
                                             f.date.toordinal() == today and today in skip[cid]):
                 todo.append((cid, comp, f))
     if not todo:
+        regional.space(g)
         return 0
     concerned = {c for _, _, f in todo for c in (f.home, f.away)}
     fixed = {c: defaultdict(float) for c in concerned}         # club -> day -> what the regular matches cost
@@ -179,6 +181,7 @@ def space(g, news: bool = True) -> int:
         f.settled = cost(f, d) - 2 * OTHER[0] * (1 if g.user not in (f.home, f.away) else 1.5)
     if news:
         _tell(g, [(comp, f, was[id(f)]) for comp, f in moves if id(f) in known and g.user in (f.home, f.away)])
+    regional.space(g)
     return len(moves)
 
 

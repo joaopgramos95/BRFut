@@ -547,6 +547,31 @@ CUPS = {
         R("Quarter-finals", "02-24"),
         R("Semi-finals", "04-14"),
         R("Final", "05-22", neutral=True)]),
+    # Bikarkeppni KSÍ (Mjólkurbikarinn): both divisions of the game, the Besta deild from the round of 32; one match.
+    "ISL-CUP": dict(name="Icelandic Cup", country="Iceland", season=EU, et=True, host="draw", draw="open", rounds=[
+        R("First round", "09-16", enter=["ISL-2"]),
+        R("Round of 16", "11-11", enter=["ISL-1"]),
+        R("Quarter-finals", "02-17"),
+        R("Semi-finals", "04-07"),
+        R("Final", "05-15", neutral=True)]),
+    # Løgmanssteypið, the Faroe Islands Cup: one match, semi-finals over two legs.
+    "FRO-CUP": dict(name="Faroe Islands Cup", country="Faroe Islands", season=EU, et=True, host="draw", draw="open", rounds=[
+        R("First round", "10-07", enter=["FRO-1"]),
+        R("Quarter-finals", "12-02"),
+        R("Semi-finals", "03-10", legs=2, when2="04-07"),
+        R("Final", "05-14", neutral=True)]),
+    # Coupe de Madagascar: the Pro League's clubs, one match.
+    "MAD-CUP": dict(name="Madagascar Cup", country="Madagascar", season=CAL, et=True, host="draw", draw="open", rounds=[
+        R("First round", "04-14", enter=["MAD-1"]),
+        R("Quarter-finals", "07-28"),
+        R("Semi-finals", "09-22"),
+        R("Final", "11-28", neutral=True)]),
+    # Greenland has no national cup: an invented one, in the weeks after the championship.
+    "GRL-CUP": dict(name="Greenland Cup", country="Greenland", season=CAL, et=True, host="draw", draw="open", rounds=[
+        R("First round", "09-14", enter=["GRL-1"]),
+        R("Quarter-finals", "09-22"),
+        R("Semi-finals", "10-01"),
+        R("Final", "10-10", neutral=True)]),
     # Israel State Cup: the Premier League clubs from the round of 32; one match; final in May.
     "ISR-CUP": dict(name="Israel State Cup", country="Israel", season=EU, et=True, host="draw", draw="open", rounds=[
         R("Round of 32", "12-23", enter=["ISR-1"]),
@@ -768,12 +793,14 @@ def brazil_entries(g) -> tuple[list[list[str]], dict, dict]:
     Northeast and of the North, Centre-West and Espírito Santo outside Série A), and 102 places of the state
     federations: here the Série B and C clubs and the best-placed clubs of each state's first division outside
     them (two each, more for the biggest federations). The 28 lowest-ranked of those play the first round."""
-    from . import reserves
+    from . import reserves, structure
     from .world import seeded
     w = g.w
     tier, rank = {}, {}
     order = []
-    for t, cid in enumerate(("BRA-A", "BRA-B", "BRA-C", "BRA-D"), start=1):
+    for t, cid in enumerate(structure.NATIONAL, start=1):
+        if cid not in g.members:
+            continue
         for c in _ordered(g, cid):
             if c not in tier:
                 tier[c] = t
@@ -785,14 +812,14 @@ def brazil_entries(g) -> tuple[list[list[str]], dict, dict]:
             state_first[p[1]] = [c for c in g.ranking(cid) if c in w.clubs]
     rest = [c for st in state_first.values() for c in st if c not in tier]
     for c in seeded(w, rest):
-        tier[c] = 5
+        tier[c] = 6 if "BRA-E" in g.members else 5
         order.append(c)
     rank = {c: i for i, c in enumerate(order)}
     ok = lambda c: c in w.clubs and not reserves.is_reserve(w, c)
     serie_a = [c for c in _ordered(g, "BRA-A") if ok(c)]
     taken = set(serie_a)
     champions = []
-    for cid in ("BRA-C", "BRA-D"):
+    for cid in ("BRA-C", structure.last_national(g.members) or "BRA-D"):
         win = next((c for c in (g.prev_rankings.get(cid) or [])[:1] if ok(c) and c not in taken), None)
         if win:
             champions.append(win)
@@ -804,7 +831,21 @@ def brazil_entries(g) -> tuple[list[list[str]], dict, dict]:
         if c:
             champions.append(c)
             taken.add(c)
+    berths = getattr(g, "regional_places", {})
+    for c in berths.get("third", []) + berths.get("cup", []):
+        if ok(c) and c not in tier:
+            tier[c], rank[c] = 6, len(rank)
+    for c in berths.get("third", []):
+        if ok(c) and c not in taken:
+            # Use one of the two regional placeholder places for the actual champion.
+            if len(champions) >= 4:
+                taken.remove(champions.pop())
+            champions.append(c)
+            taken.add(c)
     others = [c for c in order if tier[c] in (2, 3) and ok(c) and c not in taken]
+    for c in berths.get("cup", []):
+        if ok(c) and c not in taken and c not in others:
+            others.append(c)
     taken.update(others)
     places = {uf: 2 for uf in state_first}
     for uf in ("SP", "RJ", "MG", "RS", "PR", "SC", "BA", "PE", "GO", "CE"):

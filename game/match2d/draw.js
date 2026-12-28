@@ -33,7 +33,7 @@ class Pitch {
     this.ents = ents; this.col = colours(kits);
     const by = new Map(players.flat().map(p => [p.id, p]));
     this.info = ents.map(e => by.get(e.id));
-    this.back = null;
+    this.back = null; this.discs = new Map(); this.seen = null; this.off = null;
   }
   size(width, height) {                          // fits the pitch in the room there is; portrait when the room is
     this.upright = width < height * .95 || width < 560;
@@ -42,7 +42,7 @@ class Pitch {
     this.s = s; this.m = m; this.w = Math.floor(w * s); this.h = Math.floor(h * s);
     this.cv.width = this.w * dpr; this.cv.height = this.h * dpr;
     this.cv.style.width = this.w + "px"; this.cv.style.height = this.h + "px";
-    this.dpr = dpr; this.back = null;
+    this.dpr = dpr; this.back = null; this.discs = new Map();
   }
   at(x, y) { return this.upright ? [(this.m + y) * this.s, (this.m + L - x) * this.s] : [(this.m + x) * this.s, (this.m + y) * this.s]; }
 
@@ -75,27 +75,80 @@ class Pitch {
     return c;
   }
 
-  // the picture at time t (in frames, with a fraction); marks: [{p, kind, k}] a card or a sign over a player, k 0..1
-  draw(T, t, marks = []) {
+  // a player's disc with his number, drawn once and then moved about as a picture (the number stays put in its disc)
+  disc(e, r) {
+    let d = this.discs.get(e);
+    if (d) return d;
+    const c = this.col[this.ents[e].side], me = this.info[e], kit = me.gk ? c.gk : c, m = Math.ceil(r + 2);
+    d = document.createElement("canvas"); d.width = d.height = Math.ceil(2 * m * this.dpr); d.room = m;
+    const g = d.getContext("2d"); g.scale(this.dpr, this.dpr); g.textAlign = "center"; g.textBaseline = "middle";
+    g.beginPath(); g.arc(m, m, r, 0, 7); g.fillStyle = kit.shirt; g.fill();
+    g.beginPath(); g.arc(m, m, r - .9, 0, 7); g.lineWidth = Math.max(1.7, r * .17); g.strokeStyle = kit.ring; g.stroke();
+    g.fillStyle = kit.number; g.font = `700 ${Math.round(r * 1.02)}px "Avenir Next","Helvetica Neue",Arial,sans-serif`;
+    g.fillText(me.num ?? "", m, m + r * .05);
+    this.discs.set(e, d);
+    return d;
+  }
+
+  // Where everybody is at time t, in metres. The film has ten pictures a second; between two of them a curve leads from
+  // one to the next (each coordinate for itself, never past either end), so that a run bends instead of breaking.
+  where(T, t) {
+    const last = T.frames - 1, f = Math.min(last, Math.max(0, Math.floor(t))), f1 = Math.min(last, f + 1), w = T.width;
+    const k = T.cut[f1] ? 0 : Math.min(1, Math.max(0, t - f)), out = new Float32Array(w), P = T.pos;
+    const o = f * w, o1 = f1 * w, oa = f > 0 && !T.cut[f] ? o - w : -1, ob = f1 < last && !T.cut[f1 + 1] ? o1 + w : -1;
+    const turn = (d, e) => d * e > 0 ? 2 * d * e / (d + e) : 0;                    // the speed between two steps
+    const k2 = k * k, k3 = k2 * k, h1 = k3 - 2 * k2 + k, h2 = 3 * k2 - 2 * k3, h3 = k3 - k2;
+    for (let i = 0; i < w; i++) {
+      const a = P[o + i], b = P[o1 + i], d = b - a;
+      if (!k || d !== d || !d) { out[i] = a; continue; }                         // (d !== d: not on the pitch in one of them)
+      const before = oa < 0 ? d : a - P[oa + i], next = ob < 0 ? d : P[ob + i] - b;
+      out[i] = a + h1 * (before === before ? turn(before, d) : d) + h2 * d + h3 * (next === next ? turn(d, next) : d);
+    }
+    return out;
+  }
+  // The film goes on somewhere else: from the next picture on everybody runs there from where he was seen last, instead of
+  // turning up there. What is left of the way dies away softly, with the speed he had (ms: the clock of draw's pictures).
+  glide(T, t, ms, pace) {
+    if (!this.seen) return;
+    const to = this.where(T, t), w = to.length, off = new Float32Array(w), v = new Float32Array(w);
+    if (this.seen.length !== w) return;
+    for (let i = 0; i < w; i++) {
+      const d = this.seen[i] - to[i];
+      if (d === d) { off[i] = d; v[i] = this.speed && this.speed[i] === this.speed[i] ? Math.max(-.06, Math.min(.06, this.speed[i])) : 0; }
+    }
+    this.off = { off, v, at: ms, pace };
+  }
+  get gliding() { return !!this.off; }
+
+  // the picture at time t (in frames, with a fraction); marks: [{p, kind, k}] a card or a sign over a player, k 0..1;
+  // ms: the time of the one who watches (glide); dim, 0..1: the pitch rests behind the number of the minute
+  draw(T, t, marks = [], ms = 0, dim = 0) {
+    if (!this.w) return;                         // (not measured yet)
     if (!this.back) this.back = this.ground();
-    const g = this.g, s = this.s, n = T.n, f = Math.min(T.frames - 1, Math.max(0, Math.floor(t))), f1 = Math.min(T.frames - 1, f + 1);
-    const k = T.cut[f1] ? 0 : t - f, o = f * T.width, o1 = f1 * T.width, q = n * 2, r = Math.max(8, 1.27 * s);
+    const g = this.g, s = this.s, n = T.n, f = Math.min(T.frames - 1, Math.max(0, Math.floor(t))), q = n * 2, r = Math.max(8, 1.27 * s);
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.back, 0, 0); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const mix = i => { const a = T.pos[o + i], b = T.pos[o1 + i]; return Number.isNaN(b) ? a : a + (b - a) * k; };
-    const bx = mix(q), by = mix(q + 1), bz = mix(q + 2), held = T.ball[f], down = T.down[f];
+    const now = this.where(T, t);
+    if (this.off) {
+      const { off, v, at, pace } = this.off, x = Math.max(0, ms - at), e = Math.exp(-pace * x);
+      for (let i = 0; i < now.length; i++) now[i] += (off[i] + (v[i] + pace * off[i]) * x) * e;
+      if (pace * x > 9) this.off = null;
+    }
+    if (this.seen && this.seen.length === now.length && ms > this.ms) {            // how fast everybody is seen to move, per ms
+      const sp = this.speed = this.speed || new Float32Array(now.length), dt = ms - this.ms;
+      for (let i = 0; i < now.length; i++) sp[i] = (now[i] - this.seen[i]) / dt;
+    }
+    this.seen = now; this.ms = ms;
+    const bx = now[q], by = now[q + 1], bz = Math.max(0, now[q + 2]), held = T.ball[f], down = T.down[f];
     const spots = [];
-    for (let e = 0; e < n; e++) if (!Number.isNaN(T.pos[o + e * 2])) { const [x, y] = this.at(mix(e * 2), mix(e * 2 + 1)); spots.push({ e, x, y }); }
+    for (let e = 0; e < n; e++) if (!Number.isNaN(now[e * 2])) { const [x, y] = this.at(now[e * 2], now[e * 2 + 1]); spots.push({ e, x, y }); }
     g.fillStyle = "rgba(0,0,0,.28)";
     for (const p of spots) { g.beginPath(); g.ellipse(p.x + r * .22, p.y + r * .3, r * .98, r * .92, 0, 0, 7); g.fill(); }
     g.textAlign = "center"; g.textBaseline = "middle";
     for (const p of spots) {
-      const ent = this.ents[p.e], c = this.col[ent.side], me = this.info[p.e], kit = me.gk ? c.gk : c;
       if (p.e === held) { g.beginPath(); g.arc(p.x, p.y, r + 3.2, 0, 7); g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1.6; g.stroke(); }
+      const d = this.disc(p.e, r), size = d.width / this.dpr;
       g.globalAlpha = p.e === down ? .55 : 1;
-      g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.fillStyle = kit.shirt; g.fill();
-      g.beginPath(); g.arc(p.x, p.y, r - .9, 0, 7); g.lineWidth = Math.max(1.7, r * .17); g.strokeStyle = kit.ring; g.stroke();
-      g.fillStyle = kit.number; g.font = `700 ${Math.round(r * 1.02)}px "Avenir Next","Helvetica Neue",Arial,sans-serif`;
-      g.fillText(me.num ?? "", p.x, p.y + r * .05);
+      g.drawImage(d, p.x - d.room, p.y - d.room, size, size);
       g.globalAlpha = 1;
       if (p.e === down) { g.fillStyle = "#fff"; g.font = `800 ${Math.round(r * 1.3)}px Arial`; g.fillText("+", p.x + r, p.y - r); }
     }
@@ -122,6 +175,7 @@ class Pitch {
         card(0, m.kind === "yellow" ? "#ffda44" : "#e8372c");
       } else if (m.kind === "in") { g.fillStyle = "#63f7a2"; g.strokeStyle = "rgba(0,25,20,.8)"; g.lineWidth = 3; g.font = `800 ${Math.round(r * 1.4)}px Arial`; g.strokeText("▲", p.x, p.y - r * 1.7); g.fillText("▲", p.x, p.y - r * 1.7); }
     }
+    if (dim) { g.fillStyle = `rgba(9,48,50,${dim})`; g.fillRect(0, 0, this.w, this.h); }    // (here: a see-through canvas is slow to show)
   }
 }
 Object.assign(M2D, { colours, Pitch });

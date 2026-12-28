@@ -43,7 +43,7 @@ async function storeTrophies(){
 }
 async function boot(){
  stage('Loading the game engine…',22);
- const [py,store,code,data]=await Promise.all([loadPyodide({indexURL:new URL('/rt/',location.href).href}),database(),file("engine.zip?v=9d72eb449a63"),file("data.zip?v=e27958046567")])
+ const [py,store,code,data]=await Promise.all([loadPyodide({indexURL:new URL('/rt/',location.href).href}),database(),file("engine.zip?v=8ff8a3178a89"),file("data.zip?v=abefaf30bfe6")])
  db=store;engine=py;
  stage('Opening your local saves…',77);
  py.unpackArchive(code,"zip",{extractDir:'/br'});
@@ -148,7 +148,7 @@ async function handle(path,body,id,recovery=false){
  }
  // Loading an older save may need the expanded league database for migration.
  const fresh=path==='/api/women'||path==='/api/new'||path==='/api/load'||path==='/api/legends'||path.startsWith('/api/challenges/clubs')||path.startsWith('/api/editor/')
- const browse=path.startsWith('/api/browse')||path.startsWith('/api/clubs?')
+ const browse=path.startsWith('/api/map?')||path.startsWith('/api/browse')||path.startsWith('/api/clubs?')
  if(!worldReady && (fresh || (browse && (path.includes('fresh=')||!engine.runPython("bool(__import__('bridge').app.game)"))))){
   stage('Loading clubs and players…')
   fs.writeFile('/br/start.bin',await file('start.bin?v=97236b5e4845'),{canOwn:true});worldReady=true;

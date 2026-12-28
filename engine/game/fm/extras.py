@@ -2,8 +2,8 @@
 invented ones. A career plays them when the box is ticked on New game (or later, on the season-break card); before
 each season the manager picks which of them the new season has.
 
-  City cups ("São Paulo Cup", "London Cup", ...): the clubs of one city (a big Brazilian state capital, or a
-      country's capital; a few take in the metropolitan area where the city alone has too few clubs: CITIES).
+  City cups ("São Paulo Cup", "London Cup", ...): the clubs of one city, for every city with at least four
+      in the game; some take in the metropolitan area where the city alone has too few clubs (CITIES).
       Groups of three or four (single round robin), the top two (and the best thirds where that makes the knockout
       whole) into single-match knockout rounds, straight to penalties; a city of four to six clubs plays one group
       (the top two of four, the top four of five or six, go through). A club may send its U20 side: AI clubs of the
@@ -62,8 +62,9 @@ PREFIX = "X-"
 KIND = "extra"
 
 CATALOG = [
-    ("city", "City cups", "Every club of a big Brazilian state capital or a country's capital, in its own cup "
+    ("city", "City cups", "One cup for each city with at least four clubs, some with their suburbs "
                           "(groups, then knockout). Clubs may send their U20 sides."),
+    ("inicio", "Torneio Início", "Rio de Janeiro · 20 min"),
     ("sulminas", "Copa Sul-Minas", "Santa Catarina, Rio Grande do Sul, Paraná and Minas Gerais: 16 clubs, as in 2002."),
     ("riosp", "Torneio Rio-São Paulo", "Seven clubs of Rio and nine of São Paulo, as in 2002."),
     ("mercosul", "Copa Mercosul", "20 clubs of Brazil, Argentina, Chile, Paraguay and Uruguay, as in 2001."),
@@ -85,56 +86,164 @@ KEYS = [k for k, _, _ in CATALOG]
 # (country, Brazilian state or None, city, clubs by their names in the world). "metro": the metropolitan area
 # stands in (the city alone has too few clubs in the game).
 CITIES = [
-    ("Brazil", "SP", "São Paulo", ["Corinthians", "Palmeiras", "São Paulo", "Portuguesa", "Juventus-SP", "Nacional-SP"]),
+    ("Brazil", "SP", "São Paulo", ["Corinthians", "Palmeiras", "São Paulo", "Portuguesa", "Juventus-SP", "Nacional-SP",
+                                   "Barcelona Esportivo"]),
     ("Brazil", "RJ", "Rio de Janeiro", ["Flamengo", "Fluminense", "Botafogo", "Vasco", "America-RJ", "Bangu",
                                         "Madureira", "Bonsucesso", "Olaria", "São Cristóvão", "Portuguesa-RJ",
-                                        "Campo Grande-RJ"]),
-    ("Brazil", "MG", "Belo Horizonte", ["Atlético-MG", "Cruzeiro", "América-MG", "Villa Nova-MG", "Betim Futebol"]),
-    ("Brazil", "RS", "Porto Alegre", ["Grêmio", "Internacional-RS", "São José-RS", "Aimoré", "Novo Hamburgo"]),
+                                        "Campo Grande-RJ", "Santa Cruz-RJ", "7 de Abril", "FC Rio de Janeiro"]),
+    ("Brazil", "MG", "Belo Horizonte", ["Atlético-MG", "Cruzeiro", "América-MG", "Villa Nova-MG", "Betim Futebol", "Coimbra-MG",
+                                        "Venda Nova", "Siderúrgica"]),
+    ("Brazil", "RS", "Porto Alegre", ["Grêmio", "Internacional-RS", "São José-RS", "Aimoré", "Novo Hamburgo", "Futebol Com Vida",
+                                       "EC Novo Horizonte"]),
     ("Brazil", "PR", "Curitiba", ["Athletico-PR", "Coritiba", "Paraná", "Patriotas-PR", "São Joseense", "Araucária EC"]),
-    ("Brazil", "BA", "Salvador", ["Bahia", "Vitória", "Galícia", "SSA FC", "Leônico"]),
-    ("Brazil", "PE", "Recife", ["Sport", "Náutico", "Santa Cruz", "América-PE", "Íbis"]),
+    ("Brazil", "BA", "Salvador", ["Bahia", "Vitória", "Galícia", "SSA FC", "Leônico", "Redenção-BA"]),
+    ("Brazil", "PE", "Recife", ["Sport", "Náutico", "Santa Cruz", "América-PE", "Íbis", "Santa Fé-PE", "Retrô FC",
+                                 "Jaguar", "Guarany-PE", "Ferroviário do Cabo", "Ipojuca"]),
     ("Brazil", "CE", "Fortaleza", ["Ceará", "Fortaleza", "Ferroviário", "Floresta-CE", "Atlético Cearense"]),
-    ("Brazil", "GO", "Goiânia", ["Goiás", "Atlético-GO", "Vila Nova", "Goiânia", "Aparecidense"]),
+    ("Brazil", "GO", "Goiânia", ["Goiás", "Atlético-GO", "Vila Nova", "Goiânia", "Aparecidense", "Trindade", "Inhumas"]),
     ("Brazil", "PA", "Belém", ["Paysandu", "Remo", "Tuna Luso", "Santa Rosa"]),
-    ("Brazil", "AM", "Manaus", ["Amazonas", "Manaus FC", "Nacional-AM", "Fast Clube", "Manauara EC", "CDC da Amazônia"]),
+    ("Brazil", "AM", "Manaus", ["Amazonas", "Manaus FC", "Nacional-AM", "Fast Clube", "Manauara EC", "CDC da Amazônia",
+                                 "Cliper", "Alvorada"]),
     ("Brazil", "DF", "Brasília", ["Brasiliense", "Gama", "Ceilândia", "Real Brasília", "Capital CF", "Sobradinho",
-                                  "Paranoá", "Samambaia", "Taguatinga", "Canaã"]),
-    ("Brazil", "RN", "Natal", ["ABC", "América-RN", "Alecrim", "Santa Cruz de Natal"]),
-    ("Brazil", "MA", "São Luís", ["Sampaio Corrêa", "Moto Club", "Maranhão", "IAPE"]),
+                                  "Paranoá", "Samambaia", "Taguatinga", "Canaã", "Legião", "Brasília", "ARUC",
+                                  "Candango EC"]),
+    ("Brazil", "RN", "Natal", ["ABC", "América-RN", "Alecrim", "Santa Cruz de Natal", "QFC"]),
+    ("Brazil", "MA", "São Luís", ["Sampaio Corrêa", "Moto Club", "Maranhão", "IAPE", "Lago Verde", "Expressinho",
+                                  "São Luís FC", "Tupan", "Americano-MA"]),
     ("Brazil", "PI", "Teresina", ["River-PI", "Flamengo-PI", "Fluminense-PI", "Piauí", "Teresina EC",
                                   "Atlético Piauiense"]),
-    ("Brazil", "MT", "Cuiabá", ["Cuiabá", "Mixto", "Atlético-MT", "CEOV Operário"]),
-    ("Brazil", "ES", "Vitória", ["Vitória-ES", "Desportiva Ferroviária", "Rio Branco-ES", "Vilavelhense", "Serra"]),
+    ("Brazil", "MT", "Cuiabá", ["Cuiabá", "Mixto", "Atlético-MT", "CEOV Operário", "Uirapuru", "Paulistano-MT", "Ação"]),
+    ("Brazil", "ES", "Vitória", ["Vitória-ES", "Desportiva Ferroviária", "Rio Branco-ES", "Vilavelhense", "Serra",
+                                  "Porto Vitória", "Doze", "EC Tupy", "GEL"]),
     ("England", None, "London", ["Arsenal", "Chelsea", "Tottenham Hotspur", "West Ham United", "Fulham",
                                  "Crystal Palace", "Brentford", "Queens Park Rangers", "Millwall", "Charlton Athletic",
                                  "AFC Wimbledon", "Leyton Orient", "Barnet", "Bromley", "Sutton United",
-                                 "AFC Hornchurch", "Wealdstone"]),
+                                 "AFC Hornchurch", "Wealdstone", "Dagenham & Redbridge", "Hampton & Richmond"]),
     ("Spain", None, "Madrid", ["Real Madrid", "Atlético Madrid", "Rayo Vallecano", "Getafe", "Leganés",
                                "AD Alcorcón", "Rayo Majadahonda"]),
-    ("Portugal", None, "Lisbon", ["Benfica", "Sporting CP", "Casa Pia", "Estrela", "Estoril", "Alverca"]),
+    ("Portugal", None, "Lisbon", ["Benfica", "Sporting CP", "Casa Pia", "Estrela", "Estoril", "Alverca", "Belenenses",
+                                  "Atlético CP"]),
     ("Argentina", None, "Buenos Aires", ["Boca Juniors", "River Plate", "San Lorenzo", "Huracán", "Vélez Sarsfield",
                                          "Argentinos Juniors", "Ferro Carril Oeste", "All Boys", "Atlanta",
                                          "Barracas Central", "Defensores de Belgrano", "Nueva Chicago",
-                                         "Deportivo Riestra"]),
+                                         "Deportivo Riestra", "San Telmo"]),
     ("Uruguay", None, "Montevideo", ["Peñarol", "Nacional", "Defensor Sporting", "Danubio", "Montevideo Wanderers",
                                      "Liverpool", "Cerro", "Racing (Montevideo)", "Progreso", "Albion FC",
                                      "Central Español Fútbol Club", "Boston River", "Montevideo City Torque"]),
     ("Chile", None, "Santiago", ["Colo Colo", "Universidad de Chile", "Universidad Católica", "Audax Italiano",
-                                 "Palestino"]),
+                                 "Palestino", "Unión Española", "Deportes Recoleta"]),
     ("Peru", None, "Lima", ["Alianza Lima", "Universitario", "Sporting Cristal", "Sport Boys"]),
     ("Colombia", None, "Bogotá", ["Millonarios", "Independiente Santa Fe", "Internacional de Bogotá",
-                                  "Fortaleza CEIF"]),
+                                  "Fortaleza CEIF", "Tigres FC", "Bogotá FC", "Real Cundinamarca"]),
     ("Paraguay", None, "Asunción", ["Club Olimpia", "Cerro Porteño", "Libertad", "Guaraní", "Nacional Asunción",
                                     "Sportivo Trinidense", "Rubio Ñú", "Deportivo Recoleta", "Sportivo Ameliano"]),
     ("Mexico", None, "Mexico City", ["América", "Cruz Azul", "Pumas UNAM", "Atlante"]),
     ("Russia", None, "Moscow", ["CSKA Moscow", "Dinamo Moscow", "Lokomotiv Moscow", "Spartak Moscow", "Rodina Moscow"]),
     ("Egypt", None, "Cairo", ["Al Ahly", "Zamalek", "Al Mokawloon Al Arab", "Pyramids", "Ceramica Cleopatra"]),
     ("Saudi Arabia", None, "Riyadh", ["Al Hilal", "Al Nassr", "Al Shabab", "Al Riyadh", "Al Diriyah"]),
-    ("Qatar", None, "Doha", ["Al-Sadd", "Al-Duhail", "Al-Gharafa", "Al-Rayyan"]),
+    ("Qatar", None, "Doha", ["Al-Sadd", "Al-Duhail", "Al-Gharafa", "Al-Rayyan", "Qatar SC", "Al-Arabi", "Al-Ahli",
+                              "Al-Sailiya"]),
+    # added on 2026-12-27: every other city with four clubs in the game, then those that have four with their suburbs
+    ("Brazil", "AP", "Macapá", ["Trem", "Oratório", "Santos-AP", "São José-AP", "Ypiranga-AP", "Portuguesa-AP",
+                                "Rio Norte", "Cruzeiro-AP", "São Paulo-AP", "Canário", "Lagoa", "Latitude Zero",
+                                "Renovação", "Macapá", "Cristal"]),
+    ("Brazil", "AC", "Rio Branco", ["Rio Branco-AC", "Atlético-AC", "Galvez EC", "Independência-AC", "Santa Cruz-AC",
+                                    "Andirá-AC", "São Francisco FC"]),
+    ("Brazil", "RR", "Boa Vista", ["São Raimundo-RR", "Baré", "GAS", "Atlético Roraima", "Monte Roraima"]),
+    ("Brazil", "RO", "Porto Velho", ["Gazin Porto Velho EC", "Genus", "Rondoniense", "Barcelona-RO"]),
+    ("Brazil", "MS", "Campo Grande", ["Operário-MS", "Comercial-MS", "FC Pantanal", "Campo Grande-MS", "Taveirópolis",
+                                      "União-MS"]),
+    ("Brazil", "TO", "Palmas", ["Palmas", "Capital FC", "Batalhão", "São José-TO", "Araguaia de Palmas",
+                                "União de Palmas", "Taquarussú"]),
+    ("Iceland", None, "Reykjavík", ["Víkingur Reykjavík", "KR Reykjavík", "Valur", "Fram Reykjavík", "Fylkir",
+                                    "Þróttur Reykjavík", "ÍR Reykjavík", "Leiknir Reykjavík"]),
+    ("Madagascar", None, "Antananarivo", ["Elgeco Plus", "CFFA Andoharanofotsy", "COSFA", "Mama FCA", "USCA Foot",
+                                          "AS Adema", "JET Kintana"]),
+    ("Argentina", None, "Córdoba", ["Belgrano (Córdoba)", "Instituto (Córdoba)", "Racing (Córdoba)",
+                                    "Talleres (Córdoba)"]),
+    ("Colombia", None, "Cali", ["América de Cali", "Deportivo Cali", "Boca Juniors de Cali", "Atlético FC"]),
+    ("Turkey", None, "Istanbul", ["Galatasaray", "Fenerbahce", "Besiktas", "Istanbul Basaksehir", "Kasimpasa",
+                                  "Eyupspor", "Fatih Karagümrük", "İstanbulspor", "Esenler Erokspor", "Sarıyer",
+                                  "Ümraniyespor", "Pendikspor"]),
+    ("Serbia", None, "Belgrade", ["Red Star Belgrade", "Partizan", "Čukarički", "OFK Beograd", "IMT", "Zemun"]),
+    ("Hungary", None, "Budapest", ["Ferencváros", "Újpest", "MTK", "Honvéd", "Vasas"]),
+    ("Sweden", None, "Gothenburg", ["BK Häcken", "GAIS", "IFK Göteborg", "Örgryte IS"]),
+    ("United Arab Emirates", None, "Dubai", ["Shabab Al-Ahli", "Al-Wasl", "Al-Nasr", "Dubai United"]),
+    ("Saudi Arabia", None, "Al-Hasa", ["Al Fateh", "Al Adalah", "Hajer", "Al Jeel"]),
+    ("Senegal", None, "Dakar", ["ASC Jaraaf", "Génération Foot", "US Gorée", "AS Douanes"]),
+    ("New Zealand", None, "Auckland", ["Auckland City", "Auckland United", "Birkenhead United", "Eastern Suburbs",
+                                       "East Coast Bays", "Fencibles United"]),
+    ("Brazil", "SP", "ABC Paulista", ["Santo André", "São Caetano", "São Bernardo", "EC São Bernardo", "EC Água Santa",
+                                       "Mauá", "Grêmio Mauaense"]),
+    ("England", None, "Manchester", ["Manchester City", "Manchester United", "Bolton Wanderers", "Stockport County",
+                                     "Salford City", "Oldham Athletic", "Rochdale", "Altrincham", "Radcliffe"]),
+    ("England", None, "Birmingham", ["Aston Villa", "Birmingham City", "Wolverhampton Wanderers",
+                                     "West Bromwich Albion", "Walsall", "Solihull Moors"]),
+    ("England", None, "Liverpool", ["Liverpool", "Everton", "Tranmere Rovers", "Marine"]),
+    ("Portugal", None, "Porto", ["FC Porto", "Salgueiros", "Leixões", "Leça", "Maia Lidador", "Sousense"]),
+    ("Portugal", None, "Funchal", ["Maritimo", "C.D. Nacional", "Machico", "Camacha"]),
+    ("Greece", None, "Athens", ["Olympiacos", "Panathinaikos", "AEK Athens", "APS Atromitos Athinon", "AE Kifisia"]),
+    ("France", None, "Paris", ["Paris Saint-Germain", "Paris FC", "Red Star FC 93", "Paris 13 Atlético", "FC Versailles"]),
+    ("Spain", None, "Barcelona", ["Barcelona", "Espanyol", "CE Europa", "UE Sant Andreu", "CD Sabadell"]),
+    ("Sweden", None, "Stockholm", ["AIK", "Djurgårdens IF", "Hammarby IF", "IF Brommapojkarna"]),
+    ("Denmark", None, "Copenhagen", ["FC København", "Brøndby IF", "FC Nordsjælland", "Lyngby"]),
+    ("Romania", None, "Bucharest", ["FCSB", "FC Dinamo București", "FC Rapid București", "FC Voluntari"]),
+    ("Croatia", None, "Zagreb", ["Dinamo Zagreb", "NK Lokomotiva Zagreb", "NK Rudeš", "HNK Gorica"]),
+    ("Israel", None, "Tel Aviv", ["Maccabi Tel-Aviv", "Hapoel Tel-Aviv", "Maccabi Petach-Tikva", "Hapoel Petach-Tikva",
+                                  "Hapoel Ramat-Gan"]),
+    ("Bolivia", None, "La Paz", ["Bolívar", "The Strongest", "ABB", "Always Ready"]),
+    ("Argentina", None, "Mendoza", ["Independiente Rivadavia", "Gimnasia (Mendoza)", "Godoy Cruz Antonio Tomba",
+                                    "Deportivo Maipú"]),
+    # added later on 2026-12-27, when the lower state divisions came in: more metropolitan areas and conurbations
+    ("Brazil", "RJ", "Baixada Fluminense", ["Nova Iguaçu", "Duque de Caxias", "Audax Rio", "Nova Cidade",
+                                            "Univassouras Artsul", "Belford Roxo"]),
+    ("Brazil", "SP", "Campinas", ["Guarani-SP", "Ponte Preta", "Primavera", "Rio Branco-SP", "União Barbarense",
+                                  "Paulinense", "Paulínia FU"]),
+    ("Brazil", "SP", "Piracicaba", ["XV de Piracicaba", "Inter de Limeira", "Velo Clube", "Capivariano", "Rio Claro",
+                                    "União São João", "Independente de Limeira"]),
+    ("Brazil", "SP", "São José do Rio Preto", ["Mirassol", "Rio Preto", "América-SP", "Riopretano"]),
+    ("Brazil", "SP", "Alto Tietê", ["Guarulhos", "Flamengo-SP", "União Mogi", "ECUS", "Itaquaquecetuba Athletico"]),
+    ("Brazil", "RS", "Caxias do Sul", ["Juventude", "Caxias", "Esportivo", "Brasil de Farroupilha", "APAFUT"]),
+    ("Brazil", "RS", "Pelotas", ["GE Brasil", "Pelotas", "São Paulo-RS", "Rio Grande", "Farroupilha",
+                                 "FC Riograndense"]),
+    ("Brazil", "SC", "Joinville", ["Joinville", "Fluminense de Joinville", "Nação", "SC Jaraguá", "Juventus Jaraguá"]),
+    ("Brazil", "SE", "Aracaju", ["Confiança", "Sergipe", "Falcon FC", "Socorrense", "Socorro", "Desportiva Aracaju",
+                                 "Barra-SE"]),
+    ("Brazil", "AL", "Maceió", ["CRB", "CSA", "Desportivo Aliança", "São Domingos-AL"]),
+    ("Brazil", "PB", "João Pessoa", ["Botafogo-PB", "Auto Esporte", "Santa Rita-PB", "Spartax", "São Paulo Crystal"]),
+    ("Brazil", "CE", "Cariri", ["Icasa", "Guarani de Juazeiro", "Cariri FC", "Crato", "Barbalha"]),
+    ("Argentina", None, "Greater Buenos Aires", ["Racing Club", "Independiente", "Lanús", "Banfield", "Platense",
+                                                 "Tigre", "Quilmes", "Defensa y Justicia", "Chacarita Juniors",
+                                                 "Almirante Brown", "Los Andes", "Temperley", "Deportivo Morón",
+                                                 "Estudiantes (Buenos Aires)", "Almagro", "San Miguel",
+                                                 "Tristán Suárez", "Colegiales", "Acassuso", "Midland"]),
+    ("Colombia", None, "Medellín", ["Atlético Nacional", "Independiente Medellín", "Envigado", "Itagüí Leones"]),
+    ("Ecuador", None, "Quito", ["LDU", "Independiente del Valle", "Universidad Católica del Ecuador", "Aucas"]),
+    ("England", None, "Newcastle", ["Newcastle United", "Sunderland", "Gateshead", "South Shields", "Hebburn Town"]),
+    ("England", None, "Sheffield", ["Sheffield United", "Sheffield Wednesday", "Barnsley", "Rotherham United",
+                                    "Doncaster Rovers"]),
+    ("England", None, "Leeds", ["Leeds United", "Huddersfield Town", "Bradford City", "FC Halifax Town"]),
+    ("Scotland", None, "Glasgow", ["Celtic", "Rangers", "St Mirren", "Motherwell"]),
+    ("Germany", None, "Ruhr", ["Borussia Dortmund", "Schalke 04", "VfL Bochum", "MSV Duisburg", "Rot-Weiss Essen"]),
+    ("Germany", None, "Cologne", ["FC Cologne", "Bayer Leverkusen", "Viktoria Köln", "SC Fortuna Köln"]),
+    ("Italy", None, "Milan", ["Internazionale", "AC Milan", "Monza", "Giana Erminio", "Alcione"]),
+    ("Italy", None, "Rome", ["AS Roma", "Lazio", "Guidonia Montecelio", "Ostiamare"]),
+    ("Italy", None, "Naples", ["Napoli", "Juve Stabia", "Giugliano", "Sorrento", "Savoia"]),
+    ("Portugal", None, "Santa Maria da Feira", ["Feirense", "Lusitânia Lourosa", "São João de Ver", "União de Lamas"]),
+    ("Morocco", None, "Rabat", ["AS FAR Rabat", "Fath Union Sport", "Union Touarga Sport", "Wydad Sportive Témara"]),
+    ("Japan", None, "Tokyo", ["FC Tokyo", "Tokyo Verdy 1969", "Machida Zelvia", "Kawasaki Frontale",
+                              "Yokohama F. Marinos", "Urawa Red Diamonds", "Kashiwa Reysol",
+                              "JEF United Ichihara-Chiba"]),
+    ("South Korea", None, "Seoul", ["FC Seoul", "FC Anyang", "Incheon United", "Bucheon FC 1995"]),
 ]
 METRO = {"Belo Horizonte", "Porto Alegre", "Curitiba", "Recife", "Goiânia", "Cuiabá", "Vitória", "Madrid", "Lisbon",
-         "Lima", "Cairo", "Riyadh", "Doha"}
+         "Lima", "Cairo", "Riyadh", "Doha", "ABC Paulista", "Manchester", "Birmingham", "Liverpool",
+         "Porto", "Funchal", "Athens", "Paris", "Barcelona", "Stockholm", "Copenhagen", "Bucharest",
+         "Zagreb", "Tel Aviv", "La Paz", "Mendoza", "Baixada Fluminense", "Campinas", "Piracicaba",
+         "São José do Rio Preto", "Alto Tietê", "Caxias do Sul", "Pelotas", "Joinville", "Aracaju",
+         "Maceió", "João Pessoa", "Cariri", "Greater Buenos Aires", "Medellín", "Quito", "Newcastle",
+         "Sheffield", "Leeds", "Glasgow", "Ruhr", "Cologne", "Milan", "Rome", "Naples",
+         "Santa Maria da Feira", "Rabat", "Tokyo", "Seoul"}
 MIN_CITY = 4
 # the state trophies that qualify for the State Champions Trophy (besides the state title): (state, suffix, name,
 # rule for PhasedLeague.title_winner)
@@ -176,13 +285,17 @@ def choose(g, on=None, nxt=None):
         s["on"] = bool(on)
     if nxt is not None:
         s["next"] = [k for k in KEYS if k in nxt]
+    from . import challenges
+    if (challenges.active(g) or {}).get("id") in challenges.CITY_CUPS:          # the challenge is about them: they stay
+        s["on"] = True
+        s["next"] = [k for k in KEYS if k == "city" or k in (s["season"] if s["next"] is None else s["next"])]
 
 
-def setup(g, on: bool):
-    """New game: the box ticked, every optional tournament this season."""
+def setup(g, on: bool, keys=None):
+    """New game: the box ticked, every optional tournament this season (or only `keys`)."""
     s = state(g)
     s["on"] = bool(on)
-    s["season"] = list(KEYS)
+    s["season"] = list(keys or KEYS)
     if on:
         season_start(g)
         from . import cupgoals, extraspacing
@@ -203,9 +316,9 @@ def _seeded(g, ids):
 
 
 def _tier_of(g) -> dict:
-    """Each Brazilian club's national division (1-4), else 5."""
+    """Each Brazilian club's national division (1-4, or 5 with the optional Série E), else 6."""
     out = {}
-    for t, cid in enumerate(("BRA-A", "BRA-B", "BRA-C", "BRA-D"), 1):
+    for t, cid in enumerate(("BRA-A", "BRA-B", "BRA-C", "BRA-D", "BRA-E"), 1):
         for c in g.members.get(cid, []):
             out.setdefault(c, t)
     return out
@@ -217,7 +330,7 @@ def _state_order(g, uf: str) -> list[str]:
     first = f"BRA-{uf}-1"
     rank = {c: i for i, c in enumerate(g.ranking(first))} if first in g.members else {}
     clubs = [c.id for c in _clubs(g) if c.country == "Brazil" and c.state == uf]
-    return sorted(clubs, key=lambda c: (tier.get(c, 5), rank.get(c, 999), -g.w.clubs[c].reputation))
+    return sorted(clubs, key=lambda c: (tier.get(c, 6), rank.get(c, 999), -g.w.clubs[c].reputation))
 
 
 def _top_league(g, country: str) -> Optional[str]:
@@ -353,6 +466,14 @@ def _md(y, *mds) -> list:
     return [(date(y, *md), i == len(mds) - 1) for i, md in enumerate(mds)]
 
 
+def city_cup_of(club):
+    """(city, how many clubs its cup lists) for a club of a city cup, or None."""
+    for country, uf, city, names in CITIES:
+        if club.country == country and club.name in names and (not uf or (club.state or uf) == uf):
+            return city, len(names)
+    return None
+
+
 def _group_targets(comp, a: date, b: date) -> list:
     return _spread(a, b, comp.stages[0].slots())
 
@@ -365,9 +486,10 @@ def city_cups(g, late: bool = False) -> dict:
     cont = _continental(g)
     by_name = {}
     for c in _clubs(g):
-        by_name.setdefault((c.country, c.state if c.country == "Brazil" else None, c.name), c.id)
+        by_name.setdefault((c.country, c.state or "" if c.country == "Brazil" else None, c.name), c.id)
     for country, uf, city, names in CITIES:
-        ids = [by_name[(country, uf, n)] for n in names if (country, uf, n) in by_name]
+        # (a few Brazilian clubs have no state on record)
+        ids = [i for i in (by_name.get((country, uf, n)) or by_name.get((country, "", n)) for n in names) if i]
         if len(ids) < MIN_CITY:
             continue
         ordered = _seeded(g, ids)
@@ -863,7 +985,9 @@ def cup_winners(g):
 
 
 # ------------------------------------------------------------------------------------------------ the season
-BUILDERS = {"sulminas": sulminas, "riosp": riosp, "mercosul": mercosul, "conmebol": conmebol,
+from .regional import opening
+
+BUILDERS = {"inicio": opening, "sulminas": sulminas, "riosp": riosp, "mercosul": mercosul, "conmebol": conmebol,
             "intertoto": intertoto, "efl": efl_trophy, "supercopa": supercopa, "cwc": cup_winners}
 
 
@@ -1042,13 +1166,18 @@ def _busy_days(g) -> dict:
     return _BUSY["days"]
 
 
+def _short(g, club: str) -> bool:
+    from . import intl
+    return sum(p.available and not intl.on_duty(g, p.id, g.date) for p in g.w.squad(club)) < 11
+
+
 def lineup(g, comp, f, club: str, opponent: str, home: bool):
     """The side a club fields in place of its usual one, or None: the U20 side (in any competition the manager gave
-    it; an AI club sending its academy to an optional one), or, in an optional competition, (AI) the players outside
+    it; an AI club sending its academy to an optional one, or without eleven players for it), or, in an optional competition, (AI) the players outside
     its eleven when it has another match within two days."""
     if comp is None:
         return None
-    if plays_u20(g, comp, club):
+    if plays_u20(g, comp, club) or (club != g.user and getattr(comp, "kind", None) == KIND and _short(g, club)):
         from . import u20
         try:
             lu = u20.side_lineup(g, club, comp=comp.id)
@@ -1073,6 +1202,8 @@ def lineup(g, comp, f, club: str, opponent: str, home: bool):
 
 
 def _card(j: dict, comp_id: str, key: str):
+    if not comp_id:                                      # a friendly's cards are not carried over
+        return
     bans, cards = j.setdefault("bans", {}), j.setdefault("cards", {})
     if key == "yellow":
         cards[comp_id] = cards.get(comp_id, 0) + 1
@@ -1083,7 +1214,7 @@ def _card(j: dict, comp_id: str, key: str):
 
 
 def after_match(g, m, res, comp_id: str = ""):
-    """Juniors who played for a U20 side here: energy, injuries, minutes and U20 statistics; their cards count in this
+    """Juniors who played for a U20 side or the second team here (no comp_id: a friendly): energy, injuries, minutes and U20 statistics; their cards count in this
     competition (comp_id) as the professionals' do: three yellows, or a red, and they miss its next match."""
     from . import energy, u20
     P = g.w.players
@@ -1111,7 +1242,7 @@ def after_match(g, m, res, comp_id: str = ""):
         st["rating_sum"] += res.ratings.get(pid, 6.0)
         u20._played(J[pid], mins, res.ratings.get(pid, 6.0))
         if p is not None:
-            energy.spend(p, mins)
+            energy.spend(p, mins, 1.0 if comp_id else 0.6)
             J[pid]["en"] = round(p.energy, 1)
         J[pid]["mins"] = J[pid].get("mins", 0) + mins
         J[pid]["day"] = g.date.isoformat()

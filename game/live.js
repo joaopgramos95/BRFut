@@ -291,11 +291,12 @@ function drawLineup(msg) {
     ${all.map(p => `<tr data-key="r:${esc(p.id)}" draggable="true" class="${onPitch.has(p.id) ? "xi" : onBench.has(p.id) ? "bn" : ""}">
       <td><input type="checkbox" data-xi="${esc(p.id)}" ${onPitch.has(p.id) ? "checked" : ""}></td>
       <td><input type="checkbox" data-bn="${esc(p.id)}" ${onBench.has(p.id) ? "checked" : ""}></td>
-      <td><span class="pos ${p.line}" title="${[p.pos, ...(p.alts || [])].join(" / ")}">${p.pos}</span></td><td><a class="pname" data-card="${esc(p.id)}">${esc(p.name)}</a>${p.src === "model" ? ' <span class="chip prov">est.</span>' : ""}</td>
+      <td><span class="pos ${p.line}" title="${[p.pos, ...(p.alts || [])].join(" / ")}">${p.pos}</span></td><td><a class="pname" data-card="${esc(p.id)}">${esc(p.name)}</a>${p.src === "model" ? ' <span class="chip prov">est.</span>' : ""}${p.junior ? ' <span class="chip" title="an academy junior">U20</span>' : ""}</td>
       <td class="num"><b>${p.rating}</b></td><td class="num muted">${p.potential ?? ""}</td><td class="num">${fitTxt(p.fit)}</td><td><span class="ebar"><i style="width:${p.energy}%"></i></span></td><td class="num">${sharpTxt(p.sharp)}</td><td class="num">${p.age ?? ""}</td>
       <td class="num">${p.value != null ? money(p.value) : ""}</td>
       <td>${p.injured ? `<span class="chip inj" title="${esc(p.injury || "injured")}">inj ${p.injured}d</span>` : p.duty ? '<span class="chip inj" title="away with his national team on the day of the match">intl duty</span>' : p.suspended && !LU.nat ? '<span class="chip inj">susp.</span>' : ""}</td>
-      ${LU.nat || LU.u20 ? `<td class="muted small">${esc(p.club || "")}</td>` : `<td class="lu-list">${luListCell(p)}</td>`}</tr>`).join("")}</table></div></div>`;
+      ${LU.nat || LU.u20 ? `<td class="muted small">${esc(p.club || "")}</td>` : `<td class="lu-list">${p.junior ? "" : luListCell(p)}</td>`}</tr>`).join("")}</table></div>${LU.second ? '<div id="sec-matches"></div>' : ""}</div>`;
+  if (LU.second) secondMatches($("#sec-matches"));
   wireMoves(view, luMove);
   wireGrass(view.querySelector(".pitchcard .pitch"), "p", luPlace, (i, x, y) => LU.roles[i] === "GK" ? "" : roleAt(x, y, LU.roles[i] === "CF" ? "CF" : "ST"));
   view.querySelectorAll("[data-fwd]").forEach(sel => sel.onchange = () => { luEnsurePos(); LU.roles[+sel.dataset.fwd] = sel.value; if (LU.slots[+sel.dataset.fwd]) LU.slots[+sel.dataset.fwd].role = sel.value; luSave(); drawLineup("Saved."); });
@@ -319,14 +320,35 @@ function luSecondRow() {
   const n = LU.next_match;
   return `<div class="row lu-fixed${LU.second_active ? " on" : ""}"><b>Plays</b>
     <label><input type="checkbox" id="sec-next" ${LU.second_next ? "checked" : ""} ${n ? "" : "disabled"}> the next match${n ? ` (${nextTxt(n)})` : ""}</label>
-    ${LU.second_active ? '<span class="chip ok">picked for the next match</span>' : ""}${hint("After its match the first team comes back. An injured or suspended player is replaced from outside the first eleven when anyone else can play there. The style is the club's, for both teams.")}</div>
+    ${LU.second_active ? '<span class="chip ok">picked for the next match</span>' : ""}${hint("After its match the first team comes back. An injured or suspended player is replaced from outside the first eleven when anyone else can play there. The style is the club's, for both teams. Academy juniors may play too: the squad list marks them U20.")}</div>
     <div class="row lu-fixed comp-checks"><b>Every match of</b>${LU.second_comps.map(c => `<label class="sec-comp"><input type="checkbox" data-sec-comp="${esc(c.id)}" ${c.on ? "checked" : ""}> ${esc(c.name)}</label>`).join("")}</div>
     <div class="row lu-fixed comp-checks"><b>U20 side plays</b>${u20CompTicks(LU.second_comps)}
       ${hint(U20_COMPS_HINT)}</div>`;
 }
+// every match the second team has played, season by season, the latest first; a score opens the match
+let SEC_MATCHES = null;
+async function secondMatches(box) {
+  const draw = ms => {
+    const mine = m => m.home.id === S.club.id ? [m.hg, m.ag] : [m.ag, m.hg];
+    const years = [...new Set(ms.map(m => m.year))];
+    const tally = l => { const n = [0, 0, 0]; l.forEach(m => { const [a, b] = mine(m); n[a > b ? 0 : a === b ? 1 : 2]++; }); return `${n[0]} W · ${n[1]} D · ${n[2]} L`; };
+    box.innerHTML = `<div class="card scroll"><h3>Second team matches${ms.some(m => m.guess) ? hint("The matches marked with * were played before this list was kept: they were recognised by their line-ups, with at most three of the season's eleven most used players.") : ""}</h3>
+      ${ms.length ? years.map(y => { const l = ms.filter(m => m.year === y); return `<h4>${y} <span class="muted small">${tally(l)}</span></h4><table>${l.map(m =>
+        `<tr><td>${fmtDate(m.date)}<div class="muted small"><span>${esc(m.comp_name)}</span>${m.guess ? " *" : ""}</div></td><td>${club(m.home)}</td>
+         <td class="num"><a href="#" data-sm="${ms.indexOf(m)}">${m.hg} – ${m.ag}${m.pens ? ` <span class="muted small">(${m.pens[0]}–${m.pens[1]} p)</span>` : ""}</a></td><td>${club(m.away)}</td></tr>`).join("")}</table>`; }).join("")
+      : '<p class="muted">The second team has not played yet.</p>'}</div>`;
+    box.querySelectorAll("[data-sm]").forEach(a => a.onclick = e => { e.preventDefault();
+      view.innerHTML = matchHtml(ms[+a.dataset.sm]) + `<p><button onclick="show('lineup2')">Back to the second team</button></p>`; scrollTo(0, 0); });
+  };
+  const key = [S.club.id, S.date, S.next && S.next.date, S.next && S.next.comp].join("|");
+  if (SEC_MATCHES && SEC_MATCHES.key === key) return draw(SEC_MATCHES.ms);
+  const ms = (await api("/api/lineup2/matches")).matches || [];
+  SEC_MATCHES = { key, ms };
+  if (box.isConnected) draw(ms);
+}
 // the competitions given to the U20 side (fm/extras.py): on the Second team tab and the U20 tab
 const U20_COMPS_HINT = "Your U20 side (its line-up from the U20 tab) plays every match of the competitions ticked here, instead of the first or second team, until you untick them. The results count as always, for the table and for the board. If it has fewer than eleven players fit, the first team plays.";
-const u20CompTicks = cs => cs.map(c => `<label class="sec-comp"><input type="checkbox" data-u20-comp="${esc(c.id)}" ${c.u20 ? "checked" : ""}> ${esc(c.name)}</label>`).join("");
+const u20CompTicks = cs => cs.map(c => `<label class="sec-comp"><input type="checkbox" data-u20-comp="${esc(c.id)}" ${c.u20 ? "checked" : ""}> ${leagueLogo(c.id)}${esc(c.name)}</label>`).join("");
 const u20CompsOn = () => [...view.querySelectorAll("[data-u20-comp]")].filter(x => x.checked).map(x => x.dataset.u20Comp);
 function luSecondBanner() {
   if (LU.u20_next && LU.next_match) return `<div class="row lu-fixed on"><b>U20 side</b><span class="muted">It plays the next match (${nextTxt(LU.next_match)}), not the team below.</span><button id="u20-lu">U20 line-up</button></div>`;
@@ -541,7 +563,7 @@ function drawLive() {
   const mine = me.sides[me.mine], st = me.stats;
   view.innerHTML = `<div class="live">
    <div class="livebar"><div class="clock"><b id="lv-min">${clockTxt(LV)}</b> <span id="lv-half">${PHASE_TXT[LV.phase] || ""}</span></div>
-     <div class="prog"><i id="lv-prog" style="width:${(LV.progress || 0) * 100}%"></i></div>
+     <div class="prog"><i id="lv-prog" style="transform:scaleX(${LV.progress || 0})"></i></div>
      <div class="ctrl"><button id="lv-play" class="primary" aria-label="Play">${ic("play")}</button>
        ${[1, 2, 4].map(s => `<button class="spd ${s === LIVE_SPEED ? "on" : ""}" data-s="${s}">${s}×</button>`).join("")}
        ${sndButton()}${P2D.control()}
@@ -552,10 +574,10 @@ function drawLive() {
    <div class="featured card">
      <div class="fstad muted">${esc(U.stadium)}${U.crowd ? `<br>${U.crowd.toLocaleString("en")} fans` : ""}${U.referee ? `<div class="ref-line"><span>Referee</span> ${refName(U.referee)} ${refLevel(U.referee)}</div>` : ""}${dayLine(st.weather, st.var)}</div>
      <div class="fteams">${teamBar(U.home, "big")}<div class="fscorebox">${firstLeg(me.first, me.first_txt)}<div class="fscore" id="lv-fscore">${U.hg ?? 0} × ${U.ag ?? 0}</div></div>${teamBar(U.away, "big")}
-       <div class="fcomp muted">${esc(me.comp)}${esc(stageTxt(me))}</div><div class="fevents" id="lv-fev"></div></div>
+       <div class="fcomp muted">${leagueLogo(me.comp_id)}${esc(me.comp)}${esc(stageTxt(me))}</div><div class="fevents" id="lv-fev"></div></div>
      <table class="fstats" id="lv-stats"></table></div>
    <div id="lv-panel"></div>
-   <div class="card games">${LV.groups.map(g => `<div class="ghead">${esc(g.name)}${g.stage ? ` <span class="gstage">– ${esc(g.stage)}</span>` : ""}</div>${g.games.map(x => `
+   <div class="card games">${LV.groups.map(g => `<div class="ghead">${leagueLogo(g.comp)}${esc(g.name)}${g.stage ? ` <span class="gstage">– ${esc(g.stage)}</span>` : ""}</div>${g.games.map(x => `
      <div class="grow ${x.user ? "mine" : ""}" id="g${x.i}" data-game="${x.i}" title="${x.user ? "" : "click to see this match"}"><span class="gst muted">${esc(x.stadium)}${x.crowd ? " | " + x.crowd.toLocaleString("en") : ""}</span>
        ${teamBar(x.home)}<span class="gsbox">${x.first ? `<span class="firstleg" title="${esc(x.first_txt || "")}">1st leg ${x.first[0]}–${x.first[1]}</span>` : ""}<span class="gs" id="gh${x.i}">${x.hg}</span><span class="gs" id="ga${x.i}">${x.ag}</span></span>${teamBar(x.away)}
        <span class="gev" id="ge${x.i}">${x.last ? evText(x.last) : ""}</span></div>`).join("")}`).join("")}</div></div>`;
@@ -573,11 +595,15 @@ function drawLive() {
   P2D.mount();                                    // the 2D pitch (match2d/live2d.js)
   if (PANEL) drawPanel();
 }
+// writes only what is new: every minute brings the whole day's matches, and most have nothing to tell
+function fill(el, html) { if (el._was !== html) el.innerHTML = el._was = html; }
 // one row of the games list (the user's own row waits while a penalty of his match is being narrated)
 function setGameRow(i, s) {
   const h = $("#gh" + i), a = $("#ga" + i); if (!h) return;
   if (+h.textContent !== s[0] || +a.textContent !== s[1]) { const row = $("#g" + i); row.classList.remove("flash"); void row.offsetWidth; row.classList.add("flash"); }
-  h.textContent = s[0]; a.textContent = s[1]; $("#ge" + i).innerHTML = s[2] ? evText(s[2]) : "";
+  if (h.textContent !== String(s[0])) h.textContent = s[0];
+  if (a.textContent !== String(s[1])) a.textContent = s[1];
+  fill($("#ge" + i), s[2] ? evText(s[2]) : "");
 }
 let HELD_ROW = null;          // [i, score] of the user's row, shown once the narrated kick is in
 function updateLive(d) {
@@ -597,17 +623,17 @@ function updateLive(d) {
     if (hold && row && row.classList.contains("mine")) HELD_ROW = [i, s]; else setGameRow(i, s);
   });
   $("#lv-min").textContent = clockTxt(LV); $("#lv-half").textContent = PHASE_TXT[LV.phase] || "";
-  $("#lv-prog").style.width = ((LV.progress || 0) * 100) + "%";
+  $("#lv-prog").style.transform = `scaleX(${LV.progress || 0})`;
   const shown = sides.map(x => x.goals - [...PEN_HIDE].filter(k => me.events[k][2] === "goal" && me.events[k][1] === x.club.id).length);
   $("#lv-fscore").textContent = `${shown[0]} × ${shown[1]}`;
   if (!hold && HELD_ROW) { setGameRow(...HELD_ROW); HELD_ROW = null; }
-  if (!hold) $("#lv-stats").innerHTML = [["possession", st.possession + "%", (100 - st.possession) + "%"], ["shots", st.shots[0], st.shots[1]],
+  if (!hold) fill($("#lv-stats"), [["possession", st.possession + "%", (100 - st.possession) + "%"], ["shots", st.shots[0], st.shots[1]],
     ["on target", st.on_target[0], st.on_target[1]], ["corners", (st.corners || [0, 0])[0], (st.corners || [0, 0])[1]],
     ["fouls", (st.fouls || [0, 0])[0], (st.fouls || [0, 0])[1]], ["xG", st.xg[0], st.xg[1]]]
-    .map(([n, a, b]) => `<tr><td class="num">${a}</td><td class="muted">${n}</td><td>${b}</td></tr>`).join("");
+    .map(([n, a, b]) => `<tr><td class="num">${a}</td><td class="muted">${n}</td><td>${b}</td></tr>`).join(""));
   const home = sides[0].club.id;
-  $("#lv-fev").innerHTML = me.events.filter((e, k) => (e[2] !== "sub" && e[2] !== "injury" || e[1] === sides[me.mine].club.id) && !PEN_HIDE.has(k)).slice(-6)
-    .map(e => `<div class="${e[1] === home ? "h" : "a"}">${evText(e, true)}${e[2] === "sub" ? ` ${ic("sub")} <span data-raw>${esc(e[4])}</span>` : ""}</div>`).join("");
+  fill($("#lv-fev"), me.events.filter((e, k) => (e[2] !== "sub" && e[2] !== "injury" || e[1] === sides[me.mine].club.id) && !PEN_HIDE.has(k)).slice(-6)
+    .map(e => `<div class="${e[1] === home ? "h" : "a"}">${evText(e, true)}${e[2] === "sub" ? ` ${ic("sub")} <span data-raw>${esc(e[4])}</span>` : ""}</div>`).join(""));
   $("#lv-changes").textContent = `Changes · ${subsTxt(sides[me.mine])}`;
   if (LV.phase === "FT") {
     pause(); $("#lv-play").disabled = true;

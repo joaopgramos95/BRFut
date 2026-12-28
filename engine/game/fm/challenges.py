@@ -12,7 +12,7 @@ challenge running, and none of them can stop a match or a season (errors are pri
 
 A season is a season of the club's league: August to May in Europe once the calendars split (fm/eurosplit.py), the
 calendar year elsewhere. "Unbeaten" means no defeat over 90 or 120 minutes: a shoot-out lost is a draw. Optional
-tournaments (fm/extras.py), friendlies and the titles of a league's stages (Taça Guanabara, ...) do not count, except
+tournaments (fm/extras.py; but the city cups in CITY_CUPS), friendlies and the titles of a league's stages (Taça Guanabara, ...) do not count, except
 the Apertura and Clausura where each is a national title of its own (TWO_A_YEAR).
 
 The rebuild challenges (back to back, basement to throne, relegated and bankrupt...) are in fm/rebuilds.py: their rows, their clubs
@@ -47,6 +47,10 @@ SPELL_FANS = 3.5            # the fan base (stars) of a traditional club
 GIANT_FANS = 3.0
 KIDS_AGE = 23.0
 FORTRESS = 20
+CITY_CUPS = {"city-cups-5": 5, "city-cups-10": 10, "city-cups-15": 15, "city-cups-20": 20}      # different cities to win
+CITY_RULES = ["Start with any club that plays a city cup, and move from city to city: each city counts once.",
+              "The city cups are always on in this career. Win them with the first team, the second team or the U20 side. "
+              "No time limit."]
 
 # id, level, title, trophy, one line, the rules; limit: seasons allowed; free: the manager may change clubs
 _ROWS = [
@@ -73,6 +77,8 @@ _ROWS = [
      "Take a club from the bottom half of a first division into continental football within three seasons.",
      ["Clubs: the weaker half of every first division.",
       "Play in any continental cup from your second year on (a place won before you arrived does not count)."], 3, False),
+    ("city-cups-5", "easy", "Local Nuisance", "The Worn-Out Doorbell",
+     "Win 5 different city cups, with as many clubs as you like.", CITY_RULES, None, True),
 
     ("derby-king", "medium", "Ruler of the Derby", "Derby King",
      "Stay unbeaten against your great rival for five seasons.",
@@ -116,6 +122,8 @@ _ROWS = [
      "Win promotion in two consecutive seasons.",
      ["Clubs from the third division down.",
       "Two promotions in a row. A season without one starts the count again. No time limit."], None, False),
+    ("city-cups-10", "medium", "Ten Keys, No Home", "The Impossible Keyring",
+     "Win 10 different city cups, with as many clubs as you like.", CITY_RULES, None, True),
 
     ("city-mayor", "hard", "City Mayor", "The Key to the City",
      "For five seasons, be better than every rival of your own city at everything.",
@@ -164,6 +172,10 @@ _ROWS = [
      "Win the World Cup as a national team's coach.",
      ["Start with any club, build a name, and take a national job.",
       "Win the FIFA World Cup in charge of the team. No time limit."], None, True),
+    ("city-cups-15", "hard", "Fifteen Cities and One Suitcase", "The Suitcase Without a Handle",
+     "Win 15 different city cups, with as many clubs as you like.", CITY_RULES, None, True),
+    ("city-cups-20", "hard", "Wanted in Twenty Town Halls", "The Wanted Poster",
+     "Win 20 different city cups, with as many clubs as you like.", CITY_RULES, None, True),
 ]
 CATALOGUE = [dict(id=i, level=lv, title=t, trophy=tr, blurb=b, rules=r, limit=lim, free=fr)
              for i, lv, t, tr, b, r, lim, fr in _ROWS]
@@ -220,10 +232,10 @@ def city_of(w, club: str):
     """(city, the ids of its other clubs in the world) for a club of a listed city, or None."""
     from . import extras
     me = w.clubs[club]
-    for country, uf, city, names in extras.CITIES + D.CITIES:
-        if me.country != country or me.name not in names or (uf and me.state != uf):
+    for country, uf, city, names in D.CITIES + extras.CITIES:
+        if me.country != country or me.name not in names or (uf and (me.state or uf) != uf):
             continue
-        ids = [c.id for c in w.clubs.values() if c.country == country and c.name in names and (not uf or c.state == uf)
+        ids = [c.id for c in w.clubs.values() if c.country == country and c.name in names and (not uf or (c.state or uf) == uf)
                and c.id != club]
         return city, ids
     return None
@@ -291,6 +303,10 @@ def _pick(W, key: str, c: str):
         order = sorted((x for x in w.members[s] if x in w.clubs), key=lambda x: -w.clubs[x].reputation)
         i = order.index(c) + 1
         return (f"{nth(i)} squad of {len(order)} in the state", []) if i > 1 else None
+    if key in CITY_CUPS:
+        from . import extras
+        got = extras.city_cup_of(me)
+        return (f"{got[0]} Cup, {got[1]} clubs", []) if got else None
     if key == "out-of-red":
         return (place, []) if t and t <= 3 else None
     if key == "not-a-penny":
@@ -391,6 +407,10 @@ def setup(g, key: str, rival: str | None = None, info: dict | None = None):
         st["rivals"] = [x for x in ids if x in inside]
     st["squad0"] = list(g.w.clubs[g.user].player_ids)
     more = R.setup(g, st, info or {}) if key in R.IDS else ""
+    if key in CITY_CUPS:
+        from . import extras
+        if not extras.active(g, "city"):
+            extras.setup(g, True, ["city"])
     from . import messages
     extra = f" The rival: {g.w.clubs[st['rival']].name}." if st["rival"] else more
     if st.get("rivals"):
@@ -521,6 +541,9 @@ def on_title(g, st, key: str, name: str, comp, winner: str):
             st["titles"][winner] = st["titles"].get(winner, 0) + 1
     if cid in R.B2B:
         R.on_any_title(g, st, key, name, winner)
+    if cid in CITY_CUPS and winner == g.user and getattr(comp, "city", None):
+        _city_cup(g, st, key, name, comp)
+        return
     if winner != g.user or not _official(key, name, comp):
         return
     if not BY_ID[cid]["free"] and winner != club:
@@ -571,6 +594,26 @@ def on_title(g, st, key: str, name: str, comp, winner: str):
         _untouched(g, st, comp, name)
     elif cid == "kids" and league and st["age"][1] and st["age"][0] / st["age"][1] <= KIDS_AGE:
         _win(g, st, f"{me.name} have won the {name} with an average age of {st['age'][0] / st['age'][1]:.1f}.")
+
+
+def _city_cups(st) -> list:
+    """The cities whose cups have been won, in order, each once."""
+    return list(dict.fromkeys(t["city"] for t in st["won"] if t.get("city")))
+
+
+def _city_cup(g, st, key, name, comp):
+    me, of, had = g.w.clubs[g.user].name, CITY_CUPS[st["id"]], len(_city_cups(st))
+    st["won"].append({"date": g.date.isoformat(), "year": g.year, "key": key, "name": name, "club": me,
+                      "country": comp.country, "league": False, "conf": None, "cup": False, "city": comp.city})
+    n = len(_city_cups(st))
+    _count(st, n)
+    if n >= of:
+        _win(g, st, f"{me} have won the {name}: that makes {of} different city cups.")
+        return
+    from . import messages
+    text = f"{me} have won the {name}: {n} down, {of - n} to go." if n > had else \
+        f"{me} have won the {name} again. Each city counts once: time to pack."
+    messages.note(g, "history", text, subject=f"City cups: {n} of {of}", news=False, sender="The challenge")
 
 
 def _untouched(g, st, comp, name):
@@ -766,6 +809,10 @@ def _progress(g, st) -> dict:
         got = {t["conf"] for t in st["won"] if t["conf"]}
         left = [CONT_WORD[c] for c in CONT_WORD if c not in got]
         out.update(value=len(got), of=5, text="Still to win: " + ", ".join(left) if left else "All five won")
+    elif cid in CITY_CUPS:
+        got = _city_cups(st)
+        out.update(value=len(got), of=CITY_CUPS[cid],
+                   text=f"{len(got)} of {CITY_CUPS[cid]} cities: " + ", ".join(got) if got else "No city cup yet")
     elif cid == "four-flags":
         got = sorted({t["country"] for t in st["won"] if t["league"]})
         out.update(value=min(4, len(got)), of=4, text="Won in: " + ", ".join(got) if got else "No national title yet")

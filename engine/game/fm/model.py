@@ -187,6 +187,7 @@ class Kit:
     sleeves: str = "#ffffff"
     shorts: str = "#ffffff"
     socks: str = "#ffffff"
+    socks2: str = ""                  # hooped socks: the second colour ("" = one colour)
     trim: str = "#000000"
     number: str = "#000000"
     sleeve_l: str = ""                # left sleeve when it differs from the right one ("" = same)

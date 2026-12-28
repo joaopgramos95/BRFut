@@ -245,7 +245,7 @@ def _instalments(g) -> float:
 
 
 # ------------------------------------------------------------------------------------------------ the accounts
-CATS = ("tickets", "members", "sponsors", "shirts", "sales", "other_in", "wages", "signings", "bank", "other_out")
+CATS = ("tickets", "members", "sponsors", "shirts", "sales", "other_in", "wages", "signings", "bank", "overhead", "other_out")
 
 
 def _month(g, since: str) -> dict:

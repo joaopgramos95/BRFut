@@ -61,6 +61,13 @@ def daily(g):
         paid.pop("at", None)
         mark(g)
         paid["members"] = _do(members.monthly, g) or 0.0
+        # Member dues only. Season tickets, including mid-season sales, are gate income.
+        from . import economy
+        if paid["members"] > 0:
+            c = g.w.clubs[g.user]
+            cost = economy.operating_cost(c, members.monthly_dues(g))
+            c.money -= cost
+            paid["overhead"] = paid.get("overhead", 0.0) - cost
         mark(g, "x")
         before = g.w.clubs[g.user].money
         _do(staff.monthly, g)

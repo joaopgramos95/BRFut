@@ -10,7 +10,7 @@ function honourName({comp, year}) {
 async function viewWorld() {
   const d = await api("/api/intl");
   const tour = t => `<div class="tour ${t.status}"><div class="tour-icon">${trophySvg(t.shape, 50, t.status === "finished" ? "gold" : "silver", t.name)}</div>
-    <div class="tour-body"><div class="tour-name">${esc(t.name)}</div>
+    <div class="tour-body"><div class="tour-name">${leagueLogo(t.id, "mid")}${esc(t.name)}</div>
       <div class="muted small">${t.host ? esc(t.host) + " · " : ""}${t.teams} teams · ${fmtDate(t.start)} – ${fmtDate(t.end)}</div>
       ${t.winner ? `<div>Champions: <b>${club(t.winner)}</b></div>` : `<div class="chip ${t.status === "live" ? "live" : ""}">${t.status === "live" ? "being played" : "upcoming"}</div>`}
       ${t.my_players.length ? `<div class="small">Your players: ${t.my_players.map(esc).join(", ")}</div>` : ""}
@@ -36,9 +36,9 @@ async function viewTrophies() {
     <header><h2>${esc(name)}</h2><span>${items.length} title${items.length === 1 ? "" : "s"}</span></header>
     <div class="awards">${items.map(t => `<article class="award">
       <div class="award-art">${trophySvg(t.shape,106,"gold",t.comp)}</div>
-      <div><strong>${t.year}</strong><b>${esc(honourName(t))}</b>${t.club ? esc(t.club) : ""}${t.note ? `<div>${esc(t.note)}</div>` : ""}</div>
+      <div><strong>${t.year}</strong><b>${leagueLogo(t.id)}${esc(honourName(t))}</b>${t.club ? esc(t.club) : ""}${t.note ? `<div>${esc(t.note)}</div>` : ""}</div>
     </article>`).join("") || `<div class="no-award">${trophySvg("cup",82,"silver")}<span>${empty}</span></div>`}</div></section>`;
-  const winners = e => `<div class="champs"><div class="champs-head">${trophySvg(e.shape,54,"gold",e.id)}<div><b>${esc(trophyBook[e.id]?.[0]?.startsWith(e.name + " ") ? trophyBook[e.id][0] : e.name)}</b>
+  const winners = e => `<div class="champs"><div class="champs-head">${trophySvg(e.shape,54,"gold",e.id)}${leagueLogo(e.id, "mid")}<div><b>${esc(trophyBook[e.id]?.[0]?.startsWith(e.name + " ") ? trophyBook[e.id][0] : e.name)}</b>
     <div class="muted small">${e.country ? esc(e.country)+" · " : ""}${e.winners.length} ${e.id === "X-INTERTOTO" ? "winner" : "edition"}${e.winners.length === 1 ? "" : "s"}</div></div></div>
     <table>${e.winners.map(w => `<tr><td>${w.year}</td><td><b>${w.winner ? club(w.winner) : "?"}</b></td><td class="muted small">${w.runner_up ? "beat " + esc(w.runner_up.name) : ""}${w.host ? `<div>Host · ${esc(w.host)}</div>` : ""}</td></tr>`).join("")}</table></div>`;
   const countries = [...new Set(d.domestic.map(e => e.country))].sort();
@@ -55,7 +55,7 @@ async function viewTrophies() {
   const level = (key,e) => {
     if (key === "domestic") {
       if (e.shape === "shield" || /^BRA-[A-Z]{2}-\d/.test(e.id) || e.id === "X-STATES") return "State competitions";
-      if (/^X-(SULMINAS|RIOSP|CITY-)/.test(e.id)) return "Regional competitions";
+      if (/^(BRA-(RIO|PAULISTA|FGF|SSE)|X-(INICIO|SULMINAS|RIOSP|CITY-))/.test(e.id)) return "Regional competitions";
       return e.shape === "plate" ? "National leagues" : "National cups";
     }
     if (e.shape === "globe" || e.category === "world" || /^(W-)?(WORLDCUP|CLUBWC|CONFED)$/.test(e.id)) return "World competitions";

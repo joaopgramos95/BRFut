@@ -30,7 +30,7 @@ def to99(v: float) -> float:
 def _load() -> dict:
     global _ROWS
     if _ROWS is None:
-        _ROWS = {}
+        rows = {}              # (kept to itself until it is complete: the server reads it in the background)
         if FILE.exists():
             from .mind import KEYS
             with FILE.open(encoding="utf-8", newline="") as fh:
@@ -40,13 +40,14 @@ def _load() -> dict:
                     if not got:
                         continue
                     if r.get("id"):
-                        _ROWS[r["id"]] = got
+                        rows[r["id"]] = got
                         continue
                     n = norm(r.get("name"))
                     if r.get("dob"):
-                        _ROWS[n, r["dob"]] = got
+                        rows[n, r["dob"]] = got
                     if r.get("club"):
-                        _ROWS[n, norm(r["club"])] = got
+                        rows[n, norm(r["club"])] = got
+        _ROWS = rows
     return _ROWS
 
 

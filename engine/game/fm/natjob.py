@@ -331,11 +331,12 @@ def json(g) -> dict:
     n = mine(g)
     if n is None:
         return out
-    pool = intl.pool(g).get(n.name, [])[:80]
+    everybody = intl.pool(g).get(n.name, [])
+    pool, chosen = everybody[:80], set(s["squad"])
+    shown = pool + [p for p in everybody[80:] if p.id in chosen]        # his picks from the search of every player too
     nw = next_window(g)
     tours = [{"name": t.name, "first": t.windows[0][0].isoformat(), "alive": intl.alive(t, n.id)} for t in _tournaments(g, n.id)]
     rank = [x.id for x in intl.ranked(g)].index(n.id) + 1
-    picked = set(s["squad"])
     out["team"] = {
         "id": n.id, "name": n.name, "flag": N.flag(n.name), "elo": round(n.elo), "rank": rank, "strength": strength(g, n),
         "since": s["since"], "record": s["record"], "titles": n.titles[-6:], "tournaments": tours,
@@ -345,10 +346,17 @@ def json(g) -> dict:
         "styles": [{"id": k, "en": v["en"]} for k, v in STYLES.items()],
         "pool": [{"id": p.id, "name": p.name, "pos": detail(p), "line": p.position, "age": p.age, "rating": round(p.rating),
                   "potential": scouting.potential_view(g, p), "club": g.w.clubs[p.club_id].name if p.club_id in g.w.clubs else None,
-                  "injured": p.injured_days, "picked": p.id in picked} for p in pool],
+                  "injured": p.injured_days, "picked": p.id in chosen} for p in shown],
+        "everyone": sum(not p.retired for p in everybody),
         "assistant": [p.id for p in intl.pick_squad(pool, SQUAD)],
     }
     return out
+
+
+def everyone(g) -> list:
+    """Every player of the nation the user coaches, for the search on the Call-ups screen."""
+    n = mine(g)
+    return intl.pool(g).get(n.name, []) if n else []
 
 
 def set_squad(g, ids: list) -> str:

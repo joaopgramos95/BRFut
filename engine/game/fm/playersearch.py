@@ -45,13 +45,14 @@ def asking_prices(g, players) -> dict:
     return out
 
 
-def find(g, arg) -> dict:
+def find(g, arg, among=None) -> dict:
     """One page of the players who match. `arg(name)` gives a text ('' when missing):
     q (part of a name), who ('' everybody, 'clubs' no free agents, 'free' only free agents), mine ('1': the user's
     players too), pos (a line or a position, his main one or another he plays), amin/amax (age), omin/omax (overall),
     pmin/pmax (potential as the user knows it: a range matches when it overlaps), vmin/vmax (value), askmax (asking
     price; a free agent costs nothing), nat, country (of his club), expiring ('1': his contract ends this season);
-    sort (a column), dir ('up' or 'down'), page (from 1), per (rows in a page)."""
+    sort (a column), dir ('up' or 'down'), page (from 1), per (rows in a page).
+    among: look only among these players, the user's own included, and without prices (the call-ups: fm/natjob.py)."""
     def num(k):
         try:
             x = float(arg(k))
@@ -68,14 +69,14 @@ def find(g, arg) -> dict:
         expiring, ctry, askmax = False, "", None
     user = g.user or None
     out = []
-    for p in g.w.players.values():
+    for p in g.w.players.values() if among is None else among:
         if p.retired:
             continue
         cid = p.club_id
         if cid is None:
             if who == "clubs" or ctry or expiring:
                 continue
-        elif who == "free" or (cid == user and not mine) or transfers.is_nat(cid):
+        elif who == "free" or among is None and ((cid == user and not mine) or transfers.is_nat(cid)):
             continue
         if amin is not None and (p.age is None or p.age < amin) or amax is not None and (p.age is None or p.age > amax):
             continue
@@ -100,7 +101,7 @@ def find(g, arg) -> dict:
         out.append(p)
 
     sort = arg("sort") or "rating"
-    priced = lambda ps: asking_prices(g, [p for p in ps if p.club_id is not None and p.club_id != user and not p.loan])
+    priced = lambda ps: {} if among is not None else asking_prices(g, [p for p in ps if p.club_id is not None and p.club_id != user and not p.loan])
     asks = priced(out) if askmax is not None or sort == "ask" else None
     if askmax is not None:
         out = [p for p in out if p.club_id is None or p.id in asks and asks[p.id] <= askmax]
@@ -133,4 +134,5 @@ def find(g, arg) -> dict:
                       "potential": scouting.potential_view(g, p), "value": round(p.value_eur), "nat": nation(p),
                       "club_id": p.club_id, "mine": bool(user) and p.club_id == user, "loan": bool(p.loan), "ask": asks.get(p.id),
                       "until": None if free(p) else p.contract_until, "expiring": not free(p) and p.contract_until <= g.year,
-                      "listed": p.listed or "", "wage": round(p.wage or 0)} for p in rows]}
+                      "listed": p.listed or "", "wage": round(p.wage or 0),
+                      **({} if among is None else {"line": p.position, "injured": p.injured_days})} for p in rows]}

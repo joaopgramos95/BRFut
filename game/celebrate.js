@@ -26,7 +26,7 @@ function celebrate(c, done) {
   ov.innerHTML = `<canvas></canvas><div class="celeb-card">
       ${c.challenge ? `<div class="celeb-cup">${chTrophy(c.challenge, 190, c.level)}</div>` : c.badge ? `<img class="celeb-badge" src="${c.badge}" alt="">` : c.flag ? `<div class="celeb-flag">${flagImg(c.flag)}</div>` : ""}
       <div class="celeb-word">${esc(c.word || "Champions!")}</div>
-      <div class="celeb-comp">${esc(c.comp)}</div><div class="celeb-team">${esc(c.team)}</div></div>`;
+      <div class="celeb-comp">${leagueLogo(String(c.id || "").split("|")[1], "mid")}${esc(c.comp)}</div><div class="celeb-team">${esc(c.team)}</div></div>`;
   document.body.appendChild(ov);
   const sound = sndTitle();
   const cv = ov.querySelector("canvas"), cx = cv.getContext("2d");

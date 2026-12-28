@@ -42,7 +42,7 @@ async function viewMoney() {
   };
 }
 const MN_CATS = { tickets: "Gates", members: "Members and season tickets", sponsors: "Sponsors", shirts: "Shirt sales", sales: "Players sold", other_in: "Prizes, television and the rest",
-  wages: "Players' wages", signings: "Players signed", bank: "Bank loans", other_out: "Everything else" };
+  wages: "Players' wages", signings: "Players signed", bank: "Bank loans", overhead: "Commercial operating costs (20%)", other_out: "Everything else" };
 const mnCat = k => MN_CATS[k] || k;
 function mnMonth(a) {
   const v = Object.keys(MN_CATS).map(k => a[k] || 0), up = v.filter(x => x > 0).reduce((p, x) => p + x, 0), down = v.filter(x => x < 0).reduce((p, x) => p + x, 0);

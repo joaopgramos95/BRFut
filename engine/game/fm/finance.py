@@ -6,7 +6,8 @@ from . import women as W
 
 # yearly TV/central money by competition (first matching prefix wins)
 TV_MONEY = [("ENG-1", 120e6), ("ESP-1", 60e6), ("GER-1", 55e6), ("ITA-1", 50e6), ("FRA-1", 30e6),
-            ("BRA-A", 25e6), ("ENG-2", 10e6), ("BRA-B", 4e6), ("BRA-C", 1.2e6), ("BRA-D", 0.3e6)]
+            ("BRA-A", 25e6), ("ENG-2", 10e6), ("BRA-B", 4e6), ("BRA-C", 1.2e6), ("BRA-D", 0.3e6), ("BRA-E", 0.15e6), ("ISL-1", 0.4e6), ("ISL-2", 0.1e6),
+            ("FRO-1", 0.25e6), ("MAD-1", 0.05e6), ("GRL-1", 0.01e6)]
 TV_DEFAULT_TIER = {1: 8e6, 2: 2e6, 3: 0.8e6, 4: 0.4e6, 5: 0.2e6, 6: 0.1e6}
 STATE_TV = {1: 60e3, 2: 12e3}          # Brazilian state leagues: BRA-UF-n
 # what a winner takes in all (paid round by round: fm/prizes.py)
@@ -71,6 +72,16 @@ NEUTRAL_SHARE = 0.25          # at a neutral venue (a final) the organisers keep
 
 def matchday(game, comp, f, neutral: bool = False):
     from . import stadium
+    if f.comp == "X-INICIO":
+        # One ticket for the festival. Split gate receipts equally, once.
+        if not getattr(comp, "paid_gate", False):
+            host = game.w.clubs[comp.host]
+            crowd = min(stadium.capacity_of(host), stadium.neutral_crowd(game, comp, f))
+            share = crowd * stadium.price_of(game, comp.host) / len(comp.clubs)
+            for cid in comp.clubs:
+                game.w.clubs[cid].money += share
+            comp.paid_gate = True
+        return
     if neutral:
         stadium.neutral_match(game, comp, f, stadium.neutral_crowd(game, comp, f), NEUTRAL_SHARE)
         return

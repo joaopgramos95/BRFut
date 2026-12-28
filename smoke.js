@@ -40,6 +40,10 @@
   el('#ng-name').value='Test Manager'
   el('#ng-next').click()
   el('[data-m="rags"]').click()
+  await until(()=>el('#ng-next'))
+  el('#ng-next').click()
+  await until(()=>el('.mp-zoom'))
+  el('.mp-switch [data-v="list"]').click()
   await until(()=>el('.cp-club'))
   el('#cp-q').value='petropolis'
   el('#cp-go').click()

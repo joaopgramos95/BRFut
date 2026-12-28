@@ -12,6 +12,8 @@ from .search import fold
 
 # name: (FIFA code, confederation, ISO 3166 alpha-2 for the flag ('' = none), shirt colour, shorts colour, aliases)
 NATIONS = {
+    # in no confederation (the CONCACAF turned its application down in 2025): a league of its own, no national-team tournaments
+    "Greenland": ("GRL", "", "GL", "#ffffff", "#d00c33", ("Groenlândia", "Gronelândia", "Groenlandia", "Kalaallit Nunaat")),
     # ------------------------------------------------------------------ UEFA
     "Albania": ("ALB", "UEFA", "AL", "#e41e20", "#e41e20", ("Albânia",)),
     "Andorra": ("AND", "UEFA", "AD", "#1c2f8c", "#1c2f8c", ()),
@@ -28,7 +30,7 @@ NATIONS = {
     "Denmark": ("DEN", "UEFA", "DK", "#c8102e", "#ffffff", ("Dinamarca",)),
     "England": ("ENG", "UEFA", "GB-ENG", "#ffffff", "#1b2a5a", ("Inglaterra",)),
     "Estonia": ("EST", "UEFA", "EE", "#0072ce", "#000000", ()),
-    "Faroe Islands": ("FRO", "UEFA", "FO", "#ffffff", "#0065bd", ()),
+    "Faroe Islands": ("FRO", "UEFA", "FO", "#ffffff", "#0065bd", ("Ilhas Faroé", "Ilhas Faroe", "Islas Feroe")),
     "Finland": ("FIN", "UEFA", "FI", "#ffffff", "#002f6c", ()),
     "France": ("FRA", "UEFA", "FR", "#1b2a5a", "#ffffff", ("França",)),
     "Georgia": ("GEO", "UEFA", "GE", "#ffffff", "#ffffff", ("Geórgia",)),
@@ -138,7 +140,7 @@ NATIONS = {
     "Lesotho": ("LES", "CAF", "LS", "#00209f", "#ffffff", ()),
     "Liberia": ("LBR", "CAF", "LR", "#bf0a30", "#002868", ()),
     "Libya": ("LBY", "CAF", "LY", "#e70013", "#000000", ()),
-    "Madagascar": ("MAD", "CAF", "MG", "#fc3d32", "#007e3a", ()),
+    "Madagascar": ("MAD", "CAF", "MG", "#fc3d32", "#007e3a", ("Madagáscar", "Madagascar")),
     "Malawi": ("MWI", "CAF", "MW", "#ce1126", "#ce1126", ()),
     "Mali": ("MLI", "CAF", "ML", "#14b53a", "#fcd116", ()),
     "Mauritania": ("MTN", "CAF", "MR", "#006233", "#ffc400", ("MRT",)),
@@ -200,7 +202,7 @@ NATIONS = {
     "Vanuatu": ("VAN", "OFC", "VU", "#d21034", "#000000", ()),
     "Cook Islands": ("COK", "OFC", "CK", "#00247d", "#ffffff", ()),
 }
-NOT_FIFA = {"Martinique", "Guadeloupe", "French Guiana"}
+NOT_FIFA = {"Martinique", "Guadeloupe", "French Guiana", "Greenland"}
 SUSPENDED = {"Russia"}
 
 # league country names (world data) that differ from the nation names above

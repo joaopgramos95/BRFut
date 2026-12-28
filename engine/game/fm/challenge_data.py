@@ -78,7 +78,8 @@ LEAGUE_WINNERS = {
                   "Belgrano (Córdoba)"],
 }
 
-# Cities with at least two clubs that are not already in extras.CITIES (which lists the big ones). Clubs of one
+# Cities with at least two clubs that extras.CITIES (which lists the big ones) does not have, or has only together
+# with their suburbs: for a club of the city itself, this shorter list comes first (challenges.city_of). Clubs of one
 # conurbation count when that is how the city lives it (Buenos Aires' Avellaneda has its own line).
 CITIES = [
     ("Brazil", "SP", "Campinas", ["Guarani-SP", "Ponte Preta"]),
@@ -110,8 +111,6 @@ CITIES = [
     ("Netherlands", None, "Rotterdam", ["Excelsior", "Feyenoord Rotterdam", "Sparta Rotterdam"]),
     ("Belgium", None, "Brussels", ["Anderlecht", "Union St.-Gilloise"]),
     ("Belgium", None, "Bruges", ["Cercle Brugge KSV", "Club Brugge"]),
-    ("Turkey", None, "Istanbul", ["Besiktas", "Eyupspor", "Fenerbahce", "Galatasaray", "Istanbul Basaksehir",
-                                  "Kasimpasa"]),
     ("Greece", None, "Athens", ["AEK Athens", "AE Kifisia", "APS Atromitos Athinon", "Olympiacos", "Panathinaikos"]),
     ("Greece", None, "Thessaloniki", ["Aris", "PAOK", "POT Iraklis"]),
     ("Austria", None, "Vienna", ["FK Austria Wien", "Rapid Wien"]),
@@ -125,14 +124,11 @@ CITIES = [
     ("Croatia", None, "Zagreb", ["Dinamo Zagreb", "NK Lokomotiva Zagreb", "NK Rudeš"]),
     ("Ukraine", None, "Kyiv", ["Dynamo Kyiv", "FC Livyi Bereh Kyiv", "Obolon Kyiv"]),
     ("Sweden", None, "Stockholm", ["AIK", "Djurgårdens IF", "Hammarby IF", "IF Brommapojkarna"]),
-    ("Sweden", None, "Gothenburg", ["BK Häcken", "GAIS", "IFK Göteborg", "Örgryte IS"]),
     ("Norway", None, "Oslo", ["KFUM Oslo", "Vålerenga IF"]),
     ("Denmark", None, "Copenhagen", ["Brøndby IF", "FC København"]),
     ("Argentina", None, "Avellaneda", ["Independiente", "Racing Club"]),
     ("Argentina", None, "La Plata", ["Estudiantes de La Plata", "Gimnasia La Plata"]),
     ("Argentina", None, "Rosario", ["Newell's Old Boys", "Rosario Central"]),
-    ("Argentina", None, "Córdoba", ["Belgrano (Córdoba)", "Instituto (Córdoba)", "Racing (Córdoba)",
-                                    "Talleres (Córdoba)"]),
     ("Argentina", None, "Santa Fe", ["Colón (Santa Fe)", "Unión (Santa Fe)"]),
     ("Argentina", None, "Santiago del Estero", ["Central Córdoba (Santiago del Estero)", "Güemes",
                                                 "Mitre (Santiago del Estero)"]),

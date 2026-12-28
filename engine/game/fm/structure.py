@@ -21,7 +21,7 @@ UF_NAMES = {
     "TO": "Tocantinense", "RO": "Rondoniense", "AC": "Acreano", "AP": "Amapaense", "RR": "Roraimense",
 }
 STATE_DIVISION_NAMES = {("SP", 1): "Série A1", ("SP", 2): "Série A2", ("SP", 3): "Série A3", ("SP", 4): "Série A4",
-                        ("RJ", 3): "Série B1"}
+                        ("SP", 5): "Segunda Divisão", ("RJ", 3): "Série B1", ("RJ", 4): "Série B2"}
 
 
 def state_comp_name(uf: str, div: int) -> str:
@@ -34,6 +34,7 @@ def state_comp_name(uf: str, div: int) -> str:
 # ---------------------------------------------------------------- promotion / relegation (upper, lower, n)
 PROMOTION = [
     ("BRA-A", "BRA-B", 4), ("BRA-B", "BRA-C", 4), ("BRA-C", "BRA-D", 4),
+    ("BRA-D", "BRA-E", 4),                            # optional (fm/leaguemodes.py)
     ("ENG-1", "ENG-2", 3), ("ENG-2", "ENG-3", 3), ("ENG-3", "ENG-4", 4), ("ENG-4", "ENG-5", 2),
     ("GER-1", "GER-2", 2), ("GER-2", "GER-3", 2),
     ("ESP-1", "ESP-2", 3), ("ESP-2", "ESP-3", 4),
@@ -42,9 +43,20 @@ PROMOTION = [
     # leagues added 2026-12-25
     ("CHI-1", "CHI-2", 2), ("COL-1", "COL-2", 2), ("NED-1", "NED-2", 2), ("TUR-1", "TUR-2", 3), ("ITA-2", "ITA-3", 4),
     ("FRA-2", "FRA-3", 2), ("ENG-5", "ENG-6", 4), ("POR-2", "POR-3", 2), ("POR-3", "POR-4", 4),
+    ("ISL-1", "ISL-2", 2),                            # 2026-12-27
     ("W-ENG-1", "W-ENG-2", 1),                        # women (fm/women.py)
     ("BRA-SP-2", "BRA-SP-3", 2), ("BRA-SP-3", "BRA-SP-4", 2), ("BRA-RJ-2", "BRA-RJ-3", 2),
+    # added 2026-12-27
+    ("BRA-SP-4", "BRA-SP-5", 2), ("BRA-RJ-3", "BRA-RJ-4", 2), ("BRA-MG-2", "BRA-MG-3", 2), ("BRA-RS-2", "BRA-RS-3", 2),
 ]
+NATIONAL = ("BRA-A", "BRA-B", "BRA-C", "BRA-D", "BRA-E")          # Brazil's divisions (the Série E is optional)
+
+
+def last_national(comp_ids) -> Optional[str]:
+    """The division the state championships feed: the Série D, or the Série E where there is one."""
+    return next((c for c in ("BRA-E", "BRA-D") if c in comp_ids), None)
+
+
 STATE_PROMOTION = 2          # between division 1 and 2 of every state that has both
 
 
@@ -102,7 +114,7 @@ CONTINENTAL = {
                   ("CRO-1", 1), ("UKR-1", 1), ("NOR-1", 1), ("SWE-1", 1), ("POL-1", 1), ("SRB-1", 1),
                   ("AUT-1", 1), ("CZE-1", 1), ("DEN-1", 1), ("ROU-1", 1),
                   ("HUN-1", 1), ("SVK-1", 1), ("SVN-1", 1), ("FIN-1", 1), ("BIH-1", 1), ("IRL-1", 1),
-                  ("WAL-1", 1)],
+                  ("WAL-1", 1), ("ISL-1", 1), ("FRO-1", 1)],
     },
     "CONCACAF": {
         "name": "CONCACAF Champions Cup", "region": "CONCACAF", "size": 16, "format": "knockout",
@@ -120,7 +132,7 @@ CONTINENTAL = {
     "CAF": {
         "name": "CAF Champions League", "region": "CAF", "size": 16,
         "slots": [("EGY-1", 3), ("MAR-1", 3), ("TUN-1", 2), ("RSA-1", 2), ("ALG-1", 1), ("SEN-1", 1),
-                  ("COD-1", 1), ("CIV-1", 1), ("CMR-1", 1), ("NGA-1", 1)],
+                  ("COD-1", 1), ("CIV-1", 1), ("CMR-1", 1), ("NGA-1", 1), ("MAD-1", 1)],
     },
 }
 # The women's career (fm/women.py). The Champions League as since 2025-26: a league phase of 18 clubs, six matches each;
@@ -180,6 +192,7 @@ WINDOWS = {
     # on 16 January) to mid-December; the generic window leaves no room for the Copa Colombia and continental nights
     "COL-1": ((1, 16), (12, 13), {5}, {2}),
     "COL-2": ((1, 23), (12, 6), {6}, {2}),
+    "GRL-1": ((7, 18), (9, 5), {5, 1}, {3, 6}),       # Greenland: the snowless weeks
 }
 
 
@@ -205,7 +218,7 @@ def split_dates(year: int, cid: str, slots: list[int], window: tuple, exclude, b
 def window_for(cid: str, kind: str) -> tuple:
     if kind == "state":
         return WINDOWS["state"]
-    if cid in ("BRA-B", "BRA-C", "BRA-D"):
+    if cid in ("BRA-B", "BRA-C", "BRA-D", "BRA-E"):
         return WINDOWS["BRA-national"]
     if cid == "BRA-CUP":
         return WINDOWS["BRA-CUP"]
@@ -359,11 +372,12 @@ SPLITS = {
     # leagues added 2026-12-25 (Israel's top six meet twice more, the others once: a number per group)
     "SRB-1": (2, [6, None], 1, "all", ["Championship round", "Relegation round"]),
     "FIN-1": (2, [6, 6], 1, "all", ["Championship round", "Relegation round"]),
+    "ISL-1": (2, [6, 6], 1, "all", ["Championship round", "Relegation round"]),
     "ISR-1": (2, [6, None], [2, 1], "all", ["Championship round", "Relegation round"]),
 }
 # A plain league played over more than two round robins: Croatia's HNL (10 clubs, four rounds of nine games),
-# Hungary's NB I (12 clubs, three of eleven).
-LEAGUE_LEGS = {"CRO-1": 4, "HUN-1": 3}
+# Hungary's NB I (12 clubs, three of eleven), the Faroese Premier League (10 clubs, three of nine).
+LEAGUE_LEGS = {"CRO-1": 4, "HUN-1": 3, "FRO-1": 3}
 # Play-offs between divisions: upper league -> (name, lower league, lower club hosts the second leg). The upper
 # league's club just above the automatic relegation places meets the lower league's club just below the
 # automatic promotion places (for Ligue 2, the winner of its own play-off, which its ranking places there).
@@ -820,13 +834,94 @@ def league_phase(cid, name, country, clubs, spec, rng, country_of=None) -> Optio
     return Competition(cid, name, country, clubs, [phase, ko], "continental")
 
 
+# ---------------------------------------------------------------- Greenland and Madagascar (2026-12-27)
+def summer_championship(cid, name, country, clubs) -> Competition:
+    """The Greenlandic championship: a short summer tournament. Two groups, everyone in the group once; the top two of each to the
+    semi-finals; one match, neutral final."""
+    st = _rr("Group phase", chunk_groups(clubs, (len(clubs) + 1) // 2, pots=True), 1)
+    st.group_names = ["Group A", "Group B"]
+    st.zone_spec = ([2], ["semi-finals"])
+    ko = _ko("Knockout", 4, [1, 1], feed=("zones", 0, 2), labels=["Semi-finals", "Final"])
+    comp = PhasedLeague(cid, name, country, clubs, [st, ko], "league")
+    comp.title_rules = [("", "", ("ko", 1))]
+    comp.rank = ("phases", [0, 1])
+    return comp
+
+
+def malagasy_league(cid, name, country, clubs) -> Competition:
+    """The Malagasy Pro League of 2026-27, in outline: groups (home and away), a second phase of the eight best in one pool (one
+    match each), and the Poule des As: the top four, one match each, for the title."""
+    k = 4 if len(clubs) >= 20 else 2
+    st = _rr("Group phase", chunk_groups(clubs, -(-len(clubs) // k), pots=True), 2)
+    st.group_names = [f"Group {chr(65 + i)}" for i in range(k)]
+    st.zone_spec = ([8 // k], ["second phase"])
+    second = PhaseStage("Second phase", [8], 1)
+    second.feed = ("series", 0, 1, 8 // k)
+    second.zone_spec = ([4], ["Poule des As"])
+    last = PhaseStage("Poule des As", [4], 1)
+    last.feed = ("split", 1)
+    comp = PhasedLeague(cid, name, country, clubs, [st, second, last], "league")
+    comp.title_rules = [("", "", ("table", 2))]
+    comp.rank = ("phases", [0, 1, 2])
+    return comp
+
+
+# ---------------------------------------------------------------- the optional play-off mode (fm/leaguemodes.py)
+def playoff_groups(cid: str, clubs: list[str], state_of=None, name_of=None) -> list[list[str]]:
+    """Two groups of equal strength; by conference in the USA; the divisions of more than 36 clubs in four or eight, by region."""
+    n = len(clubs)
+    if cid in CONFERENCES and name_of is not None:
+        return conference_split(cid, clubs, name_of)
+    k = 2 if n <= 36 else 4 if n <= 56 else 8
+    if cid in ("BRA-D", "BRA-E") and k > 2:
+        order = sorted(clubs, key=lambda c: ((state_of or {}).get(c) or "", clubs.index(c)))
+    elif cid in REGIONS:
+        from . import stadium
+        order = sorted(clubs, key=lambda c: (-stadium.latitude(c, cid), c))
+    else:
+        return chunk_groups(clubs, -(-n // k), pots=True)
+    cuts = [i * n // k for i in range(k + 1)]
+    seed = {c: i for i, c in enumerate(clubs)}
+    return [sorted(order[a:b], key=seed.get) for a, b in zip(cuts, cuts[1:])]
+
+
+def playoff_league(cid, name, country, clubs, state_of=None, name_of=None) -> Competition:
+    """The Brasileirão until 2002, for every league: groups (home and away against everyone in the group; twice so in
+    groups of nine or fewer, for a season of ordinary length), then the round of 16 (20 clubs or more), the quarter-finals (12 or
+    more) or the semi-finals, all over two legs with the second at the better-placed club. The champion wins the final;
+    the last of the groups go down."""
+    n = len(clubs)
+    groups = playoff_groups(cid, clubs, state_of, name_of)
+    k = len(groups)
+    field_ = 16 if n >= 20 else 8 if n >= 12 else 4
+    adv = field_ // k
+    if min(len(g) for g in groups) <= adv or n < 6:
+        raise ValueError("too few clubs for play-offs")
+    st = _rr("Group phase", groups, 4 if k == 2 and max(len(g) for g in groups) <= 9 else 2)
+    st.group_names = list(CONFERENCES[cid]["names"]) if cid in CONFERENCES and k == 2 and name_of is not None else \
+        [f"Group {chr(65 + i)}" for i in range(k)]
+    st.zone_spec = ([adv], ["play-offs"])
+    labels = ["Round of 16", "Quarter-finals", "Semi-finals", "Final"][{16: 0, 8: 1, 4: 2}[field_]:]
+    ko = _ko("Play-offs", field_, [2] * len(labels), feed=("zones", 0, adv), labels=labels)
+    comp = PhasedLeague(cid, name, country, clubs, [st, ko], "league")
+    comp.title_rules = [("", "", ("ko", 1))]
+    comp.rank = ("phases", [0, 1])
+    return comp
+
+
 def build(cid: str, name: str, country: str, clubs: list[str], kind: str, rng: random.Random,
-          state_of: Optional[dict] = None, country_of: Optional[dict] = None, name_of=None) -> Competition:
-    """clubs are seeded best-first. name_of(club id) -> club name (needed by formats that place clubs by name)."""
+          state_of: Optional[dict] = None, country_of: Optional[dict] = None, name_of=None, playoffs: bool = False) -> Competition:
+    """clubs are seeded best-first. name_of(club id) -> club name (needed by formats that place clubs by name).
+    playoffs: the optional play-off mode, for the leagues."""
     n = len(clubs)
     if kind == "pool" or n < 2:
         return Competition(cid, name, country, clubs, [], "pool")
     if kind == "league":
+        try:
+            if playoffs and n >= 6 and cid != "GRL-1":        # (Greenland already plays that way, in a month)
+                return playoff_league(cid, name, country, clubs, state_of, name_of)
+        except (ValueError, RuntimeError):
+            pass
         try:
             if cid in FINALS and n > FINALS[cid][1]:
                 return table_and_finals(cid, name, country, clubs)
@@ -844,8 +939,12 @@ def build(cid: str, name: str, country: str, clubs: list[str], kind: str, rng: r
                 return finals_series(cid, name, country, clubs)
             if cid in TOURNAMENTS and n >= 10:
                 return tournaments(cid, name, country, clubs, rng)
-            if cid == "BRA-C" and n >= 10:
+            if (cid == "BRA-C" or cid == "BRA-D" and n <= 24) and n >= 10:
                 return serie_c(cid, name, country, clubs)
+            if cid == "GRL-1" and n >= 6:
+                return summer_championship(cid, name, country, clubs)
+            if cid == "MAD-1" and n >= 10:
+                return malagasy_league(cid, name, country, clubs)
             if cid == "ESP-3":
                 return primera_federacion(cid, name, country, clubs)
             if cid in REGIONAL and n >= 16:
@@ -854,7 +953,7 @@ def build(cid: str, name: str, country: str, clubs: list[str], kind: str, rng: r
             pass                             # clubs that do not fit the format: a plain league
         if cid in ZONES_FINAL_REDUCIDO:
             return zones_final_reducido(cid, name, country, clubs)
-        if cid == "BRA-D":
+        if cid in ("BRA-D", "BRA-E"):
             by_state = sorted(clubs, key=lambda c: ((state_of or {}).get(c) or "", clubs.index(c)))
             groups = chunk_groups(by_state, 8, pots=False)
             adv = 2

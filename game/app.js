@@ -207,7 +207,7 @@ function matchHtml(m) {
     : e[2] === "somiss" ? ` (SO) ${soText(e[4])}` : e[4] ? " · " + esc(e[4]) : "";
   const sideName = id => id === m.home.id ? m.home.name : id === m.away.id ? m.away.name : "";
   const st = m.stats || {};
-  return `<div class="card"><h3>${esc(m.comp_name)} · ${m.date}</h3>
+  return `<div class="card"><h3>${leagueLogo(m.comp)}${esc(m.comp_name)} · ${m.date}</h3>
    <div class="match-head"><div class="club">${m.home.badge ? `<img src="${m.home.badge}">` : m.home.flag ? `<span class="flag">${flagImg(m.home.flag)}</span> ` : ""}${esc(m.home.name)}</div>
    <div class="score">${m.hg} – ${m.ag}${m.pens ? `<div class="muted" style="font-size:13px">pens ${m.pens[0]}–${m.pens[1]}</div>` : ""}</div>
    <div class="club">${esc(m.away.name)}${m.away.badge ? `<img src="${m.away.badge}">` : m.away.flag ? ` <span class="flag">${flagImg(m.away.flag)}</span>` : ""}</div></div>
@@ -248,7 +248,7 @@ function viewClub() {
       <section class="matchday">
         <div class="fixture">
           <div class="overline">Next match${n ? " · " + fmtDate(n.date) : ""}</div>
-          ${n ? `<div class="fixture-teams">${team(n.home, "home")}<em>VS</em>${team(n.away, "away")}</div><div class="fixture-competition"><b>${esc(n.comp_name)}</b>${fixtureRound(n)}</div>${n.derby ? `<div class="derby-line">${derbyChip(n.derby)}</div>` : ""}`
+          ${n ? `<div class="fixture-teams">${team(n.home, "home")}<em>VS</em>${team(n.away, "away")}</div><div class="fixture-competition">${leagueLogo(n.comp, "mid")}<b>${esc(n.comp_name)}</b>${fixtureRound(n)}</div>${n.derby ? `<div class="derby-line">${derbyChip(n.derby)}</div>` : ""}`
             : `<p>${S.season_break ? "Season over. Renew contracts, then start the new season." : S.still_in ? "Your next match will be set when the round ends." : "No more matches this season. The calendar stops on 30 December."}</p>`}
         </div>
         <div class="match-links">${n && S.nat_tactic ? `<button onclick="show('natlineup')"><small>${esc(S.nat_tactic.team)} tactic</small>${[S.nat_tactic.formation && esc(S.nat_tactic.formation), S.nat_tactic.style && styleName(S.nat_tactic.style)].filter(Boolean).join(" · ") || "the assistant's choice"}</button>`
@@ -492,7 +492,7 @@ async function viewTables(cid, year, host) {
         : inRegion.map(opt).join("")}</select>
      ${TABLE_YEAR ? `<span class="chip">past season</span>` : ""}</div>
      ${t.partial_until ? `<p class="muted small">This competition was recorded up to ${fmtDate(t.partial_until)}: the matches after that day were played before season archives existed.</p>` : ""}</div>
-   <div class="tbl-wrap"><div class="card tbl-main">
+   <div class="tbl-wrap"><div class="card tbl-main">${leagueLogo(cid) ? `<div class="tbl-title">${leagueLogo(cid, "big")}<h2>${esc(t.name)}</h2></div>` : ""}
    ${t.stages.map((s, sk) => s.type === "table" ? s.groups.map((g, gi) => `<h3 style="margin-top:14px">${esc(s.name)}${s.groups.length > 1 ? " · " + (s.group_names ? esc(s.group_names[gi]) : "group " + String.fromCharCode(65 + gi)) : ""}</h3>
      <table class="standings"><tr><th>#</th><th>Club</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">GF</th><th class="num">GA</th><th class="num">GD</th><th class="num">Pts</th></tr>
      ${g.map((r, i) => `<tr class="${r.club.id === me ? "me" : ""} ${s.plain_last && gi === s.groups.length - 1 ? "" : zone(s, i)}"><td>${i + 1}</td><td>${club(r.club)}</td><td class="num">${r.p}</td><td class="num">${r.w}</td>
@@ -517,7 +517,7 @@ async function viewFixtures(year) {
   const fx = await api("/api/fixtures" + (FIX_YEAR ? "?year=" + FIX_YEAR : ""));
   view.innerHTML = `<div class="grid"><div class="card scroll" style="grid-column:span 2"><h3>${FIX_YEAR ? "Your " + FIX_YEAR + " season" : "Your season"}
     ${seasons.length > 1 ? `<select id="fyear" style="margin-left:10px">${seasons.map(y => `<option ${+y === (FIX_YEAR || seasons[0]) ? "selected" : ""}>${y}</option>`).join("")}</select>` : ""}</h3><table>${fx.map((f, i) =>
-    `<tr><td>${f.date}</td><td class="muted">${esc(f.comp_name)}</td><td>${club(f.home)}</td><td class="num">${f.played ? `<a href="#" data-i="${i}">${f.hg} – ${f.ag}</a>` : "v"}</td><td>${club(f.away)}</td></tr>`).join("")}</table></div>
+    `<tr><td>${f.date}</td><td class="muted">${leagueLogo(f.comp)}${esc(f.comp_name)}</td><td>${club(f.home)}</td><td class="num">${f.played ? `<a href="#" data-i="${i}">${f.hg} – ${f.ag}</a>` : "v"}</td><td>${club(f.away)}</td></tr>`).join("")}</table></div>
    <div class="card"><h3>Book a friendly${hint("Friendlies count for exposure at 30% of an official match.")}</h3>
      <input id="fq" placeholder="Opponent…"> <button id="fs">Search</button><div id="fh"></div>
      <p><label>Date <input type="date" id="fd" min="${S.date}"></label> <label><input type="checkbox" id="fhome" checked> at home</label></p></div></div>`;

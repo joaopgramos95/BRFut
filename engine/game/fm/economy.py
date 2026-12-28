@@ -41,11 +41,11 @@ VALUE_AT_70 = {
     "POR-1": 1.88e6, "COL-1": 1.86e6, "ARG-1": 1.73e6, "BRA-B": 1.39e6, "ESP-2": 1.32e6, "ITA-2": 1.27e6,
     "KSA-2": 1.23e6, "AUS-1": 1.22e6, "CHI-1": 1.18e6, "FRA-2": 1.14e6, "PER-1": 1.12e6, "URU-1": 1.04e6,
     "BOL-1": 0.95e6, "BRA-C": 0.93e6, "PAR-1": 0.93e6, "ENG-3": 0.89e6, "USA-2": 0.78e6, "GER-3": 0.71e6,
-    "BRA-D": 0.66e6, "ENG-4": 0.64e6, "VEN-1": 0.63e6, "ARG-2": 0.55e6, "ENG-5": 0.44e6, "ESP-3": 0.38e6,
+    "BRA-D": 0.66e6, "BRA-E": 0.50e6, "ENG-4": 0.64e6, "VEN-1": 0.63e6, "ARG-2": 0.55e6, "ENG-5": 0.44e6, "ESP-3": 0.38e6,
     "POR-2": 0.36e6, "RUS-1": 4.70e6, "CHN-1": 3.69e6,
     # leagues added 2026-12-25: estimates, from their countries' first divisions and leagues of the same standing
     "CHI-2": 0.55e6, "COL-2": 0.60e6, "NED-2": 1.00e6, "TUR-2": 1.30e6, "ITA-3": 0.55e6, "FRA-3": 0.55e6, "ENG-6": 0.32e6,
-    "POR-3": 0.28e6, "POR-4": 0.18e6, "SRB-1": 1.50e6, "HUN-1": 1.60e6, "FIN-1": 0.90e6, "ISR-1": 1.50e6,
+    "POR-3": 0.28e6, "POR-4": 0.18e6, "SRB-1": 1.50e6, "HUN-1": 1.60e6, "FIN-1": 0.90e6, "ISL-1": 0.70e6, "ISL-2": 0.30e6, "FRO-1": 0.35e6, "MAD-1": 0.15e6, "GRL-1": 0.05e6, "ISR-1": 1.50e6,
     "QAT-1": 2.00e6, "UAE-1": 2.00e6,
     # women (fm/women.py): estimates; the record fees of 2025 were about 1.5M for players EA rates near 90
     "W-ENG-1": 52e3, "W-USA-1": 50e3, "W-ESP-1": 42e3, "W-GER-1": 40e3, "W-FRA-1": 40e3, "W-ITA-1": 32e3,
@@ -58,11 +58,11 @@ WAGE_AT_70 = {
     "JPN-1": 0.64e6, "SUI-1": 0.63e6, "BEL-1": 0.56e6, "GER-2": 0.52e6, "SCO-1": 0.48e6, "NED-1": 0.40e6,
     "AUS-1": 0.37e6, "BRA-B": 0.32e6, "ARG-1": 0.32e6, "RSA-1": 0.32e6, "ESP-2": 0.30e6, "ITA-2": 0.26e6,
     "POR-1": 0.26e6, "BRA-C": 0.25e6, "CHI-1": 0.23e6, "ENG-5": 0.21e6, "FRA-2": 0.21e6, "ENG-3": 0.21e6,
-    "COL-1": 0.21e6, "GER-3": 0.20e6, "USA-2": 0.20e6, "BRA-D": 0.19e6, "PER-1": 0.18e6, "ENG-4": 0.18e6,
+    "COL-1": 0.21e6, "GER-3": 0.20e6, "USA-2": 0.20e6, "BRA-D": 0.19e6, "BRA-E": 0.15e6, "PER-1": 0.18e6, "ENG-4": 0.18e6,
     "BOL-1": 0.18e6, "PAR-1": 0.12e6, "URU-1": 0.10e6, "VEN-1": 0.08e6, "ARG-2": 0.08e6, "ESP-3": 0.07e6,
     "POR-2": 0.05e6, "RUS-1": 1.13e6, "CHN-1": 1.13e6,
     "CHI-2": 0.10e6, "COL-2": 0.08e6, "NED-2": 0.15e6, "TUR-2": 0.40e6, "ITA-3": 0.12e6, "FRA-3": 0.09e6, "ENG-6": 0.12e6,
-    "POR-3": 0.04e6, "POR-4": 0.03e6, "SRB-1": 0.20e6, "HUN-1": 0.32e6, "FIN-1": 0.12e6, "ISR-1": 0.35e6,
+    "POR-3": 0.04e6, "POR-4": 0.03e6, "SRB-1": 0.20e6, "HUN-1": 0.32e6, "FIN-1": 0.12e6, "ISL-1": 0.09e6, "ISL-2": 0.03e6, "FRO-1": 0.05e6, "MAD-1": 0.01e6, "GRL-1": 0.004e6, "ISR-1": 0.35e6,
     "QAT-1": 1.20e6, "UAE-1": 1.00e6,
     "W-USA-1": 42e3, "W-ENG-1": 36e3, "W-ESP-1": 20e3, "W-GER-1": 20e3, "W-FRA-1": 20e3, "W-ITA-1": 18e3,
     "W-ENG-2": 17e3, "W-MEX-1": 17e3, "W-JPN-1": 18e3, "W-SWE-1": 15e3, "W-NED-1": 15e3, "W-BRA-1": 15e3,
@@ -80,7 +80,7 @@ EUROPE_DEFAULT = (2.2e6, 0.35e6)
 DEFAULT_LEVEL = (1.2e6, 0.2e6)
 EUROPE = {"Austria", "Croatia", "Czech Republic", "Czechia", "Denmark", "Finland", "Greece", "Hungary", "Norway", "Poland",
           "Serbia", "Slovakia", "Slovenia", "Sweden", "Ukraine", "Wales", "Ireland", "Romania", "Bulgaria",
-          "Cyprus", "Israel"}
+          "Cyprus", "Israel", "Iceland", "Faroe Islands"}
 
 # morale (fm/morale.py), as factors on value and wage
 MORALE_VALUE = (0.06, 0.09)              # log10 effect of the team's and the player's morale at their extremes
@@ -181,6 +181,14 @@ def refresh_values(g):
 
 
 # ---------------------------------------------------------------------------------------------- club money
+def operating_cost(club, receipts):
+    """Small clubs keep 80% of recurring commercial income. No charge on gates, awards or sales of players."""
+    from . import fans
+    if receipts <= 0 or club.id.startswith("NAT:") or fans.of(club)["size"] > 1.0:
+        return 0.0
+    return receipts * 0.20
+
+
 def pay_wages(g):
     """Monthly: every club pays a twelfth of its wage bill (national teams do not)."""
     from . import transfers

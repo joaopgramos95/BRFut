@@ -167,9 +167,10 @@ def _pool(g, nat):
     """The players a Lineup screen picks from: the club's squad, the national team's, or the U20 side's."""
     if nat == "u20":
         return _u20().squad_players(g)
-    if nat == "second":
-        return g.w.squad(g.user)
-    return _nat(g).squad_players(g) if nat else g.w.squad(g.user)
+    from .. import secondteam
+    if nat == "second":                   # the squad and the academy's juniors
+        return secondteam.squad(g)
+    return _nat(g).squad_players(g) if nat else secondteam.match_squad(g)
 
 
 def lineup_json(g, nat: bool = False) -> dict:
@@ -185,7 +186,7 @@ def lineup_json(g, nat: bool = False) -> dict:
         day = next_club_day(g)
         lu = _second.lineup(g, day)
         ul = _second.state(g).get("lineup")
-        squad = g.w.squad(g.user)
+        squad = _second.squad(g)
     elif nat == "u20":                        # the U20 side (fm/u20.py)
         from .. import u20 as U
         squad = U.squad_players(g)
@@ -204,7 +205,7 @@ def lineup_json(g, nat: bool = False) -> dict:
         day = next_club_day(g)
         lu = g.lineup(g.user, day=day)
         ul = getattr(g, "user_lineup", None)
-        squad = g.w.squad(g.user)
+        squad = _second.match_squad(g)
     t = lu.tactic
     roles = roles_of(t)
     ul0 = ul or {}
@@ -241,6 +242,7 @@ def lineup_json(g, nat: bool = False) -> dict:
     # set-piece skills, and what the squad list shows and sorts by (potential, value, the transfer list)
     sp = lambda p: {"sp": set_piece_skills(p), "potential": scouting.potential_view(g, p),
                     "value": round(p.value_eur) if p.value_eur is not None else None,
+                    "junior": nat != "u20" and str(p.id).startswith("Y") and p.id not in g.w.players,
                     "listed": p.listed or "", "list_price": p.list_price,
                     "loan_in": bool(p.loan and p.loan.get("from") != g.user),
                     "club": ("first team" if p.id in g.w.players else "academy") if nat == "u20" else
@@ -563,7 +565,7 @@ def call_info(g, x):
 
 def progress(m) -> float:
     """Share of the match played, added time included (for the clock bar)."""
-    total = 90 + (m.added[0] if m.added[0] is not None else 5) + (m.added[1] if m.added[1] is not None else 7)
+    total = m.period_end[2] + (m.added[0] if m.added[0] is not None else 5) + (m.added[1] if m.added[1] is not None else 7)
     if len(m.added) > 2:                     # extra time
         total += 30 + sum(a or 1 for a in m.added[2:])
     return 1.0 if m.finished else round(min(1.0, m.tick / total), 3)
@@ -610,7 +612,7 @@ def game_detail(g, k: int) -> dict:
     name = comp_title(g, x["comp"])
     comp = comp_of(g, x["comp"])
     ground, crowd = venue(g, x["comp"], f)
-    return {"i": k, "comp": name, "mine": mine, "minute": lv["minute"], **tie_info(g, comp, f),
+    return {"i": k, "comp": name, "comp_id": x["comp"], "mine": mine, "minute": lv["minute"], **tie_info(g, comp, f),
             "stadium": ground, "crowd": crowd, "referee": _ref(m),
             "events": [list(e) for e in m.events if e[2] in EV_KEEP],
             "stats": {"possession": round(100 * m.poss_sum / n) if m.tick else 50,

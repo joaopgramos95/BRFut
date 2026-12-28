@@ -18,6 +18,8 @@ from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from collections import Counter
+from functools import lru_cache
+from operator import itemgetter
 
 from . import matchmodel as MM
 from . import styles as S
@@ -101,9 +103,16 @@ def roles_of(tactic: Tactic) -> list:
 
 def _assign(players: list, slots: list, value) -> list:
     """Players to slots, best pairs first (value(p, slot)); [(player or None, slot)] in slot order."""
-    pairs = sorted(((value(p, s), k, i) for i, p in enumerate(players) for k, s in enumerate(slots)
-                    if (s == "GK") == (LINE.get(p.position) == "GK" or p.position == "GK") or len(players) < 11),
-                   key=lambda x: -x[0])
+    pairs, few = [], len(players) < 11
+    for i, p in enumerate(players):
+        keeper, known = LINE.get(p.position) == "GK" or p.position == "GK", {}
+        for k, s in enumerate(slots):
+            if few or (s == "GK") == keeper:
+                v = known.get(s)              # (two centre-backs: the same worth)
+                if v is None:
+                    v = known[s] = -value(p, s)
+                pairs.append((v, k, i))
+    pairs.sort(key=itemgetter(0))
     out = [None] * len(slots)
     taken: set = set()
     for _v, k, i in pairs:
@@ -454,6 +463,8 @@ def _keeper(side: "Side"):
 HALF_END = {1: 45, 2: 90, 3: 105, 4: 120}
 ET_WEIGHT = MM.time_weight(85, 0, 2) * 0.9      # goal intensity of an extra-time minute
 
+_time_weight = lru_cache(maxsize=None)(MM.time_weight)          # (the same few hundred minutes in every match)
+
 PEN_TEST = float(os.environ.get("BRFUT_PEN_RATE", "1"))   # testing only: multiplies the penalty rate
 
 # Shots and their xG. A goal comes from a shot: the shot gets a chance quality q (its xG) and goes in with
@@ -610,7 +621,7 @@ class Match:
     def label(self):
         """The minute as shown: 67, or '45+2' in added time (also '105+1', '120+2' in extra time)."""
         if self.extra:
-            return f"{HALF_END[self.half]}+{self.extra}"
+            return f"{self.period_end[self.half]}+{self.extra}"
         return self.minute
 
     @property
@@ -622,6 +633,8 @@ class Match:
         if self.at_et_break:
             return "ETB"
         return {1: "1H", 2: "2H"}.get(self.half, "ET")
+
+    period_end = HALF_END
 
     def start_second_half(self):
         if self.half == 1:
@@ -763,7 +776,7 @@ class Match:
             if self.hold_et:
                 return
             self.start_extra_time()
-        end = HALF_END[self.half]
+        end = self.period_end[self.half]
         if self.minute < end:
             self.minute += 1
         else:
@@ -778,7 +791,7 @@ class Match:
     def _whistle(self):
         """The referee's board at 45'/90', and the whistle at the end of the added time."""
         self.whistle_due = False
-        end = HALF_END[self.half]
+        end = self.period_end[self.half]
         if self.minute == end and self.added[self.half - 1] is None:
             c = dict(self.counts[self.half])
             if self.half <= 2:
@@ -803,21 +816,32 @@ class Match:
         if self.tick > self.last:
             for s in sides:
                 if s.rolling:             # Freestyle: the players resting on the bench get their legs back
-                    on = {p.id for p, _ in s.on}
-                    for pid, c in s.condition.items():
-                        if pid not in on and c < 1.0:
-                            s.condition[pid] = min(1.0, c + (self.tick - self.last) * BENCH_RECOVERY)
+                    condition, known = s.condition, s.memo("rest")
+                    if known.get("on") is not s.on:
+                        on = {p.id for p, _ in s.on}
+                        known["on"], known["ids"] = s.on, [pid for pid in condition if pid not in on]
+                    for pid in known["ids"]:
+                        c = condition[pid]
+                        if c < 1.0:
+                            condition[pid] = min(1.0, c + (self.tick - self.last) * BENCH_RECOVERY)
             mins = self.tick - self.last
             if self.env:
                 mins *= self.env.get("drain", 1.0)
             for i, s in enumerate(sides):
                 condition, drain = s.condition, s.memo("drain")
-                for p, _ in s.on:
-                    d = drain.get(p.id)
-                    if d is None:
-                        d = drain[p.id] = (S.fatigue_per_minute(self.par[i], p.attrs.get("stamina", 60)),
-                                           EN.fatigue_factor(p.energy))
-                    condition[p.id] = max(0.6, condition.get(p.id, 1.0) - mins * d[0] * d[1])
+                rows = drain.get("rows")
+                if rows is None or drain["on"] is not s.on:
+                    rows = []
+                    for p, _ in s.on:
+                        d = drain.get(p.id)
+                        if d is None:
+                            d = drain[p.id] = (p.id, S.fatigue_per_minute(self.par[i], p.attrs.get("stamina", 60)),
+                                               EN.fatigue_factor(p.energy))
+                        rows.append(d)
+                    drain["on"], drain["rows"] = s.on, rows
+                for pid, a, b in rows:
+                    c = condition.get(pid, 1.0) - mins * a * b
+                    condition[pid] = c if c > 0.6 else 0.6
             self.last = self.tick
 
     def _recompute(self):
@@ -862,7 +886,7 @@ class Match:
                 self.pending_call = self.pending_calls.pop(0)
             return "wait"
         s, o = self.sides[loser], self.sides[1 - loser]
-        eager = (.12 if s.goals < o.goals else 0.0) + (.12 if self.minute >= HALF_END[self.half] - 10 else 0.0)
+        eager = (.12 if s.goals < o.goals else 0.0) + (.12 if self.minute >= self.period_end[self.half] - 10 else 0.0)
         if seen < AI_CHALLENGE - eager:
             return "stands"
         return "off" if self._review(c) else "stands"
@@ -1088,19 +1112,23 @@ class Match:
         sides, rng, st = self.sides, self.rng, self.st
         self.poss_sum += self.poss
         # extra time: the late-match goal rate, a little lower (tired legs, cautious sides)
-        w = MM.time_weight(self.minute, self.extra, self.half) if self.half <= 2 else ET_WEIGHT
-        events = self.events
+        w = _time_weight(self.minute, self.extra, self.half) if self.half <= 2 else ET_WEIGHT
+        events, rnd = self.events, rng.random
+        rates = self.__dict__.get("_rates")
+        if rates is None or rates[0] is not self.xg_rate:       # what a minute's chances are, until something changes
+            rates = self._rates = (self.xg_rate, {})
+        rates = rates[1]
         for i, s in enumerate(sides):
             o = sides[1 - i]
             if not s.on:
                 continue
-            g = self.xg_rate[i] * MM.GOAL_SCALE * MM.ease(s.goals - o.goals)      # expected goals per minute, all kinds
-            attack = g * 90.0 / MM.GOALS_PER_TEAM            # 1 for an average side
-            outfield = s.weights()["outfield"]
-            # open play: shots of varying quality; a better attack makes more of them big chances
-            big = max(0.05, min(0.25, OPEN_BIG * max(0.2, attack) ** 0.35))
-            mean_q = big * 0.5 + (1 - big) * OPEN_SMALL_MEAN
-            if rng.random() < g * MM.SHARE["open"] * w / mean_q:
+            rate = rates.get((i, s.goals - o.goals))
+            if rate is None:
+                rate = rates[i, s.goals - o.goals] = self._rate(i, s.goals - o.goals)
+            attack, big, mean_q, r_open, r_pen, r_fk, r_corner, r_set, r_og = rate
+            w8, was = s.weights(), s.on
+            outfield = w8["outfield"]
+            if rnd() < r_open * w / mean_q:
                 q = rng.uniform(BIG_CHANCE, 0.70) if rng.random() < big else \
                     min(BIG_CHANCE - 0.01, 0.015 + rng.expovariate(1.0 / (OPEN_SMALL_MEAN - 0.015)))
                 t = self._touch[i]
@@ -1109,24 +1137,24 @@ class Match:
                     q = min(.85, q * t.get(shooter.id, ONES)[2] / FINISH_USUAL * self.stop[i])
                 self._shot(i, shooter, q, "", lambda sc: self._assist(s, sc, "open") if rng.random() < MM.ASSISTED_OPEN else None)
             # penalty
-            if rng.random() < g * MM.SHARE["pen"] / MM.PEN_CONVERSION * w * PEN_TEST:
+            if rnd() < r_pen * w * PEN_TEST:
                 self._foul(1 - i)
                 self._award_pen(i)
-            if self.var and not self.freestyle and rng.random() < VAR_PEN_OFF / 180.0:
+            if self.var and not self.freestyle and rnd() < VAR_PEN_OFF / 180.0:
                 events.append((self.label, s.club, "var", "", "pen_off", ""))      # given, looked at, taken back
-            elif self.freestyle and rng.random() < NOPEN_RATE / 90.0:
+            elif self.freestyle and rnd() < NOPEN_RATE / 90.0:
                 events.append((self.label, s.club, "appeal", "", "", ""))          # an appeal waved away
                 if self._call("nopen", i, "", {"i": i}) == "off":
                     self._foul(1 - i)
                     self._take_pen(i)
             # direct free kick
             fks = self.mark[1 - i]["fouls"]                  # the opponent's heavy marking: more free kicks
-            if rng.random() < MM.FK_ATTEMPTS_PER_TEAM / 90.0 * attack * w * fks:
+            if rnd() < r_fk * w * fks:
                 taker = _taker(s, "fk")
                 if taker is not None:
                     self._shot(i, taker, min(.9, MM.fk_conversion(taker, _keeper(o)) * (MD.dead_ball(taker) if self._touch[i] else 1.0)), "FK")
             # corners
-            if rng.random() < MM.CORNERS_PER_TEAM / 90.0 * max(0.3, attack) ** 0.5 * S.STYLES[st[i]].get("corners", 1.0):
+            if rnd() < r_corner:
                 self.corners[i] += 1
                 taker = _taker(s, "corner")
                 if taker is not None and rng.random() < CORNER_SHOT:
@@ -1139,7 +1167,7 @@ class Match:
                     self._shot(i, shooter, min(0.9, conv / CORNER_SHOT * rng.uniform(0.5, 1.5)), "",
                                lambda sc: taker if sc is not taker and rng.random() < 0.85 else None)
             # other set pieces (free kicks into the box, throw-ins): the free-kick taker delivers, a header
-            if rng.random() < g * MM.SHARE["setpiece"] * w / SP_XG_MEAN * fks:
+            if rnd() < r_set * w / SP_XG_MEAN * fks:
                 taker = _taker(s, "fk")
                 pool = [(p, r) for p, r in s.on if p is not taker and r != "GK"] or s.on
                 shooter, _ = _weighted(rng, pool, [MM.CORNER_LINE.get(LINE.get(r, "MF"), .3) *
@@ -1147,13 +1175,14 @@ class Match:
                 self._shot(i, shooter, rng.uniform(*SP_XG), "",
                            lambda sc: taker if taker is not None and rng.random() < 0.8 else None)
             # own goal: one of the other side's players puts it in his own net
-            if o.on and rng.random() < g * MM.SHARE["og"] * w:
+            if o.on and rnd() < r_og * w:
                 unlucky, _ = _weighted(rng, o.on, [MM.OG_LINE[LINE.get(r, "MF")] for _, r in o.on])
                 self._goal(i, unlucky, "OG")
             # fouls committed by this side, and the cards they bring
-            w8 = s.weights()
+            if s.on is not was:
+                w8, was = s.weights(), s.on
             tired = w8["foul"]
-            if rng.random() < MM.FOULS_PER_TEAM / 90.0 * self.foul[i] * w8["fouls"] / len(tired):
+            if rnd() < MM.FOULS_PER_TEAM / 90.0 * self.foul[i] * w8["fouls"] / len(tired):
                 self._foul(i)
                 careful = MM.BOOKED_FOUL_WEIGHT * self.mark[i].get("booked", 1.0)
                 hot = 1.0
@@ -1185,9 +1214,10 @@ class Match:
                     events.append((self.label, s.club, "var", p.name, "red_off", ""))
                     self._book(i, p)
             # injuries
-            w8 = s.weights()                     # (a red card may have changed who is on)
+            if s.on is not was:                  # (a red card may have changed who is on)
+                w8 = s.weights()
             hurt = w8["hurt"]
-            if s.on and rng.random() < self.inj[i] * w8["hurts"] / len(hurt):
+            if s.on and rnd() < self.inj[i] * w8["hurts"] / len(hurt):
                 p, r = _weighted(rng, s.on, hurt)
                 days = int(rng.choice([3, 5, 7, 10, 14, 21, 30, 45, 60, 90]) * (0.7 + 0.6 * rng.random()))
                 self.injuries[p.id] = days
@@ -1224,6 +1254,18 @@ class Match:
                 tired = sorted((x for x in s.on if x[1] != "GK"), key=lambda x: s.condition[x[0].id] * x[0].energy)
                 if tired and _substitute(s, self.label, tired[0][0], tired[0][1], events):
                     self.counts[self.half]["substitution"] += 1
+
+    def _rate(self, i: int, lead: int) -> tuple:
+        """What side i creates a minute when it leads by so many goals: how good its attack is, how often its chances are
+        big ones, their mean quality, and how often each kind of chance comes (before the minute's own weight)."""
+        g = self.xg_rate[i] * MM.GOAL_SCALE * MM.ease(lead)                    # expected goals per minute, all kinds
+        attack = g * 90.0 / MM.GOALS_PER_TEAM            # 1 for an average side
+        # open play: shots of varying quality; a better attack makes more of them big chances
+        big = max(0.05, min(0.25, OPEN_BIG * max(0.2, attack) ** 0.35))
+        return (attack, big, big * 0.5 + (1 - big) * OPEN_SMALL_MEAN, g * MM.SHARE["open"],
+                g * MM.SHARE["pen"] / MM.PEN_CONVERSION, MM.FK_ATTEMPTS_PER_TEAM / 90.0 * attack,
+                MM.CORNERS_PER_TEAM / 90.0 * max(0.3, attack) ** 0.5 * S.STYLES[self.st[i]].get("corners", 1.0),
+                g * MM.SHARE["setpiece"], g * MM.SHARE["og"])
 
     def set_rivalry(self, rating: float):
         """A rivalry match (rating 0-10): the side that is weaker on the day (its players' effective attack and
@@ -1310,40 +1352,49 @@ class Match:
         moved = set()
         for _ in range(len(s.on)):
             best_move, best_gain = None, 0.0
-            on = {p.id for p, _ in s.on}
+            if worth.get("on") is not s.on:       # who is on the pitch: (player, role, id, keeper?, his skill in it, the
+                on, rows = {p.id for p, _ in s.on}, []        # squad from the best to the worst in the role, and the
+                for p, r in s.on:                             # legs above which nobody off the pitch would do better)
+                    role = worth.get(r)
+                    if role is None:
+                        skills = {x.id: x.skill(r) for x in squad}
+                        role = worth[r] = skills, sorted(((skills[x.id], k, x, x.id) for k, x in enumerate(squad)
+                                                          if (x.position == "GK") == (r == "GK")), key=lambda t: (-t[0], t[1]))
+                    now = role[0].get(p.id)
+                    if now is None:
+                        now = role[0][p.id] = p.skill(r)
+                    men, gk = role[1], r == "GK"
+                    top = next((v for v, _k, _x, xid in men if xid not in on), None)
+                    if top is not None:
+                        stay = top / max(now * (ROTATE_GK_BETTER if gk else ROTATE_BETTER), 1e-6) * (1 + 1e-9)
+                        rows.append((p, r, p.id, gk, now, men, stay if gk else max(stay, ROTATE_REST_AT)))
+                worth["on"], worth["rows"], worth["ids"] = s.on, rows, on
+            on = worth["ids"]
             tops = {}                         # role -> (the best man for it off the pitch, his worth now)
-            for p, r in s.on:
-                pid = p.id
+            for p, r, pid, gk, now, men, stay in worth["rows"]:
+                legs = condition.get(pid, 1.0)
                 hurt = pid in injuries
+                if legs > stay and not hurt:
+                    continue
                 if pid in moved or (not hurt and minute - mins_in.get(pid, 0) < ROTATE_MIN_SPELL):
                     continue
-                gk = r == "GK"
-                role = worth.get(r)
-                if role is None:
-                    skills = {x.id: x.skill(r) for x in squad}
-                    role = worth[r] = skills, sorted(((-skills[x.id], k, x) for k, x in enumerate(squad)
-                                                      if (x.position == "GK") == gk), key=lambda t: t[:2])
-                if r not in tops:
+                now = now * legs * (0.35 if hurt else 1.0)
+                known = tops.get(r)
+                if known is None:
                     q, new, at = None, -1.0, 0
-                    for v, k, x in role[1]:
-                        if -v < new:
+                    for v, k, x, xid in men:
+                        if v < new:
                             break                       # the rest are worse even with fresh legs
-                        xid = x.id
-                        if xid in on or xid in moved or minute - mins_out.get(xid, -99) < ROTATE_MIN_SPELL \
+                        if xid in on or minute - mins_out.get(xid, -99) < ROTATE_MIN_SPELL or xid in moved \
                                 or xid in s.gone or x.injured_days:
                             continue
-                        v = -v * condition.get(xid, 1.0)
+                        v = v * condition.get(xid, 1.0)
                         if v > new or (v == new and k < at):
                             q, new, at = x, v, k
-                    tops[r] = q, new
-                q, new = tops[r]
+                    known = tops[r] = q, new
+                q, new = known
                 if q is None:
                     continue
-                now = role[0].get(pid)
-                if now is None:
-                    now = role[0][pid] = p.skill(r)
-                legs = condition.get(pid, 1.0)
-                now = now * legs * (0.35 if hurt else 1.0)
                 if gk:
                     ok = hurt or new > now * ROTATE_GK_BETTER
                 else:
@@ -1377,7 +1428,7 @@ class Match:
                      (round(self.xg_total[0], 2), round(self.xg_total[1], 2)), injuries=self.injuries, reds=self.reds,
                      yellows=self.booked, scorers=self.scorers, assists=self.assists)
         res.fouls, res.corners, res.own_goals = list(self.fouls), list(self.corners), list(self.own_goals)
-        full = 120 if self.half >= 3 else 90
+        full = 120 if self.half >= 3 else self.period_end[2]
         for s, other in ((sides[0], sides[1]), (sides[1], sides[0])):
             diff = s.goals - other.goals
             on_now = {p.id for p, _ in s.on}

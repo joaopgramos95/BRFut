@@ -203,8 +203,9 @@ async function openNego(pid, kind) {
         ${d.clause ? `<p>His release clause: <b>${money(d.clause)}</b> <button id="ng-clause">Pay the clause</button></p>` : ""}
         ${dealExtras(keep.x, d.swappable)}`;
     else if (st === "club" && d.kind === "loan") form = `<div class="ng-form col">
+        <div class="small muted"><span>For transfers: <b>${money(d.budget.transfer)}</b></span> · <span>Room for new wages: <b>${money(d.budget.wages)}</b>/yr</span></div>
         <label>Until <select id="ng-until">${d.ends.map(x => `<option value="${x}">${fmtD(x)}</option>`).join("")}</select></label>
-        <label>You pay <input id="ng-share" type="range" min="0" max="100" step="5" value="50"> <b id="ng-sh">50%</b> of his wage (${money(c.wage)}/yr)</label>
+        <label>You pay <input id="ng-share" type="range" min="0" max="100" step="5" value="65"> <b id="ng-sh">65%</b> of his wage (${money(c.wage)}/yr)</label>
         <label>Loan fee <input id="ng-lfee" value="0"></label>
         <label><input type="checkbox" id="ng-opt"> Option to buy at <input id="ng-optfee" value="${money(c.value * 1.1).slice(1)}" style="width:90px"></label>
         <label><input type="checkbox" id="ng-obl"> make it an obligation (the club values that more)</label>

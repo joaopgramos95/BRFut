@@ -542,9 +542,9 @@ class App:
                 "styles": [{"id": k, "en": v["en"]} for k, v in STYLES.items()],
                 "club_today": bool(g.user) and any(x.date == g.date and x.played for x in g.user_fixtures())}
 
-    def market_search(self, q) -> dict:
-        """One page of the player search (fm/playersearch.py), each player with his club."""
-        r = playersearch.find(self.g(), lambda k: (q.get(k) or [""])[0].strip())
+    def market_search(self, q, among=None) -> dict:
+        """One page of the player search (fm/playersearch.py), each player with his club. among: only these players."""
+        r = playersearch.find(self.g(), lambda k: (q.get(k) or [""])[0].strip(), among)
         clubs = {}
         for x in r["rows"]:
             cid = x.pop("club_id")
@@ -735,11 +735,28 @@ class App:
                                 "badge": f"/img/badge?club={cur.user}" if cur and cur.user and cur.w.clubs[cur.user].badge else None,
                                 "date": cur.date.isoformat(),
                                 "manager": _jobs.career(cur).get("name")} if cur else None}
+        if path == "/api/map":             # the world map of the club picker (fm/web/clubmap.py); worlds as in /api/browse
+            from . import clubmap
+            ingame = self.game is not None and not q.get("fresh")
+            w = self.game.w if ingame else self.base_women() if q.get("women") else self.base_world()
+            members = self.game.members if ingame else w.members
+            if q.get("swaps") and not ingame:      # New game: with the clubs the user has moved (fm/leagueswap.py)
+                from .. import leagueswap
+                members = leagueswap.after(w, json.loads(q["swaps"][0]))[0]
+            if q.get("comp"):
+                return clubmap.clubs(w, members, q["comp"][0], (q.get("state") or [""])[0])
+            return clubmap.leagues(w, members)
         if path == "/api/browse":          # countries and their competitions; with comp: its clubs
             # in a career: this season's leagues (after promotions); for a new game or the editor (fresh=1): the data
             ingame = self.game is not None and not q.get("fresh")
             w = self.game.w if ingame else self.base_women() if q.get("women") else self.base_world()
             members = self.game.members if ingame else w.members
+            if q.get("swaps") and not ingame:      # New game: with the clubs the user has moved (fm/leagueswap.py)
+                from .. import leagueswap
+                members = leagueswap.after(w, json.loads(q["swaps"][0]))[0]
+            if q.get("find"):                      # a club by its name, with its league
+                from .. import leagueswap
+                return leagueswap.find(w, members, search.clubs(w, q["find"][0])[:12])
             if q.get("comp"):
                 cid = q["comp"][0]
                 clubs = sorted((w.clubs[c] for c in members.get(cid, []) if c in w.clubs), key=lambda c: -c.reputation)
@@ -887,7 +904,9 @@ class App:
                     "intensity": list(INTENSITY), "patterns": PATTERNS}
         if path == "/api/extras":          # the optional tournaments (fm/extras.py)
             from .. import extras
-            return extras.status(g)
+            from .. import regional
+            return dict(extras.status(g), berths=regional.preferences(g),
+                        preference=getattr(g, "regional_choice", {}).get((g.year, g.user), "D"))
         if path == "/api/seasons":         # seasons whose tables and results can be looked at
             return [g.year] + sorted(getattr(g, "archive", {}), reverse=True)
         if path == "/api/comps" and q.get("year") and int(q["year"][0]) != g.year:
@@ -1087,12 +1106,19 @@ class App:
             return playersearch.options(g)
         if path == "/api/players":                   # the player search: Transfers and the Clubs tab
             return self.market_search(q)
+        if path == "/api/natjob/players":            # every player of the nation the user coaches (Call-ups)
+            from .. import natjob
+            return self.market_search(q, natjob.everyone(g))
         if path == "/api/lastmatch":
             return self.last_match
         if path == "/api/lineup":
             return live.lineup_json(g)
         if path == "/api/lineup2":             # the Second team tab (fm/secondteam.py)
             return live.lineup_json(g, nat="second")
+        if path == "/api/lineup2/matches":     # every match the second team has played
+            from .. import secondteam
+            return {"matches": [dict(self.fixture_json(x["f"], x["name"]), year=x["year"], guess=bool(x.get("guess")))
+                                for x in secondteam.matches(g)]}
         if path == "/api/natlineup":           # the national team's Lineup screen
             return live.lineup_json(g, nat=True)
         if path == "/api/u20":                 # the U20 side: settings, squad, competitions, matches (fm/u20.py)
@@ -1129,6 +1155,9 @@ class App:
 
     # --------------------------------------------------------------- POST
     def post(self, path: str, body: dict):
+        if path == "/api/new/swaps":           # New game: do these league swaps hold? (fm/leagueswap.py)
+            from .. import leagueswap
+            return leagueswap.page(self.base_women() if body.get("women") else self.base_world(), body.get("swaps"))
         if path == "/api/new":
             female = bool(body.get("women"))   # a women's career (fm/women.py)
             w = self.base_women() if female else self.base_world()   # fresh: never one a career has already played in
@@ -1139,12 +1168,14 @@ class App:
                     self.base = None
             if female:
                 body = dict(body, legends=[], womenClubs=[], extras=False, challenge=None)
-            women.inject(w, body.get("womenClubs"), user=body["club"])   # women's clubs in the men's leagues
+            from .. import leagueswap           # clubs that trade leagues, chosen by the user (fm/leagueswap.py)
+            moved = set() if body.get("challenge") else leagueswap.apply(w, body.get("swaps"))
+            women.inject(w, body.get("womenClubs"), user=body["club"], stay=moved)   # women's clubs in the men's leagues
             from .. import legends              # the fictional clubs and legendary sides chosen (fm/legends.py)
             keys = list(body.get("legends") or [])
             if str(body["club"]).startswith(legends.CLUB):
                 keys.append(body["club"][len(legends.CLUB):])
-            legends.inject(w, keys, user=body["club"])
+            legends.inject(w, keys, user=body["club"], stay=moved)
             if body["club"] not in w.clubs:
                 return {"error": "no such club"}
             challenge = body.get("challenge")   # a challenge career (fm/challenges.py): {"id", "rival"}
@@ -1155,9 +1186,14 @@ class App:
                     return {"error": no}
                 body = dict(body, mode=challenges.MODES.get(challenge["id"], "realism"))
                 changed = challenges.R.prepare(w, challenge["id"], body["club"])      # (a giant relegated: fm/rebuilds.py)
+            from .. import leaguemodes          # play-offs in every league, the Série E (fm/leaguemodes.py)
+            leaguemodes.prepare(w, bool(body.get("playoffs")), bool(body.get("serie_e")) and not female,
+                                stay={body["club"]} if challenge else moved)
             self.game = Game(w, body["club"], seed=int(body.get("seed", 0)))
             legends.pad(self.game)
             women.pad(self.game)
+            from .. import renewal              # the smallest clubs, known by few players or none (fm/renewal.py)
+            renewal.open_short(self.game)
             from .. import startmode            # the manager's name and the level of play (fm/startmode.py)
             startmode.setup(self.game, body.get("mode", "realism"), body.get("name", ""))
             from .. import extras               # the optional tournaments, when the box was ticked (fm/extras.py)
@@ -1453,6 +1489,9 @@ class App:
             return {"match": self.last_match, "msg": msg} if msg else {"match": self.last_match}
         if path == "/api/extras":           # the optional tournaments: on/off for the career, next season's choice
             from .. import extras
+            from .. import regional
+            if body.get("preference") in ("D", "cup") and regional.preferences(g):
+                g.regional_choice = {(g.year, g.user): body["preference"]}
             extras.choose(g, body.get("on"), body.get("next"))
             return {"ok": True, **extras.status(g)}
         if path == "/api/season":           # roll over: only from the season break
@@ -1500,6 +1539,8 @@ class App:
             if fields.get("pattern") not in PATTERNS:
                 fields["pattern"] = "plain"
             fields["custom"] = True
+            if body["name"] in c.kits and fields.get("socks") != c.kits[body["name"]].socks:
+                fields["socks2"] = ""             # a new sock colour is the whole sock's: no hoops
             c.kits[body["name"]] = Kit(**fields)
             return {"ok": True}
         if path == "/api/friendly":
@@ -1598,8 +1639,11 @@ class App:
             c = w.clubs.get(q["club"][0]) or (self.base.clubs.get(q["club"][0]) if self.base else None)
             if c is None:
                 f = women.crests().get(q["club"][0])            # New game: a women's club of another world
-                return Path(f) if f else None
-            return Path(c.badge) if c and c.badge else None
+                return Path(world.cut_out(f)) if f else None
+            return Path(world.cut_out(c.badge)) if c and c.badge else None
+        if path == "/img/league":                       # a league's logo (fm/leaguelogos.py)
+            from .. import leaguelogos
+            return leaguelogos.path((q.get("comp") or [""])[0])
         if path == "/img/own":                          # the Club editor: a picture the user gave (fm/creator.py)
             return creator.own_picture((q.get("club") or [""])[0], (q.get("player") or [""])[0])
         if path == "/img/face":   # player photo, or the silhouette (fm/faces.py)

@@ -31,6 +31,10 @@ Object.assign(trophyBook, {
   "CHALLENGE-cup-dreams": ["The Cup of Dreams", "classic", "G", "CUP", "bowl", "scroll", "blue", "", "C", "N", 1.05],
   "CHALLENGE-kids": ["The Golden Cradle", "modern", "G", "U23", "cradle", "G", "wood", "C", 14, 1],
   "CHALLENGE-anthem": ["The Anthem", "classic", "G", "WC", "urn", "ear", "green", "player", "G", "G", 1],
+  "CHALLENGE-city-cups-5": ["The Worn-Out Doorbell", "classic", "B", "DING", "bell", "low", "wood", "knob", "S", "R", 0.95],
+  "CHALLENGE-city-cups-10": ["The Impossible Keyring", "classic", "S", "10", "slab", "loop", "steel", "crown", "G", "N", 1],
+  "CHALLENGE-city-cups-15": ["The Suitcase Without a Handle", "modern", "G", "15 KG", "vessel", "S", "wood", "R", 18, 1],
+  "CHALLENGE-city-cups-20": ["The Wanted Poster", "modern", "G", "WANTED", "column", "G", "ebony", "R", 18, 1],
   // the rebuilds (fm/rebuilds.py)
   "CHALLENGE-back-to-back-20": ["The Twin Cups of Patience", "classic", "B", "×2", "urn", "high", "marble", "ball", "G", "E", 1],
   "CHALLENGE-long-climb": ["The Ice Axe", "modern", "B", "↑", "spire", "S", "marble", "N", 12, 0.9],

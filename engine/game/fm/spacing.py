@@ -80,7 +80,7 @@ def _reserved(g) -> dict:
     from .competition import KnockoutStage
     out = defaultdict(set)
     for cid, comp in g.comps.items():
-        if cid == "REPLAY" or getattr(comp, "kind", None) == "extra":       # the optional tournaments fit in around the rest (fm/extraspacing.py)
+        if cid in ("REPLAY", "X-INICIO") or getattr(comp, "kind", None) == "extra":       # the optional tournaments fit in around the rest (fm/extraspacing.py)
             continue
         for st in comp.stages:
             if not isinstance(st, KnockoutStage) or getattr(st, "winner", None) or not st.fixtures:
@@ -160,7 +160,7 @@ def resolve(g, news: bool = True, off: dict | None = None, pause: str = "") -> i
     days = defaultdict(Counter)                   # club -> match days
     mine = defaultdict(list)                      # club -> its fixtures
     for cid, comp in g.comps.items():
-        if cid == "REPLAY" or getattr(comp, "kind", None) == "extra":       # the optional tournaments fit in around the rest (fm/extraspacing.py)
+        if cid in ("REPLAY", "X-INICIO") or getattr(comp, "kind", None) == "extra":       # the optional tournaments fit in around the rest (fm/extraspacing.py)
             continue
         for f in comp.fixtures:
             if f.date is None:

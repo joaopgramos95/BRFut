@@ -65,7 +65,8 @@ MARKET = {"England": 1.0, "Spain": 1.0, "Germany": 1.0, "Italy": 0.95, "France":
           "Mexico": 0.8, "Argentina": 0.5, "Belgium": 0.7, "Scotland": 0.7, "Qatar": 0.9, "China": 0.8,
           "Russia": 0.6, "Switzerland": 0.8, "Australia": 0.7, "South Korea": 0.7, "Colombia": 0.45,
           "Chile": 0.45, "Uruguay": 0.4, "Peru": 0.4, "Paraguay": 0.35, "Ecuador": 0.4, "Bolivia": 0.3,
-          "Venezuela": 0.25, "South Africa": 0.4, "Egypt": 0.35, "Morocco": 0.35}
+          "Venezuela": 0.25, "South Africa": 0.4, "Egypt": 0.35, "Morocco": 0.35, "Iceland": 0.35, "Faroe Islands": 0.25,
+          "Greenland": 0.12, "Madagascar": 0.12}
 MARKET_DEFAULT = 0.4
 DIVISION = {1: 1.0, 2: 0.75, 3: 0.55, 4: 0.4, 5: 0.32, 6: 0.25}
 STATE_ONLY = 0.3
@@ -126,14 +127,14 @@ REGIONS = {
     "europe": {"England", "Scotland", "Wales", "Republic of Ireland", "Spain", "Portugal", "France", "Italy", "Germany",
                "Netherlands", "Belgium", "Switzerland", "Austria", "Denmark", "Norway", "Sweden", "Finland", "Poland",
                "Czechia", "Slovakia", "Slovenia", "Hungary", "Croatia", "Serbia", "Bosnia and Herzegovina", "Greece",
-               "Turkey", "Ukraine", "Russia", "Israel"},
+               "Turkey", "Ukraine", "Russia", "Israel", "Iceland", "Faroe Islands"},
     "latam": {"Brazil", "Argentina", "Uruguay", "Paraguay", "Chile", "Bolivia", "Peru", "Colombia", "Venezuela",
               "Ecuador", "Mexico", "Panama", "Costa Rica"},
     "namerica": {"USA", "Canada", "Mexico"},
     "asia": {"Japan", "China", "South Korea", "India", "Saudi Arabia", "Qatar", "United Arab Emirates", "Iran"},
     "mena": {"Saudi Arabia", "Qatar", "United Arab Emirates", "Iran", "Egypt", "Morocco", "Tunisia", "Algeria"},
     "africa": {"South Africa", "Egypt", "Morocco", "Tunisia", "Algeria", "Senegal", "DR Congo", "Ivory Coast",
-               "Nigeria", "Cameroon", "Mali"},
+               "Nigeria", "Cameroon", "Mali", "Madagascar"},
     "oceania": {"Australia", "New Zealand"},
 }
 REGIONS["americas"] = REGIONS["latam"] | REGIONS["namerica"]

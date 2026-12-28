@@ -78,6 +78,9 @@ def nat_shape(base: str) -> str:
 
 
 def country_of(g, cid: str) -> str:
+    from ..regional import NAMES
+    if cid in NAMES:
+        return "Brazil"
     if cid in EXTRA_COUNTRIES:
         return EXTRA_COUNTRIES[cid]
     info = g.w.comps.get(cid.split("#")[0])
@@ -137,7 +140,7 @@ def trophies_json(g) -> dict:
     manager = []
     for t in m.get("titles", []):
         cid = t.get("cid")
-        manager.append({"year": t["year"], "comp": t["comp"], "club": t.get("club"),
+        manager.append({"year": t["year"], "id": cid, "comp": t["comp"], "club": t.get("club"),
                         "shape": shape(g, cid, {"kinds": {cid: t.get("kind")}}) if cid else "cup"})
     cur = current_season(g)
     hist = list(g.history) + ([cur] if cur["champions"] and all(h["year"] != g.year for h in g.history) else [])
@@ -145,14 +148,14 @@ def trophies_json(g) -> dict:
     if g.user and hist and hist[-1] is cur:          # this season: a title already clinched in a league still running
         for cid, w in cur["champions"].items():      # (decided titles are in the cabinet already: jobs.bank_titles)
             if w == g.user and (g.year, cid) not in banked:
-                manager.append({"year": g.year, "comp": cur["names"][cid], "club": g.w.clubs[g.user].name,
+                manager.append({"year": g.year, "id": cid, "comp": cur["names"][cid], "club": g.w.clubs[g.user].name,
                                 "shape": shape(g, cid, cur), "note": "won · season still running" if cid in cur["early"] else ""})
     club = []
     if g.user:
         for h in hist:
             for cid, w in h["champions"].items():
                 if w == g.user:
-                    club.append({"year": h["year"], "comp": comp_name(g, cid, h), "shape": shape(g, cid, h),
+                    club.append({"year": h["year"], "id": cid, "comp": comp_name(g, cid, h), "shape": shape(g, cid, h),
                                  "note": "won · season still running" if cid in h.get("early", ()) else ""})
     # every competition's champions, newest first
     comps: dict = {}

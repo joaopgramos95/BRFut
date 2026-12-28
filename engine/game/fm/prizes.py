@@ -37,6 +37,9 @@ KINDS = ("league", "cup", "continental", "extra")
 
 def total(g, comp) -> float:
     """What the winner takes in all, where no table of rounds is known: each round doubles what a club has had."""
+    from .regional import PRIZES
+    if comp.id in PRIZES:
+        return PRIZES[comp.id]
     from .cups import prize
     from .women import scale, women
     if comp.kind == "extra":

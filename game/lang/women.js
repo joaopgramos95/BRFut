@@ -707,7 +707,10 @@ I18N_WOMEN.pt = {
 "Each country has its own windows, and a deal needs the buyer's to be open. Free agents can sign any time; from 1 July, players in the last year of their contract can agree a pre-contract.": "Cada país tem suas janelas, e o negócio precisa que a de quem compra esteja aberta. Jogadoras livres podem assinar a qualquer momento; a partir de 1º de julho, quem está no último ano de contrato pode assinar um pré-contrato.",
 "CHAMPIONS! {0}": "CAMPEÃS! {0}",
 "CHAMPIONS OF THE WORLD! {0}": "CAMPEÃS DO MUNDO! {0}",
-"KINGS OF THE CONTINENT! {0}": "RAINHAS DO CONTINENTE! {0}"
+"KINGS OF THE CONTINENT! {0}": "RAINHAS DO CONTINENTE! {0}",
+"an academy junior": "jogadora da base",
+"Academy juniors may play too: the squad list marks them U20.": "As jogadoras da base também podem jogar: a lista do elenco as marca com U20.",
+"The matches marked with * were played before this list was kept: they were recognised by their line-ups, with at most three of the season's eleven most used players.": "Os jogos marcados com * são de antes de esta lista existir: foram reconhecidos pela escalação, com no máximo três das onze jogadoras mais usadas na temporada."
 };
 I18N_WOMEN.es = {
 "New juniors arrive at the end-of-season tryouts, and one with every player you retire.": "Las nuevas juveniles llegan en las pruebas de final de temporada, y una más por cada jugadora que retiras.",
@@ -1164,5 +1167,7 @@ I18N_WOMEN.es = {
 "Each country has its own windows, and a deal needs the buyer's to be open. Free agents can sign any time; from 1 July, players in the last year of their contract can agree a pre-contract.": "Cada país tiene sus ventanas, y la operación necesita que la del comprador esté abierta. Las jugadoras libres pueden firmar en cualquier momento; desde el 1 de julio, quien está en su último año de contrato puede firmar un precontrato.",
 "CHAMPIONS! {0}": "¡CAMPEONAS! {0}",
 "CHAMPIONS OF THE WORLD! {0}": "¡CAMPEONAS DEL MUNDO! {0}",
-"KINGS OF THE CONTINENT! {0}": "¡REINAS DEL CONTINENTE! {0}"
+"KINGS OF THE CONTINENT! {0}": "¡REINAS DEL CONTINENTE! {0}",
+"Academy juniors may play too: the squad list marks them U20.": "Las juveniles de la cantera también pueden jugar: la lista de la plantilla las marca con U20.",
+"The matches marked with * were played before this list was kept: they were recognised by their line-ups, with at most three of the season's eleven most used players.": "Los partidos marcados con * son de antes de que existiera esta lista: se reconocieron por la alineación, con un máximo de tres de las once jugadoras más usadas en la temporada."
 };

@@ -32,7 +32,7 @@ CLIMATE = {
     "Serbia": (1, 23, 8, 7), "Slovenia": (0, 21, 7, 10), "Bosnia and Herzegovina": (0, 20, 9, 8), "Albania": (7, 25, 10, 3),
     "North Macedonia": (1, 24, 6, 5), "Montenegro": (6, 26, 11, 4), "Ukraine": (-4, 21, 9, 9), "Russia": (-7, 19, 11, 10),
     "Belarus": (-5, 18, 11, 11), "Denmark": (2, 18, 12, 10), "Sweden": (-2, 18, 10, 10), "Norway": (-3, 17, 10, 11),
-    "Finland": (-6, 18, 10, 9), "Iceland": (0, 12, 14, 11), "Israel": (13, 28, 9, 0), "Georgia": (3, 25, 5, 5),
+    "Finland": (-6, 18, 10, 9), "Iceland": (0, 12, 14, 11), "Faroe Islands": (5, 11, 20, 6), "Greenland": (-8, 8, 8, 14), "Madagascar": (15, 21, 7, 0), "Israel": (13, 28, 9, 0), "Georgia": (3, 25, 5, 5),
     "Armenia": (-3, 26, 6, 3), "Azerbaijan": (4, 27, 6, 2), "Kazakhstan": (-10, 23, 7, 7), "Morocco": (13, 24, 7, 1),
     "Algeria": (11, 26, 10, 1), "Tunisia": (12, 28, 9, 1), "Egypt": (14, 29, 2, 0), "South Africa": (22, 12, 10, 3),
     "Nigeria": (27, 25, 1, 16), "Saudi Arabia": (15, 37, 2, 0), "United Arab Emirates": (19, 36, 2, 0), "Qatar": (18, 36, 2, 0),
@@ -49,7 +49,7 @@ STATES = {     # Brazil
     "GO": (24, 22, 19, 0), "DF": (22, 20, 19, 0),
 }
 DEFAULT = (12, 20, 9, 8)
-ARTIFICIAL = {"Norway": .5, "Finland": .5, "Iceland": .9, "Sweden": .35, "Netherlands": .12, "Switzerland": .15,
+ARTIFICIAL = {"Norway": .5, "Finland": .5, "Iceland": .9, "Faroe Islands": .95, "Greenland": .95, "Sweden": .35, "Netherlands": .12, "Switzerland": .15,
               "Canada": .4, "United States": .15, "Kazakhstan": .5}      # share of the grounds with artificial turf
 
 KINDS = {"sun": "Sunny", "cloud": "Cloudy", "night": "Clear night", "rain": "Rain", "storm": "Heavy rain", "snow": "Snow",

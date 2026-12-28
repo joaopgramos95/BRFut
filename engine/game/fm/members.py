@@ -27,7 +27,7 @@ CULTURE = {"Brazil": (1.25, .06), "Argentina": (1.6, .15), "Uruguay": (1.3, .10)
            "Belgium": (.2, .55), "Scotland": (.25, .60), "Turkey": (.6, .40), "Mexico": (.15, .35), "USA": (.1, .50), "Japan": (.4, .35)}
 PRESENT = .72                              # of the holders come to a given match
 SUMMER = ("Brazil", "Argentina", "Uruguay", "Chile", "Paraguay", "Peru", "Colombia", "Ecuador", "Bolivia", "Venezuela", "USA", "Japan",
-        "Norway", "Sweden", "Finland", "Ireland", "China", "South Korea", "Canada")     # the countries that play from January
+        "Norway", "Sweden", "Finland", "Ireland", "China", "South Korea", "Canada", "Greenland", "Madagascar")     # the countries that play from January
 
 
 def state(g) -> dict:
@@ -126,12 +126,17 @@ def _cash(g, x: float):
     s["paid"] = s.get("paid", 0.0) + x
 
 
+def monthly_dues(g):
+    s = state(g)
+    return sum(n * x for n, x in zip(s["n"], prices(g, s)["plans"]))
+
+
 def monthly(g) -> float:
     """The first of the month: the members pay; in the month the season opens, the season tickets are renewed.
     Returns what has come in since the last time, for the accounts."""
     s = state(g)
     p = prices(g, s)
-    _cash(g, sum(n * x for n, x in zip(s["n"], p["plans"])))
+    _cash(g, monthly_dues(g))
     if g.date.month == _season_month(g) and s["sold"] != g.year:
         s["sold"] = g.year
         s["holders"] = .25 * s["holders"] + .75 * targets(g, s)[0]

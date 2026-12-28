@@ -23,7 +23,7 @@ const I18N = (() => {
   if (!LANGS[lang]) lang = "en";
   let D = {}, pats = [], byWord = new Map(), loose = [], cache = new Map();
   let sets = [null, null], fem = 0, women = 0, herNames = new Map();       // the two dictionaries; the one in use; 0 | "all" | names
-  const missing = new Set(), more = {};
+  const missing = new Set(), more = {}, said = new Set();   // said: the long texts already in this language (a box may pass here twice)
 
   // ---------------------------------------------------------------- the dictionary, ready to be searched
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -33,7 +33,10 @@ const I18N = (() => {
     sets[fem] = [D, pats, byWord, loose, cache]; fem = w;
     if (sets[w]) [D, pats, byWord, loose, cache] = sets[w]; else fill();
   }
-  function load() { sets = [null, null]; fem = 0; fill(); }
+  function load() {
+    sets = [null, null]; fem = 0; fill(); said.clear();
+    for (const v of [...Object.values(I18N_DICT[lang] || {}), ...Object.values(I18N_WOMEN[lang] || {})]) if (lang !== "en" && v.length > 60 && !v.includes("{")) said.add(v);
+  }
   function fill() {
     D = new Map(Object.entries({ ...I18N_DICT[lang], ...(fem ? I18N_WOMEN[lang] : null), ...more[lang] })); pats = []; byWord = new Map(); loose = []; cache = new Map();
     for (const [k, v] of D) {
@@ -181,6 +184,7 @@ const I18N = (() => {
     const quote = text.match(/^([^“”]+: )?(“[^“”]+”)([.!?])$/);
     if (quote) return tr(quote[1] || "") + tr(quote[2]) + quote[3];
     if (DATE.test(text)) return text;                      // (local() does the dates)
+    if (text.length > 60 && said.has(text.trim())) return text;
     const a = text.match(/^\s*/)[0], b = text.match(/\s*$/)[0], s = text.trim().replace(/[ \t\n]+/g, " ");
     // Match complete replies before splitting quoted sentences. Keep authored quotes in the dictionary.
     if (/^“[^“”]+”$/u.test(s) && !D.has(s)) {

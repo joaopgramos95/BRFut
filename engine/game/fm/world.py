@@ -66,15 +66,108 @@ def _sofascore_crests() -> dict:
     return out
 
 
+def _sharp() -> dict:
+    """(club key, small picture) -> a sharper picture of the same badge (data/scope/sharp_badges.json)."""
+    p = SCOPE / "sharp_badges.json"
+    d = json.load(open(p, encoding="utf-8")) if p.exists() else {}
+    return {(k, small): str(BADGES / e["file"]) for k, e in d.items()
+            if k != "_note" and (BADGES / e["file"]).exists()
+            for small in (e["instead"], *e.get("also", ()))}
+
+
+def _sharpest(sharp: dict, key: str, badge: Optional[str]) -> Optional[str]:
+    return sharp.get((key, badge.rpartition("/badges/")[2]), badge) if badge else badge
+
+
+_CUT = None
+
+
+def cut_out(badge: Optional[str]) -> Optional[str]:
+    """The picture to show for a badge: its version cut along the contour, if it came with a background
+    (data/scope/cut_badges.json). Clubs and saves keep the path of the original."""
+    global _CUT
+    if _CUT is None:
+        p = SCOPE / "cut_badges.json"
+        d = json.load(open(p, encoding="utf-8")) if p.exists() else {}
+        _CUT = {k: str(BADGES / e["file"]) for k, e in d.items() if k != "_note" and (BADGES / e["file"]).exists()}
+    return _CUT.get(badge.rpartition("/data/badges/")[2], badge) if badge else badge
+
+
 def _badge(manifest: dict, key: str, crests: dict) -> Optional[str]:
     if key in crests:                       # Sofascore crest first, then the older downloads
         return crests[key]
     entry = manifest.get(key) or {}
-    for src in ("ogol", "espn", "wiki"):
+    for src in ("ogol", "espn", "wiki", "web", "flashscore"):
         f = (entry.get(src) or {}).get("file")
         if f and (BADGES / f).exists():
             return str(BADGES / f)
     return None
+
+
+def fill_badges(w) -> int:
+    """A save's clubs that have no badge, or whose picture is gone, get the one on disk (called by Game.load: a club can
+    join a career before its badge is found). Returns how many got one."""
+    from . import reserves
+    sharp, sharper = _sharp(), 0
+    for c in w.clubs.values():                  # the same badge in a bigger picture
+        best = _sharpest(sharp, c.id, c.badge)
+        if best != c.badge:
+            c.badge, sharper = best, sharper + 1
+    bare = [c for c in w.clubs.values() if not c.badge or not Path(c.badge).exists()]
+    if not bare:
+        return sharper
+    manifest = json.load(open(BADGES / "manifest.json")) if (BADGES / "manifest.json").exists() else {}
+    crests = {**_women.crests(), **_sofascore_crests()}
+    parents, n = None, 0
+    for c in bare:
+        found = _sharpest(sharp, c.id, _badge(manifest, c.id, crests))
+        if found:
+            c.badge, n = found, n + 1
+    for c in bare:                              # a reserve side without one of its own wears its club's
+        if not c.badge or not Path(c.badge).exists():
+            parents = reserves.parents(w) if parents is None else parents
+            top = w.clubs.get(parents.get(c.id))
+            if top is not None and top.badge:
+                c.badge, n = top.badge, n + 1
+    return n + sharper
+
+
+# 4: Sete de Setembro-AL, a second listing of Sporting FC that older careers still carry
+COLOURS_VERSION = 4               # 1: the clubs of the leagues of 2026-12-25 (scripts/add_leagues.py); 2: the Saudi second
+                                  # division (data/scope/club_kits.json); 3: every club that was still grey
+GREY = ("#dddddd", "#222222")      # a club whose colours the data does not know
+
+
+def refresh_colours(g) -> int:
+    """Older saves, once: the clubs of the leagues added on 2026-12-25 joined some careers before their colours were
+    known; those still in the old ones get the data's colours and the kits made from them. A club whose colours or kits
+    the user has edited keeps them. Returns how many changed."""
+    done = getattr(g, "colours_version", 0)
+    if done >= COLOURS_VERSION:
+        return 0
+    from .editor import load_edits
+    edited = {k for k, e in (load_edits().get("clubs") or {}).items() if e.get("colors") or e.get("kits")}
+    n = 0
+    for cid, look in kits.own().items():
+        c = g.w.clubs.get(cid)
+        if c is None or cid in edited:
+            continue
+        if tuple(c.colors) == GREY or (done < 2 and cid.startswith("FS:")):
+            kits.renew(c, look["colors"])
+            n += 1
+    with open(LEDGER / "clubs.csv", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            c = g.w.clubs.get(row["key"])
+            if c is None or row["key"] in edited or not row.get("color"):
+                continue
+            if tuple(c.colors) != GREY and not (done < 1 and row["key"].startswith("FS:")):
+                continue
+            new = (_color(row["color"], "#dddddd"), _color(row.get("alt_color"), "#222222"))
+            if tuple(c.colors) != new:
+                kits.renew(c, new)
+                n += 1
+    g.colours_version = COLOURS_VERSION
+    return n
 
 
 @paused()
@@ -116,11 +209,13 @@ def load(ledger: Path = LEDGER, women: bool = False) -> World:
 
     # clubs
     real_kits = kits.load_cof()
+    by_hand = kits.own()
     for row in clubs_rows:
         w.clubs[row["key"]] = Club(
             id=row["key"], name=row["name"], country=row["country"], state=row["state"] or None,
             city=row["city"] or club_cities().get(row["key"]),
-            colors=(_color(row.get("color"), "#dddddd"), _color(row.get("alt_color"), "#222222")),
+            colors=tuple((by_hand.get(row["key"]) or {}).get("colors") or
+                         (_color(row.get("color"), "#dddddd"), _color(row.get("alt_color"), "#222222"))),
             badge=_badge(manifest, row["key"], crests),
             stadium=row.get("stadium") or None)
         kits.initial(w.clubs[row["key"]], real_kits.get(row.get("base") or row["key"]))   # a women's club: the men's kits
@@ -203,6 +298,9 @@ def load(ledger: Path = LEDGER, women: bool = False) -> World:
         top = sorted((w.players[p].rating for p in c.player_ids), reverse=True)[:16]
         c.reputation = sum(top) / len(top) if top else 35.0
         c.money = round(ratings.wage_from_rating(c.reputation) * 30, -3)
+    sharp = _sharp()
+    for c in w.clubs.values():
+        c.badge = _sharpest(sharp, c.id, c.badge)
     for rid, pid in reserves.parents(w).items():            # a reserve side without a crest of its own wears its club's
         if not w.clubs[rid].badge:
             w.clubs[rid].badge = w.clubs[pid].badge

@@ -1,7 +1,7 @@
 // Kit drawing: renderKit(kit, opts) -> SVG string.
 const PATTERN_LABEL = { sash: "sash (narrow, from the left)", diagonal: "diagonal band (Vasco)", diagonals: "diagonal stripes" };
 const patternOption = (p, cur) => `<option value="${p}" ${p === cur ? "selected" : ""}>${PATTERN_LABEL[p] || p}</option>`;
-// kit = {shirt, shirt2, pattern, sleeves, sleeve_l, shorts, socks, trim, number, crest_on, emblem,
+// kit = {shirt, shirt2, pattern, sleeves, sleeve_l, shorts, socks, socks2 (hoops), trim, number, crest_on, emblem,
 //        design: {type: plain|h|v|sash, runs: [[from, colour]...], box: [x0, y0, x1, y1], sash, x0, x1, width}}
 // The proportions follow the kit drawings of colours-of-football.com (a 159 x 215 frame: the shirt on top, the
 // shorts under it, a pair of socks beside the shorts); the paths are our own, symmetric about the shirt's centre.
@@ -36,6 +36,12 @@ function kitPattern(k, id) {
     case "sides": return `<rect x="30" y="40" width="7" height="100" fill="${c}"/><rect x="109" y="40" width="7" height="100" fill="${c}"/>`;
     default: return "";
   }
+}
+// hooped socks: four bands of the second colour round both socks, the one behind a little darker
+function kitHoops(col, id) {
+  const S = KIT_SHAPES, band = (x, w, c) => [82, 98, 114, 130].map(y => `<rect x="${x}" y="${y}" width="${w}" height="8" fill="${c}"/>`).join("");
+  return `<clipPath id="${id}sb"><path d="${S.sockb}"/></clipPath><clipPath id="${id}sf"><path d="${S.sockf}"/></clipPath>
+  <g clip-path="url(#${id}sb)">${band(143, 16, shade(col, -0.12))}</g><g clip-path="url(#${id}sf)">${band(120, 30, col)}</g>`;
 }
 function kitDesign(d) {                                   // the real kit's body, in the frame it was measured in
   const [x0, y0, x1, y1] = d.box || [36, 23, 110, 125];
@@ -300,7 +306,7 @@ function renderKit(k, o) {
   ${o.shirtOnly ? "" : `<path d="${S.sockb}" fill="${shade(k.socks, -0.12)}"/><path d="${S.sockb}" ${outline}/>
   <path d="M144,66 L157,68 L156.3,78 L144.6,77 Z" fill="${shade(k.socks, -0.2)}"/>
   <path d="${S.sockf}" fill="${k.socks}"/>
-  <path d="M136,67 L145,66 L145,78 L133.2,78 Z" fill="${shade(k.socks, -0.08)}"/><path d="M133.2,78 L145,78" stroke="rgba(0,0,0,.3)" stroke-width="0.6"/>
+  ${k.socks2 ? kitHoops(k.socks2, id) : ""}<path d="M136,67 L145,66 L145,78 L133.2,78 Z" fill="${shade(k.socks, -0.08)}"/><path d="M133.2,78 L145,78" stroke="rgba(0,0,0,.3)" stroke-width="0.6"/>
   <path d="${S.sockf}" ${outline}/>
   <path d="${S.shorts}" fill="${k.shorts}"/>
   <path d="M42,135 C55,136 62,138 74.5,138 C87,138 94,136 107,135 L108,140 C95,141.5 87,143 74.5,143 C62,143 54,141.5 41,140 Z" fill="${shade(k.shorts, -0.18)}"/>

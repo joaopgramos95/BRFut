@@ -36,7 +36,7 @@ async function viewPrematch() {
   const kitCol = s => K ? `<div class="pm-kitcol kit-${s}">${wornKit(s)}</div>` : "";
   const side = c => `<div class="pm-side">${c.badge ? `<img src="${c.badge}" alt="">` : c.flag ? `<span class="pm-flag">${flagImg(c.flag)}</span>` : ""}<b>${esc(c.name)}</b></div>`;
   view.innerHTML = `<div class="card pm-head">
-      <div class="muted">${esc(f.comp_name)}${f.round ? " · " + esc(f.round) : ""} · ${fmtDate(f.date)} · ${d.home ? "home" : "away"}</div>
+      <div class="muted">${leagueLogo(f.comp, "mid")}${esc(f.comp_name)}${f.round ? " · " + esc(f.round) : ""} · ${fmtDate(f.date)} · ${d.home ? "home" : "away"}</div>
       <div class="pm-vs${K ? " with-kits" : ""}">${kitCol("home")}${side(f.home)}<span class="pm-v">v</span>${side(f.away)}${kitCol("away")}</div>
       ${K ? `<div class="pm-kitrow"><span class="muted small">Your kit</span>${picker()}</div>` : ""}
       ${d.referee ? `<div class="ref-line"><span class="muted">Referee</span> ${refName(d.referee)} ${refLevel(d.referee)}${hint("How strict the referee is, from 1 to 5. A strict one shows more cards, so heavy marking costs you more with him; a lenient one lets you mark harder.")}</div>` : ""}
@@ -121,8 +121,14 @@ async function extrasPicker(box) {
   const save = async body => { await api("/api/extras", body); extrasPicker(box); };
   box.innerHTML = `<div class="xpick"><label><input type="checkbox" id="xp-on" ${x.on ? "checked" : ""}> <b>Optional tournaments in ${x.year + 1}</b></label>
     ${hint("Cups that no longer exist, with the rules of their last edition, and invented ones. They keep their dates whatever else your club plays: on the Second team tab you choose who plays them (first team, second team or U20 side).")}
-    ${x.on ? `<div class="xpick-list">${x.catalog.map(c => `<label class="xpick-item"><input type="checkbox" data-x="${c.id}" ${x.next.includes(c.id) ? "checked" : ""}> <span style="display:inline-flex;vertical-align:middle">${trophySvg("cup",30,"gold",c.id === "city" ? "X-CITY-SÃO-PAULO" : c.name)}</span> ${esc(c.name)}
+    ${x.on ? `<div class="xpick-list">${x.catalog.map(c => `<label class="xpick-item"><input type="checkbox" data-x="${c.id}" ${x.next.includes(c.id) ? "checked" : ""}> <span style="display:inline-flex;vertical-align:middle">${trophySvg("cup",30,"gold",c.id === "city" ? "X-CITY-SÃO-PAULO" : c.name)}</span> ${leagueLogo({ city: "X-CITY-SÃO-PAULO", efl: "X-EFLT", confed: "CONFED" }[c.id] || "X-" + c.id.toUpperCase())}${esc(c.name)}
       ${hint(esc(c.desc))}</label>`).join("")}</div>` : ""}</div>`;
+  if (x.berths?.length) {
+    box.insertAdjacentHTML("afterbegin", `<label>${esc(trophyBook[x.berths[0]][0])} · <select id="regional-choice"><option value="D">Série D</option><option value="cup">Copa do Brasil</option></select></label>`);
+    const choice = box.querySelector("#regional-choice");
+    choice.value = x.preference;
+    choice.onchange = () => save({preference: choice.value});
+  }
   $("#xp-on").onchange = e => save({ on: e.target.checked });
   box.querySelectorAll("[data-x]").forEach(i => i.onchange = () =>
     save({ next: [...box.querySelectorAll("[data-x]")].filter(y => y.checked).map(y => y.dataset.x) }));

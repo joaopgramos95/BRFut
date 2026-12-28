@@ -11,7 +11,7 @@ async function viewClubs() {
   const ps = () => { CL_Q = $("#pl-q").value.trim(); if (CL_Q) load(1); else $("#pl-hits").innerHTML = ""; };
   $("#pl-go").onclick = ps; typeSearch($("#pl-q"), ps);
   if (CL_Q) load(CL_LIST.page);
-  await clubPicker($("#cl-picker"), c => { CLUB_BACK = true; openClub(c.id); }, "View", { keep: true });
+  await clubPicker($("#cl-picker"), c => { CLUB_BACK = true; openClub(c.id); }, "View", { keep: true, map: "clubs" });
   view.insertAdjacentHTML("beforeend", `<div class="card"><h3>Fan bases${hint("Every club's supporters, out of 5. Size: how many fans a home match can draw (a bigger ground does not make more of them); it grows with the last five seasons' results and falls slowly in bad times, more slowly the more loyal the fans. Loyalty: how faithfully they stay; it does not change for now.")}</h3><div id="fans-box"><p class="muted">Loading…</p></div></div>`);
   fanRanking($("#fans-box"), { country: S.club ? S.club.country : "", limit: 20 });
 }
@@ -122,7 +122,7 @@ function clubTrophies(h) {
   };
   const item = e => `<article class="award">
       <div class="award-art">${trophySvg(e.shape, 92, e.shape === "cup" ? "silver" : "gold", e.id || e.name)}</div>
-      <div><strong class="hon-n">${e.count}</strong><b data-raw>${esc(e.name)}</b>${e.also ? `<div class="hon-also">incl. <span data-raw>${esc(e.also)}</span></div>` : ""}
+      <div><strong class="hon-n">${e.count}</strong><b>${leagueLogo(e.id)}<span data-raw>${esc(e.name)}</span></b>${e.also ? `<div class="hon-also">incl. <span data-raw>${esc(e.also)}</span></div>` : ""}
         <div class="hon-years" data-raw>${seasons(e)}</div></div>
     </article>`;
   if (!h.total) return `<section class="cabinet"><div class="no-award">${trophySvg("cup", 82, "silver")}<span>No trophies yet.</span></div></section>`;
@@ -138,7 +138,7 @@ async function clubPage(id) {
   if (CLUB_SEEN !== id) { CLUB_SEEN = id; CLUB_TAB = ""; }
   const kit = d.kits && (d.kits.home || Object.values(d.kits)[0]);
   const lines = ["GK", "DF", "MF", "FW"];
-  const comp = e => `<div class="cl-comp"><b>${esc(e.name)}</b>${e.group ? ` <span class="muted small">${esc(e.group)}</span>` : ""}
+  const comp = e => `<div class="cl-comp">${leagueLogo(e.id)}<b>${esc(e.name)}</b>${e.group ? ` <span class="muted small">${esc(e.group)}</span>` : ""}
       <span class="muted">${e.place ? `${ordinal(e.place)} of ${e.of} · ${e.pts} pts in ${e.played}` : ""}</span>
       ${e.champion ? '<span class="chip gold">champions</span>' : ""}</div>`;
   const fx = f => `<tr><td class="muted small">${dShort(f.date)}</td><td class="muted small">${esc(f.comp)}</td><td class="muted small" data-ctx="ha">${f.home ? "H" : "A"}</td>

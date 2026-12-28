@@ -155,7 +155,7 @@ def close(g, closed: dict):
 
 def draw(g):
     """The European competitions of the season from August to next May."""
-    from . import cups, intl, spacing, structure
+    from . import cups, intl, leaguemodes, spacing, structure
     from .competition import Barrage, Competition, KnockoutStage
     from .world import seeded
     new = {}
@@ -166,7 +166,7 @@ def draw(g):
         info = g.w.comps[cid]
         playable = [c for c in clubs if c in g.w.clubs]
         new[cid] = structure.build(cid, info.name, info.country, seeded(g.w, playable), info.kind, g.rng, state_of,
-                                   name_of=g._club_name)
+                                   name_of=g._club_name, playoffs=leaguemodes.on(g.w, "playoffs"))
     before = set(g.comps)
     g._add_continental(region="UEFA")
     for cid in [k for k in g.comps if k not in before]:
@@ -210,7 +210,7 @@ def draw(g):
     rules = {(u, l): n for u, l, n in structure.promotion_rules(set(g.members))}
     for upper, (name, lower, lower_home) in structure.BARRAGES.items():
         key = "PO-" + upper
-        if (upper, lower) not in rules or upper not in new or lower not in new:
+        if (upper, lower) not in rules or upper not in new or lower not in new or leaguemodes.on(g.w, "playoffs"):
             continue
         b = Barrage(key, name, new[upper].country, upper, lower, rules[upper, lower], lower_home)
         b.candidates = list(new[upper].clubs) + list(new[lower].clubs)

@@ -102,7 +102,6 @@ function natCard(N, selection = false) {
     <button class="danger" id="nat-resign" ${T.in_window ? "disabled" : ""}>Resign</button></div>
     ${offers ? `<h4>Other offers</h4>${offers}` : ""}</div>`;
   const n = T.pool.filter(p => p.picked).length;
-  const lines = { GK: "Goalkeepers", DF: "Defenders", MF: "Midfielders", FW: "Forwards" };
   return `<div class="card nat-card" style="grid-column:1/-1"><div class="row" style="justify-content:space-between">
       <h3 style="margin:0"><span class="flag">${flagImg(T.flag)}</span> ${esc(T.name)} <span class="muted small">national team</span></h3>
       <button onclick="show('natlineup')" ${S.unemployed ? "hidden" : ""}>Lineup</button></div>
@@ -114,11 +113,38 @@ function natCard(N, selection = false) {
       <label>Style <select id="nat-style"><option value="">the assistant's</option>${T.styles.map(s => `<option value="${s.id}" ${s.id === T.tactic.style ? "selected" : ""}>${esc(s.en)}</option>`).join("")}</select></label></div>
     <h4 style="margin:12px 0 4px">Squad for the next call-up · <span id="nat-n">${n}</span>/${T.squad_max} picked${hint(`Tick up to ${T.squad_max}. At the call-up the assistant fills the places you leave and replaces anyone injured for more than ten days.`)}</h4>
     <div class="row"><button class="primary" id="nat-save">Save squad</button><button id="nat-ast">Start from the assistant's picks</button><button id="nat-clr" class="linkbtn">Clear</button></div>
-    <div class="nat-pool">${Object.entries(lines).map(([l, lbl]) => `<div><h4>${lbl}</h4><table>${T.pool.filter(p => p.line === l).map(p => `<tr>
+    <div class="subtabs"><button data-natv="best" class="${NAT_VIEW === "all" ? "" : "on"}">Best players</button><button data-natv="all" class="${NAT_VIEW === "all" ? "on" : ""}">All players · ${(T.everyone || T.pool.length).toLocaleString("en")}</button></div>
+    <div id="nat-all" ${NAT_VIEW === "all" ? "" : "hidden"}></div>
+    <div class="nat-pool" id="nat-best" ${NAT_VIEW === "all" ? "hidden" : ""}>${natPool(T)}</div>
+    </div>`;
+}
+// The best players of the nation and those picked from the search, by line.
+function natPool(T) {
+  const lines = { GK: "Goalkeepers", DF: "Defenders", MF: "Midfielders", FW: "Forwards" };
+  return Object.entries(lines).map(([l, lbl]) => `<div><h4>${lbl}</h4><table>${T.pool.filter(p => p.line === l).map(p => `<tr>
       <td><input type="checkbox" data-np="${esc(p.id)}" ${p.picked ? "checked" : ""}></td><td><span class="pos ${l}">${p.pos}</span></td>
       <td><a class="pname" data-card="${esc(p.id)}">${esc(p.name)}</a><div class="muted small">${esc(p.club || "free agent")} · ${p.age ?? "?"}</div></td>
-      <td class="num"><b>${p.rating}</b></td><td>${p.injured ? `<span class="chip inj">inj ${p.injured}d</span>` : ""}</td></tr>`).join("")}</table></div>`).join("")}</div>
-    </div>`;
+      <td class="num"><b>${p.rating}</b></td><td>${p.injured ? `<span class="chip inj">inj ${p.injured}d</span>` : ""}</td></tr>`).join("")}</table></div>`).join("");
+}
+// Every player of the nation, wherever he plays: name, position, age, overall, the country of his club.
+let NAT_VIEW = "best", NAT_F = {}, NAT_OPTS = null;
+const NAT_LIST = { sort: "rating", up: false, page: 1, per: 25 };
+async function natSearch(el, pick) {
+  if (!NAT_OPTS) { NAT_OPTS = await api("/api/players/options"); if (!el.isConnected) return; }
+  const f = NAT_F, v = k => esc(f[k] ?? "");
+  const num = (k, tip) => `<input type="number" data-nf="${k}" value="${v(k)}" placeholder="${tip}">`;
+  const lands = NAT_OPTS.countries.map(c => [I18N.t(c), c]).sort((a, b) => a[0].localeCompare(b[0], I18N.lang));
+  el.innerHTML = `<div class="row" style="margin-top:10px"><input data-nf="q" placeholder="Player name" value="${v("q")}" style="min-width:240px"><button id="nat-fclr" class="linkbtn">Clear filters</button></div>
+    <div class="tr-filters"><label>Position <select data-nf="pos">${trOpts(TR_POS, f.pos)}</select></label>
+      <label class="f-rng">Age ${num("amin", "min")}–${num("amax", "max")}</label><label class="f-rng">Overall ${num("omin", "min")}–${num("omax", "max")}</label>
+      <label>Club's country <select data-nf="country"><option value="">any</option>${lands.map(([, c]) => `<option value="${esc(c)}" ${c === f.country ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label></div>
+    <div id="nat-found"></div>`;
+  const load = playerTable($("#nat-found"), NAT_LIST, { path: "/api/natjob/players", pick, cols: () => ["name", "pos", "age", "rating", "potential", "club", "fit"],
+    params: () => Object.fromEntries(Object.entries(f).filter(([, x]) => x !== "")) });
+  const go = () => { el.querySelectorAll("[data-nf]").forEach(i => { f[i.dataset.nf] = i.value.trim(); }); load(1); };
+  el.querySelectorAll("[data-nf]").forEach(i => { if (i.tagName === "INPUT") typeSearch(i, go); else i.onchange = go; });
+  $("#nat-fclr").onclick = () => { NAT_F = {}; NAT_LIST.page = 1; natSearch(el, pick); };
+  load(NAT_LIST.page);
 }
 function wireNat(N, selection = false) {
   if (!N) return;
@@ -132,13 +158,30 @@ function wireNat(N, selection = false) {
   const T = N.team; if (!T) return;
   if ($("#nat-resign")) $("#nat-resign").onclick = () => { if (confirm(`Resign as ${T.name}'s manager?`)) go("/api/natjob/resign", {}); };
   if (!selection) return;
-  const boxes = () => [...view.querySelectorAll("[data-np]")];
-  const count = () => { const k = boxes().filter(c => c.checked).length; $("#nat-n").textContent = k;
-    boxes().forEach(c => c.disabled = !c.checked && k >= T.squad_max); };
-  boxes().forEach(c => c.onchange = count); count();
-  $("#nat-save").onclick = () => go("/api/natjob/squad", { ids: boxes().filter(c => c.checked).map(c => c.dataset.np) });
-  $("#nat-ast").onclick = () => { const a = new Set(T.assistant); boxes().forEach(c => c.checked = a.has(c.dataset.np)); count(); };
-  $("#nat-clr").onclick = () => { boxes().forEach(c => c.checked = false); count(); };
+  const chosen = new Set(T.pool.filter(p => p.picked).map(p => p.id));          // picked in either list
+  const pick = { has: id => chosen.has(id), full: () => chosen.size >= T.squad_max, set: (p, on) => {
+    on ? chosen.add(p.id) : chosen.delete(p.id);
+    if (on && !T.pool.some(x => x.id === p.id)) { T.pool.push({ ...p, club: p.club ? p.club.name : null }); T.pool.sort((a, b) => b.rating - a.rating); }
+    best(); } };
+  const best = () => {
+    T.pool.forEach(p => { p.picked = chosen.has(p.id); });
+    $("#nat-best").innerHTML = natPool(T);
+    $("#nat-n").textContent = chosen.size;
+    $("#nat-best").querySelectorAll("[data-np]").forEach(c => { c.disabled = !c.checked && pick.full();
+      c.onchange = () => { c.checked ? chosen.add(c.dataset.np) : chosen.delete(c.dataset.np); best(); }; });
+  };
+  const show = v => {
+    NAT_VIEW = v;
+    view.querySelectorAll("[data-natv]").forEach(b => b.classList.toggle("on", b.dataset.natv === v));
+    $("#nat-best").hidden = v === "all"; $("#nat-all").hidden = v !== "all";
+    if (v === "all") natSearch($("#nat-all"), pick);
+  };
+  view.querySelectorAll("[data-natv]").forEach(b => b.onclick = () => show(b.dataset.natv));
+  best(); if (NAT_VIEW === "all") show("all");
+  $("#nat-save").onclick = () => go("/api/natjob/squad", { ids: T.pool.filter(p => chosen.has(p.id)).map(p => p.id) });
+  const fill = ids => { chosen.clear(); ids.forEach(i => chosen.add(i)); best(); if (NAT_VIEW === "all") show("all"); };
+  $("#nat-ast").onclick = () => fill(T.assistant);
+  $("#nat-clr").onclick = () => fill([]);
   const tac = () => api("/api/natjob/tactic", { formation: $("#nat-form").value, style: $("#nat-style").value }).then(r => toast(r.msg));
   $("#nat-form").onchange = tac; $("#nat-style").onchange = tac;
 }
@@ -160,7 +203,7 @@ function unemployedView() {
     homeInbox($("#home-inbox"));
     if (n) {
       view.insertAdjacentHTML("afterbegin", `<div class="card" style="margin-bottom:16px"><h3>Your national team · next match</h3>
-        <div class="muted">${esc(n.comp_name)} · ${fmtDate(n.date)}</div>${fixtureRound(n)}
+        <div class="muted">${leagueLogo(n.comp)}${esc(n.comp_name)} · ${fmtDate(n.date)}</div>${fixtureRound(n)}
         <div class="un-nat-vs">${club(n.home)}<span class="muted">v</span>${club(n.away)}</div>
         <button class="primary" id="un-nat">${n.date === S.date ? "Go to the match ▸" : "Advance to the match ▸"}</button></div>`);
       $("#un-nat").onclick = () => goToMatch();

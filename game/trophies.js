@@ -2,6 +2,12 @@
 // Classic: bowl, handles, base, lid, trim, ribbons, width. Modern: frame, ball, base, accent, radius, width.
 // S silver, G gold, B bronze, C crystal, K black, E green, R red, N blue, W wood.
 const trophyBook = {
+  "BRA-RIO": ["Copa Rio", "copaRio", "S", "FERJ"],
+  "BRA-PAULISTA": ["Copa Paulista", "copaPaulista", "G", "FPF"],
+  "BRA-FGF": ["Copa FGF", "copaFgf", "S", "FGF"],
+  "BRA-SSE": ["Copa Sul-Sudeste", "sulSudeste", "S", "CBF"],
+  "X-INICIO": ["Torneio Início", "inicio", "B", "RJ"],
+  "OPG": ["Torneio Otávio Pinto Guimarães", "opg", "S", "OPG"],
   "X-SULMINAS": ["Copa Sul-Minas", "sulminas", "G", "SUL-MINAS"],
   "X-RIOSP": ["Torneio Rio-São Paulo", "riosp", "S", "RJ–SP"],
   "X-MERCOSUL": ["Copa Mercosul", "mercosul", "S", "MERCOSUL"],
@@ -47,6 +53,68 @@ const trophyBook = {
   "X-CITY-CAIRO": ["Cairo Cup", "classic", "S", "CAI", "bell", "loop", "wood", "player", "S", "K", 0.85],
   "X-CITY-RIYADH": ["Riyadh Cup", "classic", "G", "RUH", "vase", "high", "marble", "crown", "G", "E", 0.89],
   "X-CITY-DOHA": ["Doha Cup", "classic", "S", "DOH", "slab", "swan", "ebony", "", "S", "R", 0.93],
+  "X-CITY-MACAPÁ": ["Macapá Cup", "classic", "G", "MCP", "flute", "scroll", "steel", "", "S", "E", 0.89],
+  "X-CITY-RIO-BRANCO": ["Rio Branco Cup", "classic", "S", "RBR", "chalice", "high", "marble", "knob", "G", "G", 0.93],
+  "X-CITY-BOA-VISTA": ["Boa Vista Cup", "classic", "G", "BVB", "urn", "horn", "green", "ball", "S", "N", 0.97],
+  "X-CITY-PORTO-VELHO": ["Porto Velho Cup", "classic", "S", "PVH", "bowl", "square", "wood", "", "G", "E", 0.86],
+  "X-CITY-CÓRDOBA": ["Córdoba Cup", "classic", "G", "COR", "amphora", "curl", "blue", "player", "S", "N", 0.91],
+  "X-CITY-CALI": ["Cali Cup", "classic", "S", "CLO", "bell", "loop", "ebony", "crown", "G", "R", 0.89],
+  "X-CITY-ISTANBUL": ["Istanbul Cup", "classic", "G", "IST", "vase", "swan", "red", "", "S", "R", 0.93],
+  "X-CITY-BELGRADE": ["Belgrade Cup", "classic", "S", "BEG", "slab", "square", "marble", "knob", "G", "R", 0.97],
+  "X-CITY-BUDAPEST": ["Budapest Cup", "classic", "G", "BUD", "flute", "curl", "green", "ball", "S", "E", 0.86],
+  "X-CITY-GOTHENBURG": ["Gothenburg Cup", "classic", "S", "GOT", "chalice", "high", "wood", "", "G", "N", 0.91],
+  "X-CITY-DUBAI": ["Dubai Cup", "classic", "G", "DXB", "urn", "swan", "blue", "player", "S", "E", 0.89],
+  "X-CITY-AL-HASA": ["Al-Hasa Cup", "classic", "S", "HASA", "bowl", "ear", "ebony", "crown", "G", "E", 0.93],
+  "X-CITY-DAKAR": ["Dakar Cup", "classic", "G", "DKR", "amphora", "low", "red", "", "S", "G", 0.97],
+  "X-CITY-AUCKLAND": ["Auckland Cup", "classic", "S", "AKL", "bell", "scroll", "steel", "knob", "G", "K", 0.86],
+  "X-CITY-ABC-PAULISTA": ["ABC Paulista Cup", "classic", "G", "ABC", "vase", "high", "green", "ball", "S", "R", 0.91],
+  "X-CITY-MANCHESTER": ["Manchester Cup", "classic", "S", "MAN", "slab", "ear", "wood", "", "G", "N", 0.89],
+  "X-CITY-BIRMINGHAM": ["Birmingham Cup", "classic", "G", "BHM", "flute", "low", "blue", "player", "S", "N", 0.93],
+  "X-CITY-LIVERPOOL": ["Liverpool Cup", "classic", "S", "LIV", "chalice", "loop", "ebony", "crown", "G", "R", 0.97],
+  "X-CITY-PORTO": ["Porto Cup", "classic", "G", "OPO", "urn", "high", "red", "", "S", "N", 0.86],
+  "X-CITY-FUNCHAL": ["Funchal Cup", "classic", "S", "FNC", "bowl", "horn", "steel", "knob", "G", "E", 0.91],
+  "X-CITY-ATHENS": ["Athens Cup", "classic", "G", "ATH", "amphora", "square", "marble", "ball", "S", "N", 0.89],
+  "X-CITY-PARIS": ["Paris Cup", "classic", "S", "PAR", "bell", "curl", "wood", "", "G", "N", 0.93],
+  "X-CITY-BARCELONA": ["Barcelona Cup", "classic", "G", "BCN", "vase", "loop", "blue", "player", "S", "R", 0.97],
+  "X-CITY-STOCKHOLM": ["Stockholm Cup", "classic", "S", "STO", "slab", "ear", "ebony", "crown", "G", "G", 0.86],
+  "X-CITY-COPENHAGEN": ["Copenhagen Cup", "classic", "G", "CPH", "flute", "low", "red", "", "S", "R", 0.91],
+  "X-CITY-BUCHAREST": ["Bucharest Cup", "classic", "S", "BUC", "chalice", "curl", "steel", "knob", "G", "N", 0.89],
+  "X-CITY-ZAGREB": ["Zagreb Cup", "classic", "G", "ZAG", "urn", "loop", "marble", "ball", "S", "R", 0.93],
+  "X-CITY-TEL-AVIV": ["Tel Aviv Cup", "classic", "S", "TLV", "bowl", "swan", "green", "", "G", "N", 0.97],
+  "X-CITY-LA-PAZ": ["La Paz Cup", "classic", "G", "LPB", "amphora", "ear", "blue", "player", "S", "G", 0.86],
+  "X-CITY-MENDOZA": ["Mendoza Cup", "classic", "S", "MDZ", "bell", "low", "ebony", "crown", "G", "R", 0.91],
+  "X-CITY-CAMPO-GRANDE": ["Campo Grande Cup", "classic", "G", "CGR", "vase", "high", "green", "knob", "S", "E", 0.93],
+  "X-CITY-PALMAS": ["Palmas Cup", "classic", "S", "PMW", "flute", "ear", "blue", "ball", "G", "G", 0.97],
+  "X-CITY-REYKJAVÍK": ["Reykjavík Cup", "classic", "S", "RVK", "urn", "horn", "blue", "crown", "S", "N", 0.91],
+  "X-CITY-ANTANANARIVO": ["Antananarivo Cup", "classic", "G", "TNR", "bowl", "swan", "red", "", "G", "E", 0.89],
+  "X-CITY-BAIXADA-FLUMINENSE": ["Baixada Fluminense Cup", "classic", "G", "BXD", "slab", "low", "marble", "ball", "S", "G", 0.86],
+  "X-CITY-CAMPINAS": ["Campinas Cup", "classic", "S", "CPQ", "vase", "square", "steel", "player", "S", "E", 0.9],
+  "X-CITY-PIRACICABA": ["Piracicaba Cup", "classic", "G", "PIR", "slab", "curl", "blue", "", "G", "K", 0.94],
+  "X-CITY-SÃO-JOSÉ-DO-RIO-PRETO": ["São José do Rio Preto Cup", "classic", "S", "SJP", "flute", "loop", "wood", "crown", "G", "G", 0.97],
+  "X-CITY-ALTO-TIETÊ": ["Alto Tietê Cup", "classic", "G", "ALT", "chalice", "swan", "red", "knob", "S", "N", 0.86],
+  "X-CITY-CAXIAS-DO-SUL": ["Caxias do Sul Cup", "classic", "S", "CXJ", "urn", "ear", "ebony", "ball", "S", "R", 0.9],
+  "X-CITY-PELOTAS": ["Pelotas Cup", "classic", "G", "PET", "bowl", "low", "green", "player", "G", "E", 0.94],
+  "X-CITY-JOINVILLE": ["Joinville Cup", "classic", "S", "JOI", "vase", "low", "marble", "", "G", "R", 0.97],
+  "X-CITY-ARACAJU": ["Aracaju Cup", "classic", "G", "AJU", "slab", "scroll", "steel", "crown", "S", "N", 0.86],
+  "X-CITY-MACEIÓ": ["Maceió Cup", "classic", "S", "MCZ", "flute", "high", "blue", "knob", "S", "G", 0.9],
+  "X-CITY-JOÃO-PESSOA": ["João Pessoa Cup", "classic", "G", "JPA", "chalice", "horn", "wood", "ball", "G", "K", 0.94],
+  "X-CITY-CARIRI": ["Cariri Cup", "classic", "S", "CRI", "urn", "square", "red", "player", "G", "E", 0.97],
+  "X-CITY-GREATER-BUENOS-AIRES": ["Greater Buenos Aires Cup", "classic", "G", "GBA", "vase", "curl", "ebony", "", "S", "N", 0.86],
+  "X-CITY-MEDELLÍN": ["Medellín Cup", "classic", "S", "MDE", "slab", "loop", "green", "crown", "S", "G", 0.9],
+  "X-CITY-QUITO": ["Quito Cup", "classic", "G", "UIO", "flute", "swan", "marble", "knob", "G", "R", 0.94],
+  "X-CITY-NEWCASTLE": ["Newcastle Cup", "classic", "S", "NCL", "chalice", "ear", "steel", "ball", "G", "K", 0.97],
+  "X-CITY-SHEFFIELD": ["Sheffield Cup", "classic", "G", "SHF", "vase", "scroll", "blue", "player", "S", "R", 0.86],
+  "X-CITY-LEEDS": ["Leeds Cup", "classic", "S", "LBA", "slab", "high", "wood", "", "S", "G", 0.9],
+  "X-CITY-GLASGOW": ["Glasgow Cup", "classic", "G", "GLA", "flute", "horn", "red", "crown", "G", "N", 0.94],
+  "X-CITY-RUHR": ["Ruhr Cup", "classic", "S", "NRW", "bell", "ear", "ebony", "knob", "G", "K", 0.97],
+  "X-CITY-COLOGNE": ["Cologne Cup", "classic", "G", "CGN", "amphora", "horn", "green", "ball", "S", "R", 0.86],
+  "X-CITY-MILAN": ["Milan Cup", "classic", "S", "MIL", "bell", "square", "marble", "player", "S", "R", 0.9],
+  "X-CITY-ROME": ["Rome Cup", "classic", "G", "ROM", "vase", "high", "steel", "", "G", "E", 0.94],
+  "X-CITY-NAPLES": ["Naples Cup", "classic", "S", "NAP", "chalice", "low", "blue", "crown", "G", "N", 0.97],
+  "X-CITY-SANTA-MARIA-DA-FEIRA": ["Santa Maria da Feira Cup", "classic", "G", "SMF", "amphora", "swan", "wood", "knob", "S", "N", 0.86],
+  "X-CITY-RABAT": ["Rabat Cup", "classic", "S", "RBA", "slab", "curl", "red", "ball", "S", "G", 0.9],
+  "X-CITY-TOKYO": ["Tokyo Cup", "classic", "G", "TYO", "urn", "horn", "ebony", "player", "G", "E", 0.94],
+  "X-CITY-SEOUL": ["Seoul Cup", "classic", "S", "SEL", "bell", "scroll", "green", "", "G", "R", 0.97],
   "BRA-A": ["Campeonato Brasileiro Série A", "brasileiro", "S", "CBF"],
   "BRA-PR-1": ["Campeonato Paranaense", "modern", "G", "FPF", "beams", "none", "gold", "G", 16, 0.83],
   "BRA-MG-1": ["Campeonato Mineiro", "classic", "S", "FMF", "urn", "scroll", "wood", "", "S", "N", 0.93],
@@ -385,6 +453,45 @@ function trophySvg(kind, size=54, metal="gold", competition="") {
           +p("M31 36Q48 62 41 84Q55 62 42 39Z",hi,"none")+badge(75,"UEFA",6,"S")
           +ball(23,20,"G",false)+l("M31 17Q50 10 69 17M31 29Q50 38 69 29M43 4Q35 22 43 42M57 4Q65 22 57 42",shade,1.4)
           +word(28,"1 X 2",12,"#83531a",32);
+      case "copaRio":
+        return base("ebony","COPA RIO","S")+bar(90,36,6,"Sv")
+          +p("M28 91Q46 83 43 70H57Q54 83 72 91Z","S")+bar(71,21,4,"Sv")
+          +p("M13 12H87Q73 24 78 38C84 60 64 63 56 72H44C36 63 16 60 22 38Q27 24 13 12Z","S")
+          +repeat(11,i=>{const x=(i-5)/5;return l(`M${50+26*x} 34Q${59+29*x} 52 ${48+8*x} 68`,shade,2.3)
+            +l(`M${49+26*x} 34Q${57+29*x} 52 ${47+8*x} 68`,hi,1.4)})
+          +bar(29,55,4,"Sv")+bar(24,54,2,"S")+e(50,12,38,6,"Sv")+e(50,12,35,4,"K")+l("M14 12Q51 20 86 12",hi,1.6);
+      case "copaPaulista":
+        return base("ebony","PAULISTA","G")+p("M24 96L32 84Q46 78 38 66L25 9Q50 3 75 9L62 66Q54 78 68 84L76 96Z","G")
+          +pair(p("M25 12L39 69L33 49Z",shade)+tube("M26 29Q23 58 43 74","G",3))
+          +e(50,9,25,4,"Gv")+l("M28 18Q50 24 72 18M33 49Q50 54 67 49",shade,1.3)
+          +badge(30,"FPF",7,"G")+bar(74,29,4,"Gv")+bar(84,39,3,"Gv")+word(93,"COPA PAULISTA",4,"#653810",38);
+      case "copaFgf":
+        return base("marble","FGF","G")+bar(91,40,5,"Gv")
+          +p("M26 10H74L65 84Q66 91 71 92H29Q34 91 35 84Z","S")
+          +pair(p("M25 10L34 88L39 89L30 10Z","G"))
+          +e(50,10,25,5,"Gv")+e(50,9,23,3,"K")+bar(15,49,5,"Gv")
+          +p("M39 34L50 31L61 34L60 49L50 57L40 49Z","G")
+          +ball(43,6,"S")+word(66,"COPA FGF",4.3,"#645022",26)+bar(82,32,3,"Gv");
+      case "sulSudeste":
+        return base("ebony","CBF","S")+bar(84,45,12,"K")+bar(83,44,2,"Sv")
+          +p("M26 5Q50 11 74 9L69 56Q66 70 56 83H44Q33 68 31 56Z","S")
+          +p("M27 5L34 14L42 73L32 54Z","N")+p("M70 12L66 53L57 75L63 13Z",shade)
+          +p("M50 18Q52 34 65 35Q52 37 50 53Q48 37 35 35Q48 33 50 18Z","G","#623c15",.8)
+          +p("M50 27L55 35L50 42L45 35Z","S")+l("M33 56L65 55M35 60L63 59M37 64L61 63M39 68L59 67",hi,1.4)
+          +word(92,"SUL-SUDESTE",4,"#fff2d0",34);
+      case "inicio":
+        return bar(106,59,7,"W")+bar(103,54,4,"B")+p("M35 103L38 47H62L65 103Z","W")
+          +bar(46,28,4,"B")+bar(61,22,31,"B")+bar(63,19,27,"Sv")+word(72,"TORNEIO",3.2,"#543118",16)
+          +word(78,"INÍCIO",4.2,"#543118",16)+star(50,84,3,"B")
+          +bar(43,25,4,"W")+ball(38,5,"B")+disk(52,9,4.6,"Br")
+          +p("M48 14L54 13L58 17L64 24L62 26L55 21L56 27L53 32L56 43H51L48 31L43 36L40 33L46 25L46 19L40 24L36 22L44 15Z","B");
+      case "opg":
+        return base("wood","OPG","G")+bar(88,35,8,"W")+bar(85,36,4,"Sv")
+          +p("M32 85Q47 78 45 70H55Q53 78 68 85Z","S")+bar(70,18,5,"Sv")
+          +p("M23 12H77Q57 24 70 36C82 49 62 64 55 71H45C38 64 18 49 30 36Q43 24 23 12Z","S")
+          +e(50,12,27,5,"Sv")+e(50,11,24,3,"K")+bar(30,36,3,"Sv")+bar(34,42,2,"Gv")
+          +repeat(9,i=>l(`M${34+i*4} 38Q${27+i*5.7} 50 ${45+i*1.25} 68`,i%2?hi:shade,1.45))
+          +bar(66,19,3,"Sv")+bar(90,27,3,"G");
       case "sulminas":
         return base("ebony","SUL-MINAS","G")+bar(85,40,11,"K")+bar(82,36,4,"Gv")
           +p("M29 33H71L60 83H40Z","G")+pair(tube("M27 29L40 81","G",3))

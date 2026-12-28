@@ -38,8 +38,10 @@ BADGES = DATA / "badges"
 CLUB, NATION = "LEG:", "LEGN:"
 FACE = "legend:"                       # face_id prefix: a file in data/legends/faces
 OLD_NATIONS = {"West Germany": "Germany"}
+LOOKS_VERSION = 1                      # 1: Mean Machine and Divino FC (data/legends/kits.json)
 KIND_NAMES = {"fictional": "Fictional clubs", "club": "Legendary club sides", "nation": "Legendary national teams"}
-BADGE_FILES = {"afc-richmond": "richmond.png", "tabajara-fc": "tabajara.png"}
+BADGE_FILES = {"afc-richmond": "richmond.png", "tabajara-fc": "tabajara.png",
+               "mean-machine": "mean-machine.png", "divino-fc": "divino.png"}
 
 
 @dataclass
@@ -139,6 +141,25 @@ def nation_meta(name: str):
     base = nation_name(s)
     code, conf, _iso, shirt, shorts, _al = N.NATIONS[base]
     return code + s.head.get("year", "")[-2:], conf, (shirt, shorts)
+
+
+def refresh_looks(g) -> int:
+    """Older saves: the fictional clubs whose real badge, colours and kits were found after the career began get them
+    (once per save; a kit the user has edited stays). Returns how many clubs changed."""
+    if getattr(g, "legend_looks", 0) >= LOOKS_VERSION:
+        return 0
+    n = 0
+    for s in catalogue():
+        c = g.w.clubs.get(s.club_id) if s.kind == "fictional" else None
+        look = kits.own().get(s.club_id)
+        if c is None or not look:
+            continue
+        if s.key in BADGE_FILES and not c.badge and (BADGES / BADGE_FILES[s.key]).exists():
+            c.badge = str(BADGES / BADGE_FILES[s.key])
+        kits.renew(c, look["colors"])
+        n += 1
+    g.legend_looks = LOOKS_VERSION
+    return n
 
 
 # ------------------------------------------------------------------------------------------------ queries
@@ -330,8 +351,9 @@ def _reputation(w, c):
     c.money = round(ratings.wage_from_rating(c.reputation) * 30, -3)
 
 
-def inject(w, keys, user: Optional[str] = None) -> list:
-    """Create the chosen sides in world w (before the Game is made) and place them. Returns the new club ids."""
+def inject(w, keys, user: Optional[str] = None, stay=()) -> list:
+    """Create the chosen sides in world w (before the Game is made) and place them. Returns the new club ids.
+    stay: clubs that do not go down to make room (fm/leagueswap.py)."""
     made = []
     for key in dict.fromkeys(keys or []):
         s = side(key)
@@ -348,7 +370,7 @@ def inject(w, keys, user: Optional[str] = None) -> list:
             c.player_ids.append(p.id)
         _reputation(w, c)
         made.append(c.id)
-    protect = set(made) | ({user} if user else set())
+    protect = set(made) | set(stay) | ({user} if user else set())
     for cid in sorted(made, key=lambda x: -w.clubs[x].reputation):
         s = side(w.clubs[cid].legend)
         for comp in _targets(w, s):

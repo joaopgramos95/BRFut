@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BRFut</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
-<link rel="stylesheet" href="/style.css?v=12f1aa39cf6a">
+<link rel="stylesheet" href="/style.css?v=541e5ea8c65d">
 <link rel="stylesheet" href="/matchday.css?v=09bb5fc51696">
 <link rel="stylesheet" href="/mobile.css?v=0378581af6bb">
 <link rel="preload" href="/lescano.png" as="image" media="(aspect-ratio > 1/1)">
 <link rel="preload" href="/lescano-mobile.png" as="image" media="(max-aspect-ratio: 1/1)">
 <link rel="stylesheet" href="/title.css?v=22e936e54941">
-<link rel="stylesheet" href="/match2d/match2d.css?v=6813c84edf66">
+<link rel="stylesheet" href="/match2d/match2d.css?v=f03ce62242f2">
 <link rel="stylesheet" href="/night.css?v=a0fccadc9b25" media="screen">
 <link rel="stylesheet" href="/plus.css?v=5a76d2e8919c">
+<link rel="stylesheet" href="/leagues.css?v=b5e9c0dfdc41">
 <link rel="stylesheet" href="/finish.css?v=584b5e2aebbe">
+<link rel="stylesheet" href="/map.css?v=a2720312cd19">
 <style>
   #kickoff { position:fixed; inset:0; z-index:10000; width:100%; margin:0; height:100%; overflow:hidden; background:#001416 url(/night.jpg) center top / 100% 100% no-repeat; color:white; font-family:"Avenir Next",system-ui,sans-serif }
   #kickoff canvas,#kickoff #hud { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
@@ -397,56 +399,59 @@ window.brfutSplash={
 <div id="overlay" hidden><div class="spinner"></div><div id="overlay-text" role="status">Simulating…</div></div>
 <script src="/icons.js?v=4ccb6a14cde7"></script>
 <script src="/prompt.js"></script>
-<script src="/i18n.js?v=8f9cfbaea2d7"></script>
-<script src="/lang/pt.js?v=f4c51043e5e3"></script>
-<script src="/lang/es.js?v=fae8e55e2ffb"></script>
+<script src="/i18n.js?v=7ed6127c5def"></script>
+<script src="/lang/pt.js?v=77aacaa80c78"></script>
+<script src="/lang/es.js?v=78392f8a6146"></script>
 <script src="/lang/en.js?v=e6e90f15fe96"></script>
-<script src="/lang/women.js?v=8383d2e3124d"></script>
+<script src="/lang/women.js?v=b895945980a5"></script>
 <script src="/kicks.js?v=f215b9c17a85"></script>
 <script>I18N.start();</script>
 <script src="/progress.js?v=e2775222acf5"></script>
 <script src="/voice.js?v=7c69c7695304"></script>
-<script src="/browser.js?v=b3f04be0bdc5"></script>
-<script src="/kit.js?v=45bca56ba5b7"></script>
+<script src="/browser.js?v=a6501c6e9481"></script>
+<script src="/kit.js?v=5265e9ba42b5"></script>
 <script src="/match2d/movement.js?v=27611005ea69"></script>
-<script src="/match2d/draw.js?v=456c3fbbca24"></script>
+<script src="/match2d/draw.js?v=314dd06a3ab4"></script>
 <script src="/match2d/words.js?v=1af38cbcd580"></script>
-<script src="/match2d/live2d.js?v=130732a0efaa"></script>
-<script src="/live.js?v=49791e70555f"></script>
-<script src="/career.js?v=967886604728"></script>
-<script src="/trophies.js?v=cae4d6c350ba"></script>
-<script src="/world.js?v=6531e735e116"></script>
+<script src="/match2d/live2d.js?v=5006e92fa38f"></script>
+<script src="/league-logos.js?v=875c8c3a4fb3"></script>
+<script src="/leagues.js?v=1a1fe3d61a36"></script>
+<script src="/live.js?v=204dc3c66874"></script>
+<script src="/career.js?v=9175e15cb51e"></script>
+<script src="/trophies.js?v=9bef6010b321"></script>
+<script src="/world.js?v=d5f291ee80f1"></script>
 <script src="/academy.js?v=dc0629ae8f69"></script>
 <script src="/scouting.js?v=47001da21ab3"></script>
-<script src="/u20.js?v=975e75589327"></script>
+<script src="/u20.js?v=9b23a44e8160"></script>
 <script src="/referees.js?v=76b9bc38e6b1"></script>
 <script src="/rivalries.js?v=4535b448a0fb"></script>
-<script src="/challenges.js?v=b01902fc215b"></script>
+<script src="/challenges.js?v=a3519ad2299e"></script>
 <script src="/music-web.js?v=f424d9dc2d5a"></script>
 <script src="/sounds.js?v=3c41ab1d5877"></script>
-<script src="/home.js?v=eb056a56b72f"></script>
+<script src="/map.js?v=56fc8ae1a8a5"></script>
+<script src="/home.js?v=7b8b968d97f5"></script>
 <script src="/creator.js?v=338f136b1aaa"></script>
-<script src="/playersearch.js?v=c068159fff5c"></script>
-<script src="/clubs.js?v=920977c25d5b"></script>
-<script src="/transfers.js?v=e5c23ff0116c"></script>
-<script src="/prematch.js?v=9dc482c012cc"></script>
+<script src="/playersearch.js?v=5ba8dbc1d33a"></script>
+<script src="/clubs.js?v=9cf2571066b6"></script>
+<script src="/transfers.js?v=64890110099a"></script>
+<script src="/prematch.js?v=203273259aa3"></script>
 <script src="/stadium.js?v=1ee4c7d3a357"></script>
 <script src="/sponsors.js?v=6cde9934b917"></script>
 <script src="/display.js?v=5707db405572"></script>
-<script src="/calendar.js?v=c94234b9cbca"></script>
+<script src="/calendar.js?v=48412f4cf20a"></script>
 <script src="/messages.js?v=da2fa59f3167"></script>
 <script src="/history.js?v=5eac83b216de"></script>
-<script src="/prize-art.js?v=7073f357f10a"></script>
+<script src="/prize-art.js?v=8509c6086f68"></script>
 <script src="/awards.js?v=bcd17b8b4f69"></script>
 <script src="/careers.js?v=7a571f2a88e0"></script>
 <script src="/numbers.js?v=5aa21c9180c0"></script>
-<script src="/celebrate.js?v=ddb04365822f"></script>
+<script src="/celebrate.js?v=5c2f44c92b52"></script>
 <script src="/board.js?v=d4106fc29c4a"></script>
 <script src="/dressing.js?v=3a5642870834"></script>
 <script src="/camp.js?v=09337b9de0df"></script>
 <script src="/deals.js?v=9538ce8d9258"></script>
-<script src="/money.js?v=2eb43af4f167"></script>
+<script src="/money.js?v=ef629808c37a"></script>
 <script src="/world2.js?v=fa4dcf346f3d"></script>
-<script src="/app.js?v=4b8b06704d4e"></script>
+<script src="/app.js?v=ab5f2c827ddd"></script>
 </body>
 </html>
