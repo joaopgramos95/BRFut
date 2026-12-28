@@ -1,0 +1,5 @@
+#usage {margin:10px auto 14px;padding:12px 16px;border:1px solid #92f7d536;border-radius:12px;background:#052726ec;color:#cbe5df;font-size:13px;line-height:1.45}
+#usage strong {color:#effff8;margin-right:8px}
+#usage p {margin:4px 0 10px}
+#usage button {min-height:42px;margin:2px 4px;padding:6px 14px;background:#103d39;color:#edfffa;border:1px solid #72bdab66;font-weight:600}
+#usage:empty {display:none}

@@ -36,6 +36,8 @@
     throw Error('Missing installer links')
   el('#downloads button').click()
   await until(()=>!el('#downloads'))
+  if (localStorage.getItem('brfut.stats.v1.id')) throw Error('Identifier before consent')
+  el('#usage [data-answer=yes]').click()
   el('#h-new').click()
   el('#ng-name').value='Test Manager'
   el('#ng-next').click()
@@ -53,6 +55,9 @@
   el('#cb-yes').click()
   console.log("Starting career")
   await until(()=>el('.dashboard') && el('#overlay').hidden)
+  await until(()=>localStorage.getItem('brfut.stats.v1.id'))
+  await until(()=>!Object.keys(localStorage).some(k=>k.startsWith('brfut.stats.v1.pending.')))
+  console.log('Consent and desktop transport passed with a local test sink')
   const catalogue = await api('/api/challenges')
   const players = Object.values((await api('/api/numbers')).taken)
   const history = await api('/api/player/career?id='+encodeURIComponent(players[0].id))

@@ -28,11 +28,13 @@ async function home() {
         <div><div class="muted small">Career in progress${cur.manager ? ` · ${esc(cur.manager)}` : ""}</div><b>${esc(cur.club || "Without a club")}</b> · ${fmtDate(cur.date)}</div>
         <div class="spacer"></div><button id="h-save">Save</button><button class="primary" id="h-cont">Continue ▸</button></div><div id="h-msg" class="muted small"></div></div>` : ""}
     ${d.deviceNote ? `<p class="device-note">${esc(d.deviceNote)}</p>` : ""}
+    <div id="usage" data-raw></div>
     <div class="htiles">${tile("h-new", "plus", "New game", "Pick a club by country and league, or search")}
       ${tile("h-chal", "cup", "Challenges", "A career with one goal, easy, medium or hard")}
       ${tile("h-load", "folder", "Load game", `${d.saves.length} saved career${d.saves.length === 1 ? "" : "s"}`)}
       ${tile("h-edit", "edit", "Club editor", "Clubs, kits, squads and ratings; create your own clubs and players")}
       ${tile("h-music", "note", "Music", MUSIC.service ? "Connected" : "FIFA classics while you play")}</div></div>`;
+  window.brfutStats?.panel();
   if (!cur && d.resume) {
     const last = d.resume;
     const box = document.createElement("div");
@@ -66,7 +68,7 @@ I18N.add("Download BRFut", {pt:"Baixar BRFut", es:"Descargar BRFut"});
 I18N.add("Other Linux distributions", {pt:"Outras distribuições Linux", es:"Otras distribuciones Linux"});
 
 function showDownloads() {
-  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.7/BRFut-1.0.7-";
+  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.8/BRFut-1.0.8-";
   const link = (name, file) => `<a href="${base}${file}" target="_blank" rel="noopener noreferrer">
     <span>${name}</span><b data-raw>${file.split(".").pop().toUpperCase()} ↓</b></a>`;
   const box = document.createElement("dialog");

@@ -42,8 +42,18 @@ else {
   app.whenReady().then(()=>{
     session.defaultSession.setPermissionRequestHandler((_wc,_permission,cb)=>cb(false))
     const root = path.join(__dirname,'game')
-    protocol.handle('brfut',req=>{
+    protocol.handle('brfut',async req=>{
       const url=new URL(req.url)
+      if(url.host==='game' && url.pathname==='/_stats' && req.method==='POST'){
+        const payload=await req.text()
+        if(payload.length>2048)return new Response(null,{status:413})
+        // Same-origin interface for the renderer. Never forward cookies or other request headers.
+        if(test)return new Response(null,{status:204})
+        const response=await net.fetch('https://brfut-ae9b5ffcb669.maia-elo-analysis.workers.dev/_stats',{
+          method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',
+          redirect:'error',body:payload,signal:AbortSignal.timeout(10000)})
+        return new Response(null,{status:response.status})
+      }
       const name=url.pathname==='/'?'index.html':url.pathname.slice(1)
       if(url.host!=='game'||!/^[-A-Za-z0-9_./]+$/.test(name)||name.includes('..')||name.startsWith('/'))
         return new Response('Not found',{status:404})

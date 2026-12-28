@@ -1,4 +1,4 @@
-BRFut 1.0.7 adds Copa Rio, Copa Paulista, Copa FGF, Copa Sul-Sudeste, Torneio OPG and the optional Torneio Início, with new trophies and competition logos. Includes the club map, updated loan negotiations and tighter finances for smaller clubs. New competitions enter existing careers at the next season setup.
+BRFut 1.0.8 adds optional gameplay analytics for web and desktop. Sharing is off by default and can be changed on the main menu. The game still works offline. [What gets shared](https://github.com/joaopgramos95/BRFut/blob/main/analytics/README.md)
 
 [Match recording credits](https://github.com/joaopgramos95/BRFut/blob/main/game/sounds/CREDITS.txt)
 

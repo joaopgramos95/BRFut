@@ -105,6 +105,7 @@ async function api(path,body=null){
  if(showWait)timer=setTimeout(()=>{if(overlay.hidden){own=true;overlay.hidden=false;document.querySelector('#overlay-text').textContent=path==='/api/save'?'Saving on this device…':'Preparing the squads…'}},200)
  try{
   const d=await sendRequest(path,body)
+  window.brfutStats?.event(path,body,d)
   if(path==='/api/load'||path==='/api/save')dirty=false
   else if(body&&path.startsWith('/api/')&&!path.startsWith('/api/editor/'))dirty=true
   if(typeof d?.face==="string"&&d.face.startsWith('/portrait/'))d.face=await portrait(d.face)
