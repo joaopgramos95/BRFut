@@ -4,6 +4,10 @@ neutral silhouette for players without one.
 A player's Sofascore id is Player.face_id, set when the world is built from the ledger's ss_id, or from
 data/faces/ss_ids.json (club_key -> {player name: Sofascore id}) for players whose ids were collected later.
 Saves made before faces existed lack the field: face_file() then looks the player up by club and name.
+
+Players Sofascore has no photo of, and the legendary ones, are in data/faces/more (scripts/faces_install.py): index.json
+maps "<first club's key>#<player's name>" to a picture. It is read when a picture is asked for, so careers already
+under way have them too, and nothing is stored in a save.
 """
 from __future__ import annotations
 
@@ -30,6 +34,7 @@ SILHOUETTE = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150">
 _files: dict[str, Path] | None = None
 _extra: dict | None = None
 _women: dict | None = None
+_more: dict | None = None
 
 
 def _index() -> dict[str, Path]:
@@ -75,8 +80,26 @@ def ss_id_for(row: dict) -> str:
     return row.get("ss_id") or str(extra_ids().get(row.get("club_key", ""), {}).get(row.get("player", ""), ""))
 
 
+def more_file(p) -> Path | None:
+    """His photo from data/faces/more: the club in his id is the one he began the game at, wherever he plays now."""
+    global _more
+    if _more is None:
+        f = DATA / "faces" / "more" / "index.json"
+        try:
+            _more = json.loads(f.read_text()) if f.exists() else {}
+        except ValueError:
+            _more = {}
+    v = _more.get(f"{p.id.rsplit('#', 1)[0]}#{p.name}")
+    f = DATA / "faces" / "more" / v["file"] if v else None
+    return f if f and f.exists() else None
+
+
 def face_file(p) -> Path | None:
     """The player's photo, or None (use SILHOUETTE)."""
+    return _first_choice(p) or more_file(p)
+
+
+def _first_choice(p) -> Path | None:
     sid = getattr(p, "face_id", "") or ""
     if sid.startswith("legend:"):                  # fm/legends.py: a picture in data/legends/faces
         from .legends import face_file as legend_face

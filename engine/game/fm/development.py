@@ -17,21 +17,27 @@ so that a regular starter in average form gains about what EA FC gives: +5 at 17
   playing    0.35 + 0.65 * share, share = minutes in the month / 300 (a starter's month)
   form       1 + 1.5 * (average match rating in the month - 6.4) * share, kept within 0.6..1.6 (6.4 is the median)
   level      1 up to an overall of 78, falling to next to nothing at 93: world class is rare (top_factor)
+             (both 1.5 points lower for each point the world's best stand above their starting level, fm/levels.py)
   training   the club's intensity (light 0.6, normal 1, hard 1.45)
 The points are shared over the attributes by the club's training focus (fm/training.py), so the focus still decides
 what grows. Past the personal decline age (fm/attributes.finish) the yearly decline of fm/training is applied a
 twelfth at a time; good form softens it by up to a quarter.
 
 Dynamic potential (season end, players up to 30): from the season's minutes and average match rating,
-  played (>= 8 matches and 1000 minutes): change = 10 * (average - his club's average) + 2.5 * min(1, minutes/2500) - 3
-             - 1.5 * how far the world stands above its starting level (fm/levels.py), within -4..+5, rises also times
-             the level factor above (a regular in his team's average form about keeps his potential)
+  played (>= 8 matches and 1000 minutes): change = 10 * (average - what is usual in his club for his position)
+             + 2.5 * min(1, minutes/2500) - 1.5, within -3..+5. What is usual: the club's average, and how far the players
+             of his position stand from their clubs' averages in the whole world this season (a match rating counts
+             goals and assists, not clean sheets or saves: a defender's is lower for the same football). A regular in
+             usual form keeps his potential or gains a little.
+             Rises only: times the level factor above, and divided by 1 + how far the world stands above its starting
+             level (fm/levels.py), which keeps the world from drifting upwards without taking anything from anybody
   young (up to 21) who hardly played (< 300 minutes): -1
 times an age weight (1 up to 21, 0.8 to 24, 0.6 to 27, 0.3 to 30) plus a little noise; never below the overall.
 """
 from __future__ import annotations
 
 import random
+import re
 
 from .model import ATTRIBUTES, RATING_WEIGHTS
 
@@ -40,8 +46,9 @@ MEDIAN_RATING = 6.4
 MONTH_MINUTES = 300.0
 BENCH_SHARE = 0.35
 OVER = 0.1                       # growth past the potential, for a regular in good form
-DRIFT = 3.0                      # taken off a regular's change of potential: without it everybody's rises every year
+DRIFT = 1.5                      # taken off a regular's change of potential, so that usual form in half a season is no rise
 TOP_FROM, TOP_TO = 78.0, 93.0
+HOLD = 1.5                       # by how many points the level factor comes earlier for each point the world stands too high
 
 
 def top_factor(r: float) -> float:
@@ -112,6 +119,7 @@ def monthly(g):
     """The 1st of each month: growth and decline of every player with a club."""
     from . import training
     rng = random.Random(f"dev|{g.date}")
+    held = HOLD * getattr(g, "level_excess", 0.0)          # the world's best stand above their starting level: the top grows slower
     for c in g.w.clubs.values():
         plan = getattr(c, "training", None) or {}
         fname = plan.get("focus", "balanced")
@@ -139,7 +147,7 @@ def monthly(g):
             over = OVER * min(1.0, (form - 1.0) / 0.3) if form > 1.0 and share >= 0.5 else 0.0
             room_f = min(1.0, room / 3.0 + over)
             if rate > 0 and room_f > 0:
-                pts = rate / 12.0 * room_f * (BENCH_SHARE + (1 - BENCH_SHARE) * share) * form * mult * top_factor(p.rating)
+                pts = rate / 12.0 * room_f * (BENCH_SHARE + (1 - BENCH_SHARE) * share) * form * mult * top_factor(p.rating + held)
                 pts *= rng.uniform(0.7, 1.3)
                 if p.injured_days and p.injured_days > 20:      # a long injury stops the clock
                     pts *= 0.3
@@ -158,9 +166,9 @@ def monthly(g):
                 p.potential = min(p.potential, max(p.rating, p.potential - (before - p.rating)))
 
 
-def potential_change(p, rng: random.Random, team_avg: float = MEDIAN_RATING, excess: float = 0.0) -> float:
-    """Form against the team (his average match rating less his club's) and playing time itself; the young who
-    hardly played lose a little."""
+def potential_change(p, rng: random.Random, usual: float = MEDIAN_RATING, excess: float = 0.0) -> float:
+    """Form against the usual (his average match rating less what his club and position usually get) and playing time
+    itself; the young who hardly played lose a little."""
     s = p.season_stats
     age = p.age if p.age is not None else 26
     if age > 30 or getattr(p, "frozen", False):
@@ -168,10 +176,10 @@ def potential_change(p, rng: random.Random, team_avg: float = MEDIAN_RATING, exc
     weight = 1.0 if age <= 21 else 0.8 if age <= 24 else 0.6 if age <= 27 else 0.3
     apps, mins = s.get("apps", 0), s.get("minutes", 0)
     if apps >= 8 and mins >= 1000:
-        d = 10.0 * (s.get("rating_sum", 0.0) / apps - team_avg) + 2.5 * min(1.0, mins / 2500.0)
-        d = max(-4.0, min(5.0, d - DRIFT - 1.5 * excess))
+        d = 10.0 * (s.get("rating_sum", 0.0) / apps - usual) + 2.5 * min(1.0, mins / 2500.0)
+        d = max(-3.0, min(5.0, d - DRIFT))
         if d > 0:
-            d *= top_factor(p.potential)
+            d *= top_factor(p.potential) / (1.0 + excess)
     elif age <= 21 and mins < 300:
         d = -1.0
     else:
@@ -191,17 +199,30 @@ def team_averages(g) -> dict:
     return {c: v[0] / v[1] for c, v in acc.items() if v[1] >= 5}
 
 
+def position_offsets(g, teams: dict) -> dict:
+    """Position -> how far its regulars' average match ratings stand from their clubs' averages, in the whole world."""
+    acc = {}
+    for p in g.w.players.values():
+        s = p.season_stats
+        if p.club_id in teams and not p.retired and s.get("apps", 0) >= 8 and s.get("minutes", 0) >= 1000:
+            t = acc.setdefault(p.position, [0.0, 0])
+            t[0] += s["rating_sum"] / s["apps"] - teams[p.club_id]
+            t[1] += 1
+    return {k: v[0] / v[1] for k, v in acc.items() if v[1] >= 30}
+
+
 def season_end(g) -> list[str]:
     """Dynamic potential, before the season's statistics are cleared. Returns news for the user's players."""
     rng = random.Random(f"pot|{g.year}")
     news = []
     teams = team_averages(g)
+    places = position_offsets(g, teams)
     from . import levels
     above = g.level_excess = levels.excess(g)
     for p in g.w.players.values():
         if p.retired or not p.club_id:
             continue
-        d = potential_change(p, rng, teams.get(p.club_id, MEDIAN_RATING), above)
+        d = potential_change(p, rng, teams.get(p.club_id, MEDIAN_RATING) + places.get(p.position, 0.0), above)
         if not d:
             continue
         old = p.potential
@@ -217,3 +238,86 @@ def season_end(g) -> list[str]:
     for p in g.w.players.values():
         p.dev_mark = None
     return news
+
+
+# ------------------------------------------------------------------------------------------------ one career repaired
+REPAIRED = ("/equipe/brasilia/3158",)     # the careers (by the user's club) whose owner asked for it
+REPAIR_AGE = 24                           # the seasons a player was this old or younger
+_VERDICT = re.compile(r"(.+?)'s potential (?:rises|falls) from (\d+) to (\d+) \(")
+
+
+def _verdicts(g) -> dict:
+    """(year, player's name) -> how much that season end moved his potential, from the news and the inbox."""
+    out = {}
+    for x in g.news:
+        d, _, text = x.partition(": ")
+        m = _VERDICT.match(text)
+        if m and d[:4].isdigit():
+            out[(int(d[:4]), m[1])] = int(m[3]) - int(m[2])
+    for x in getattr(g, "messages", None) or ():
+        if x.get("subject") == "Potential: the season's verdict":
+            for part in re.split(r"(?<=\))\. ", x["text"]):
+                m = _VERDICT.match(part)
+                if m:
+                    out.setdefault((int(x["date"][:4]), m[1]), int(m[3]) - int(m[2]))
+    return out
+
+
+def _past_seasons(g) -> dict:
+    """year -> [(player, club, matches, minutes, sum of match ratings)], from the players' careers (fm/careers.py)."""
+    from .careers import APPS, CLUB, MINUTES, RATING, YEAR
+    out = {}
+    for p in g.w.players.values():
+        years = {}
+        for r in p.seasons or ():
+            if r[YEAR] < g.year and r[APPS]:
+                t = years.setdefault(r[YEAR], [None, 0, 0, 0.0])
+                t[0] = r[CLUB]
+                t[1] += r[APPS]
+                t[2] += r[MINUTES]
+                t[3] += r[RATING]
+        for y, t in years.items():
+            out.setdefault(y, []).append((p, *t))
+    return out
+
+
+def repair(g) -> list:
+    """Once per save: the young players of the user's club get back what the old rule took from them season after
+    season. Until the end of 2026 it punished nearly every young regular (the brake on the world's level was taken off
+    his potential, and a defender was measured against forwards). Each past season is judged again by the rule above,
+    and the difference with what that season end did is given back; nobody loses anything. Returns what changed."""
+    from types import SimpleNamespace
+    if getattr(g, "potential_repaired", False) or g.user not in REPAIRED:
+        return []
+    g.potential_repaired = True
+    told, excess, back = _verdicts(g), getattr(g, "level_excess", 0.0), {}
+    middle = SimpleNamespace(uniform=lambda a, b: 0.0)           # no luck in it
+    mine = {p.id for p in g.w.players.values() if not p.retired and p.age is not None
+            and (p.club_id == g.user or (p.loan or {}).get("from") == g.user)}
+    for y, rows in _past_seasons(g).items():
+        regular = [(p, c, n, m, t / n) for p, c, n, m, t in rows if n >= 8 and t]
+        clubs = {}
+        for _, c, _, _, a in regular:
+            clubs.setdefault(c, []).append(a)
+        clubs = {c: sum(v) / len(v) for c, v in clubs.items() if len(v) >= 5}
+        places = {}
+        for p, c, _, m, a in regular:
+            if c in clubs and m >= 1000:
+                places.setdefault(p.position, []).append(a - clubs[c])
+        for p, c, n, m, a in regular:
+            age = (p.age or 0) - (g.year - y)
+            if p.id not in mine or c != g.user or m < 1000 or age > REPAIR_AGE:
+                continue
+            v = places.get(p.position, ())
+            usual = clubs.get(c, MEDIAN_RATING) + (sum(v) / len(v) if len(v) >= 30 else 0.0)
+            then = SimpleNamespace(age=age, potential=p.potential, season_stats={"apps": n, "minutes": m, "rating_sum": a * n})
+            d = potential_change(then, middle, usual, excess) - told.get((y, p.name), 0)
+            if d > 0:
+                back[p.id] = back.get(p.id, 0.0) + d
+    out = []
+    for pid, d in back.items():
+        p = g.w.players[pid]
+        old = p.potential
+        p.potential = round(max(p.rating, min(99.0, old + d)), 1)
+        out.append((p, old, p.potential))
+    return out

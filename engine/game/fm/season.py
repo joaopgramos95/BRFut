@@ -12,7 +12,7 @@ from typing import Optional
 
 from . import academy, commercial, scouting, confidence, exposure, finance, intl, jobs, matchmodel, stadium, structure, training, transfers
 from . import cupgoals, development, economy, energy, morale, sharpness, spacing
-from . import cups, gcpause, messages, natjob, prizes, reserves, u20
+from . import cups, gcpause, messages, natjob, prizes, renewals, reserves, u20
 try:                                       # the living history (fm/history.py, another session's module)
     from . import history
 except ImportError:
@@ -27,7 +27,7 @@ FIRST_YEAR = 2027
 DEFAULT_FAMILIARITY = 0.8      # AI clubs, and any club with its long-standing style
 
 
-ARCHIVE_EVENTS = ("goal", "yellow", "red", "injury", "pens", "nogoal")
+ARCHIVE_EVENTS = ("goal", "yellow", "blue", "red", "injury", "pens", "nogoal")
 
 
 def base_id(key: str) -> str:
@@ -87,6 +87,7 @@ class Game:
         self.levels_v = 1                             # the players at their starting level (fm/levels.py)
         self.br_rescaled = True                        # the world was built with fm/rescale.py
         self.deals_boosted = True                      # and deals are priced with the small-club boost
+        self.spots_version = commercial.SPOTS_VERSION  # AI clubs sell the spots they want from the start
         from . import statefix
         self.state_fix_version = statefix.VERSION      # state divisions already corrected in world.load
         intl.ensure(self)
@@ -132,15 +133,21 @@ class Game:
             exposure.open_season(self)
         yield "Renewing sponsorships"
         # commercial deals: every club starts with its real kit maker and sponsors; AI clubs fill the other free
-        # slots; the user gets offers for the free slots
+        # slots; the user gets offers for the free slots. Partners whose deal just ended may want another one
+        # (fm/renewals.py)
         if first:
             for c in self.w.clubs.values():
                 commercial.real_deals(self.market, c, self.year, self.division_factor(c.id), self.rng, self.uid)
         self.offer_asks = 0
+        again = {} if first else renewals.decide(self)
         for c in self.w.clubs.values():
             if c.id != self.user:
-                commercial.ai_fill(self.market, c, self.year, self.division_factor(c.id), self.rng, self.uid)
+                back, gone = again.get(c.id, ({}, ()))
+                commercial.ai_fill(self.market, c, self.year, self.division_factor(c.id), self.rng, self.uid,
+                                   finance.wage_bill(self, c.id), back=back, gone=gone)
         self.refresh_offers()
+        if self.user and not first:
+            renewals.tell(self)
         yield "Setting budgets and building youth leagues"
         finance.season_start(self)
         from . import startmode
@@ -151,14 +158,18 @@ class Game:
         if getattr(self, "u20", None) is not None:
             u20.build(self)                # the U20 competitions mirror the season just drawn
         self.news.append(f"Season {self.year} begins.")
+        from . import entries
+        entries.announce(self)              # the optional cups the club is in, for the manager to choose
 
     def build_comps(self):
         """Draw this season's club competitions and give them dates (outside the international breaks). Once
         Europe plays August-May (fm/eurosplit.py), its competitions are drawn on 1 July instead, and those under way
         carry over New Year."""
+        from . import entries
         from . import eurosplit
         from . import extras
         from . import leaguemodes
+        entries.reset(self)                     # who plays the optional cups is decided anew each season (fm/entries.py)
         extras.open_season(self)                # a Confederations Cup in June: the clubs' dates keep off it
         carry = {cid: c for cid, c in getattr(self, "comps", {}).items() if eurosplit.carried(c)}
         split = eurosplit.active(self)
@@ -187,9 +198,10 @@ class Game:
             cups.assign(self, comp, intl.club_exclude(self, cid, "cup", intl.comp_conf(self, cid, comp)))
             self.comps[cid] = comp
         self.comps.update(carry)
-        from . import regional
-        regional.build(self)
         extras.season_start(self)               # the optional tournaments the manager chose (fm/extras.py)
+        from . import regional
+        regional.build(self)                    # after them: no club with an international competition plays a regional cup
+        entries.settle(self)                    # the clubs with too crowded a season stay out, or send another side
         self.add_barrages()
         spacing.resolve(self, news=False)
 
@@ -332,7 +344,8 @@ class Game:
                 self.offer_asks = getattr(self, "offer_asks", 0) + 1
             c = self.w.clubs[self.user]
             self.offers = commercial.offers_for(self.market, c, self.year, self.division_factor(c.id), self.rng,
-                                                asks=getattr(self, "offer_asks", 0), extras=True)
+                                                asks=getattr(self, "offer_asks", 0), extras=True, gone=renewals.busy(self))
+            renewals.with_renewals(self, self.offers)
             self.offers_sector = None
 
     def search_offers(self, sector: str):
@@ -345,8 +358,9 @@ class Game:
         asks = rec["n"].get(sector, 0)
         rec["n"][sector] = asks + 1
         fresh = commercial.sector_offers(self.market, c, sector, self.year, self.division_factor(c.id), self.rng,
-                                         asks=asks)
+                                         asks=asks, gone=renewals.busy(self))
         self.offers = {**({"kit": self.offers["kit"]} if "kit" in self.offers else {}), **fresh}
+        renewals.with_renewals(self, self.offers)
         self.offers_sector = sector
 
     def ranking(self, cid: str) -> list[str]:
@@ -556,6 +570,8 @@ class Game:
         intl.daily(self)                   # national teams' matches, call-ups, the Intercontinental Cup draw
         from . import extras
         extras.daily(self)                 # the State Champions Trophy's draw in April (fm/extras.py)
+        from . import regional
+        regional.final(self)               # the Copa Verde, when its two finalists are known (fm/regional.py)
         rec = {c.id: training.recovery_mult(c.training) for c in self.w.clubs.values()}   # light/hard, Recovery focus
         from . import staff
         if self.user in rec:
@@ -689,7 +705,7 @@ class Game:
             crowd = matchmodel.crowd_factor(att / cap if cap else 0.5)
         from . import freestyle
         m = Match(f.home, f.away, lh, la, self.rng, neutral=neutral, auto_subs=subs, crowd=crowd,
-                  freestyle=freestyle.for_match(self, comp, f))
+                  freestyle=freestyle.rules_for(self, comp, f))
         from . import referees
         m.set_referee(referees.appoint(self, comp, f))           # his strictness: fouls and cards (fm/referees.py)
         if f.comp == "X-INICIO":
@@ -741,7 +757,7 @@ class Game:
                 p = self.w.players.get(pid)
                 if p is None:                   # a junior in the second team (extras.after_match)
                     continue
-                energy.spend(p, mins, 0.6)
+                energy.spend(p, mins * res.pace, 0.6)
                 sharpness.gain(p, mins, 0.7)
             for pid, days in res.injuries.items():
                 if pid in self.w.players:
@@ -752,11 +768,13 @@ class Game:
             return
         stage = comp.stage_for(f)
         ko_level = isinstance(stage, KnockoutStage) and f.decisive and stage.needs_pens(f)
-        group_draw = getattr(stage, "shootouts", False) and f.home_goals == f.away_goals
+        from . import matchrules
+        group_draw = (getattr(stage, "shootouts", False) or matchrules.decides(m.rules, stage)) and f.home_goals == f.away_goals
         if ko_level or group_draw:
             f.pens = m.pens_result or m.shootout()
             f.stats["kicks"] = m.kicks
             f.events.append((120, "", "pens", f"{f.pens[0]}-{f.pens[1]}", ""))
+        matchrules.points(m.rules, stage, f)
         self._apply(res, f.comp or getattr(comp, "id", ""))
         from . import careers
         careers.on_match(self, comp, f, res)        # the players' careers (fm/careers.py)
@@ -966,7 +984,7 @@ class Game:
             st["apps"] += 1
             st["minutes"] += mins
             st["rating_sum"] += res.ratings[pid]
-            energy.spend(p, mins)
+            energy.spend(p, mins * res.pace)
             sharpness.gain(p, mins)
         for pid in res.scorers:
             if pid in P:
@@ -1054,6 +1072,7 @@ class Game:
                              "user_position": {cid: r.index(self.user) + 1 for cid, r in rankings.items()
                                                if self.user in r}})
         yield "Recording player and club histories"
+        sizes = renewals.sizes(self)        # (before the season's results change them)
         exposure.close_season(self, champions)
         from . import fans
         fans.season_end(self)               # fan bases grow or (slowly) shrink with five seasons' results
@@ -1095,6 +1114,7 @@ class Game:
         morale.season_end(self, own_champions, relegated, promoted)
         relegated = relegated | euro_moves["relegated"]          # (for the sponsors and kit makers below)
         promoted = promoted | euro_moves["promoted"]
+        renewals.record(self, rankings, champions, relegated, promoted, sizes)      # how well each club did for its size
         jobs.season_end(self, champions)
         if self.user:
             confidence.check(self, season_end_=True)
@@ -1224,6 +1244,8 @@ class Game:
         renewal.migrate(g)
         economy.migrate(g)
         commercial.migrate_logo_swaps(g)    # sponsors without a logo -> stand-ins that have one
+        commercial.migrate_real_names(g)    # invented sponsors of the AI clubs -> real companies
+        commercial.migrate_spots(g)         # AI clubs with fewer sponsors, front-and-back deals, the lower back
         from . import eurosplit
         eurosplit.ensure(g)                 # Europe plays August-May from next year (older saves)
         confidence.refresh_unstarted(g)
@@ -1236,8 +1258,11 @@ class Game:
             levels.migrate(g)                     # ratings the old growth rules had inflated (once per save)
             cups.add_midseason(g)                 # the Spanish cups, for a season drawn before they existed
             messages.sync_offers(g)               # offers waiting in the transfer inbox reach the inbox
-            from . import extras, extraspacing
+            from . import extras, extraspacing, regional
             extras.migrate_confed(g)              # club football stops for the Confederations Cup (older saves)
+            if regional.redraw(g):                # the regional cups, for a season drawn before they existed
+                extraspacing.space(g, news=False)
+                cupgoals.sync(g)
             extraspacing.ensure(g)                # the optional tournaments away from the other matches (older saves)
             spacing.after_day(g)
             cupgoals.daily(g)
@@ -1250,6 +1275,8 @@ class Game:
             dedupe.retire(g, LEDGER)               # one real person at two clubs (once per save)
         from . import careers
         careers.ensure(g)                          # the players' careers, rebuilt once for older saves
+        if not getattr(g, "live", None):
+            development.repair(g)                  # young players the old rule on potential punished (one career, once)
         from . import awards
         awards.ensure(g)                           # the individual prizes of the past seasons (once per save)
         from . import numbers

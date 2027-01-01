@@ -1,4 +1,4 @@
-"""Challenges: careers built around one goal, chosen on the main menu by difficulty (easy, medium, hard).
+"""Challenges: careers built around one goal, chosen on the main menu by difficulty (easy, medium, hard, super hard).
 
 A challenge career is an ordinary career with g.challenge set: which challenge, the club (and the rival, for the
 derby one), what has been counted so far. The game calls the hooks below; each returns at once when the career has no
@@ -32,7 +32,7 @@ from datetime import date, timedelta
 
 from . import challenge_data as D, rebuilds as R
 
-LEVELS = ("easy", "medium", "hard")
+LEVELS = ("easy", "medium", "hard", "superhard")
 MAIN_CONTINENTAL = {"CHAMPIONS": "UEFA", "LIBERTADORES": "CONMEBOL", "CONCACAF": "CONCACAF", "AFC": "AFC", "CAF": "CAF"}
 ALL_CONTINENTAL = ("CHAMPIONS", "EUROPA", "CONFERENCE", "LIBERTADORES", "SUDAMERICANA", "CONCACAF", "AFC", "CAF")
 CONT_NAME = {"UEFA": "Champions League", "CONMEBOL": "Copa Libertadores", "CONCACAF": "CONCACAF Champions Cup",
@@ -51,6 +51,11 @@ CITY_CUPS = {"city-cups-5": 5, "city-cups-10": 10, "city-cups-15": 15, "city-cup
 CITY_RULES = ["Start with any club that plays a city cup, and move from city to city: each city counts once.",
               "The city cups are always on in this career. Win them with the first team, the second team or the U20 side. "
               "No time limit."]
+
+STATE_TITLES = {"states-5": 5, "states-10": 10, "states-15": 15, "states-27": 27, "states-first-27": 27}     # different states to win
+STATE_RULES = ["Start with any Brazilian club in a state championship, and move from state to state: each state counts once.",
+               "The title of any division of a state counts. No time limit."]
+STATE_ONE = "The Federal District counts as a state. There is one state championship a year for you to win: pack for a long career."
 
 # id, level, title, trophy, one line, the rules; limit: seasons allowed; free: the manager may change clubs
 _ROWS = [
@@ -73,14 +78,16 @@ _ROWS = [
     ("statement", "easy", "Statement Win", "The Statement",
      "Win a derby rated 7.0 or higher by three goals or more.",
      ["Any official match against a rival whose derby is rated 7.0 or higher on the day.", "No time limit."], None, False),
-    ("passport", "easy", "Passport Stamped", "The First Passport",
+    ("passport", "medium", "Passport Stamped", "The First Passport",
      "Take a club from the bottom half of a first division into continental football within three seasons.",
      ["Clubs: the weaker half of every first division.",
       "Play in any continental cup from your second year on (a place won before you arrived does not count)."], 3, False),
     ("city-cups-5", "easy", "Local Nuisance", "The Worn-Out Doorbell",
      "Win 5 different city cups, with as many clubs as you like.", CITY_RULES, None, True),
+    ("states-5", "easy", "Fridge Magnet Collector", "The Fridge Magnet",
+     "Win the state championship in 5 different states of Brazil.", STATE_RULES, None, True),
 
-    ("derby-king", "medium", "Ruler of the Derby", "Derby King",
+    ("derby-king", "hard", "Ruler of the Derby", "Derby King",
      "Stay unbeaten against your great rival for five seasons.",
      ["Pick a club with a derby rated 7.0 or higher, and the rival.",
       "Go five seasons in a row without losing to them. A season with no derby neither counts nor breaks the run.",
@@ -124,8 +131,10 @@ _ROWS = [
       "Two promotions in a row. A season without one starts the count again. No time limit."], None, False),
     ("city-cups-10", "medium", "Ten Keys, No Home", "The Impossible Keyring",
      "Win 10 different city cups, with as many clubs as you like.", CITY_RULES, None, True),
+    ("states-10", "medium", "Always at the Bus Station", "The Last Seat by the Toilet",
+     "Win the state championship in 10 different states of Brazil.", STATE_RULES, None, True),
 
-    ("city-mayor", "hard", "City Mayor", "The Key to the City",
+    ("city-mayor", "superhard", "City Mayor", "The Key to the City",
      "For five seasons, be better than every rival of your own city at everything.",
      ["Pick a club from a city with at least two clubs in the game.",
       "In each of five consecutive seasons: no defeat against any of them, and a better league result than all of them "
@@ -146,7 +155,7 @@ _ROWS = [
      "Win the league, the national cup and the continent in the same season.",
      ["The first division, the country's main cup (league cups and super cups do not count) and the continent's main "
       "cup, all in one season with one club.", "No time limit."], None, False),
-    ("five-continents", "hard", "Five Continents", "The Five Rings of the World",
+    ("five-continents", "superhard", "Five Continents", "The Five Rings of the World",
      "Win the main club cup of all five continents.",
      ["Champions League, Libertadores, CONCACAF Champions Cup, AFC Champions League and CAF Champions League.",
       "In any order, with as many clubs as you need. No time limit."], None, True),
@@ -164,7 +173,7 @@ _ROWS = [
      "Win the national cup from outside the first division.",
      ["Clubs of a second division or lower, in countries whose main cup is open to them.",
       "You must still be outside the first division on the day of the final. No time limit."], None, False),
-    ("kids", "hard", "You Win Things with Kids", "The Golden Cradle",
+    ("kids", "medium", "You Win Things with Kids", "The Golden Cradle",
      "Win a first division with a side whose average age is 23 or less.",
      ["The average is weighted by the minutes each player plays in that season's league matches.",
       "Any first-division club. No time limit."], None, False),
@@ -174,14 +183,29 @@ _ROWS = [
       "Win the FIFA World Cup in charge of the team. No time limit."], None, True),
     ("city-cups-15", "hard", "Fifteen Cities and One Suitcase", "The Suitcase Without a Handle",
      "Win 15 different city cups, with as many clubs as you like.", CITY_RULES, None, True),
-    ("city-cups-20", "hard", "Wanted in Twenty Town Halls", "The Wanted Poster",
+    ("city-cups-20", "superhard", "Wanted in Twenty Town Halls", "The Wanted Poster",
      "Win 20 different city cups, with as many clubs as you like.", CITY_RULES, None, True),
+    ("oiapoque-chui", "hard", "Do Oiapoque ao Chuí", "The Folded Road Map",
+     "Win all four regional cups of Brazil: Norte, Nordeste, Centro-Oeste and Sul-Sudeste.",
+     ["From one end of the country to the other: the Copa Norte, the Copa do Nordeste, the Copa Centro-Oeste and the Copa "
+      "Sul-Sudeste, in any order.",
+      "Start with any Brazilian club, and change clubs to change region.",
+      "A club with an international competition that year does not play in them. No time limit."], None, True),
+    ("states-15", "hard", "More States Than a Lorry Driver", "The Lorry Bumper",
+     "Win the state championship in 15 different states of Brazil.", STATE_RULES, None, True),
+    ("states-27", "hard", "Every Star on the Flag", "The Flag with No Star Missing",
+     "Win the state championship in all 27 states of Brazil, in any division.", STATE_RULES + [STATE_ONE], None, True),
+    ("states-first-27", "superhard", "The Whole Republic", "The Presidential Sash",
+     "Win the first division of the state championship in all 27 states of Brazil, in the same career.",
+     ["Start with any Brazilian club in a state championship, and move from state to state: each state counts once.",
+      "First divisions only: the title of a lower division does not count. No time limit.", STATE_ONE], None, True),
 ]
 CATALOGUE = [dict(id=i, level=lv, title=t, trophy=tr, blurb=b, rules=r, limit=lim, free=fr)
              for i, lv, t, tr, b, r, lim, fr in _ROWS]
 CATALOGUE += [dict(id=i, level=lv, title=t, trophy=tr, blurb=b, rules=r, limit=lim, free=fr, rebuild=True,
                    levels=R.levels(i)) for i, lv, t, tr, b, r, lim, fr in R.ROWS]
 MODES = {"out-of-red": "rags", "relegated-giant": "rags"}      # the career's start mode (fm/startmode.py); else realism
+CATALOGUE.sort(key=lambda c: LEVELS.index(c["level"]))       # (in the order written, within a level)
 BY_ID = {c["id"]: c for c in CATALOGUE}
 
 
@@ -307,6 +331,13 @@ def _pick(W, key: str, c: str):
         from . import extras
         got = extras.city_cup_of(me)
         return (f"{got[0]} Cup, {got[1]} clubs", []) if got else None
+    if key in STATE_TITLES or key == "oiapoque-chui":
+        from . import regional
+        s = W.state.get(c)
+        if me.country != "Brazil" or not s:
+            return None
+        return (w.comps[s].name if key in STATE_TITLES else
+                next((regional.NAMES[k] for k, ufs in regional.STATES.items() if s.split("-")[1] in ufs), ""), [])
     if key == "out-of-red":
         return (place, []) if t and t <= 3 else None
     if key == "not-a-penny":
@@ -544,6 +575,9 @@ def on_title(g, st, key: str, name: str, comp, winner: str):
     if cid in CITY_CUPS and winner == g.user and getattr(comp, "city", None):
         _city_cup(g, st, key, name, comp)
         return
+    if winner == g.user and (cid in STATE_TITLES or cid == "oiapoque-chui"):
+        _around_brazil(g, st, key, name, comp)
+        return
     if winner != g.user or not _official(key, name, comp):
         return
     if not BY_ID[cid]["free"] and winner != club:
@@ -614,6 +648,52 @@ def _city_cup(g, st, key, name, comp):
     text = f"{me} have won the {name}: {n} down, {of - n} to go." if n > had else \
         f"{me} have won the {name} again. Each city counts once: time to pack."
     messages.note(g, "history", text, subject=f"City cups: {n} of {of}", news=False, sender="The challenge")
+
+
+def _states(st) -> list:
+    """The states whose championship has been won, in order, each once."""
+    return list(dict.fromkeys(t["state"] for t in st["won"] if t.get("state")))
+
+
+def _regions(st) -> list:
+    """The regional cups won, in order, each once."""
+    return list(dict.fromkeys(t["key"] for t in st["won"] if t.get("region")))
+
+
+def _around_brazil(g, st, key, name, comp):
+    """A title in one of the challenges that go around Brazil: the regional cups, or the state championships."""
+    from . import messages, regional
+    cid, me = st["id"], g.w.clubs[g.user].name
+    row = {"date": g.date.isoformat(), "year": g.year, "key": key, "name": name, "club": me,
+           "country": "Brazil", "league": False, "conf": None, "cup": False}
+    if cid == "oiapoque-chui":
+        if key not in regional.STATES:
+            return
+        had = _regions(st)
+        st["won"].append(dict(row, region=True))
+        n, of = len(_regions(st)), len(regional.STATES)
+        _count(st, n)
+        if n >= of:
+            _win(g, st, f"{me} have won the {name}: that makes all four regional cups.")
+            return
+        left = ", ".join(regional.NAMES[k] for k in regional.STATES if k not in _regions(st))
+        text = f"{me} have won the {name}. Still to win: {left}." if n > len(had) else \
+            f"{me} have won the {name} again. Each region counts once. Still to win: {left}."
+        messages.note(g, "history", text, subject=f"Regional cups: {n} of {of}", news=False, sender="The challenge")
+        return
+    p = key.split("-")
+    if comp.kind != "state" or "#" in key or len(p) != 3 or p[0] != "BRA" or (cid == "states-first-27" and p[2] != "1"):
+        return
+    had, of = len(_states(st)), STATE_TITLES[cid]
+    st["won"].append(dict(row, state=p[1]))
+    n = len(_states(st))
+    _count(st, n)
+    if n >= of:
+        _win(g, st, f"{me} have won the {name}: champions in {of} different states.")
+        return
+    text = f"{me} have won the {name}: {n} down, {of - n} to go." if n > had else \
+        f"{me} have won the {name} again. Each state counts once: time to move on."
+    messages.note(g, "history", text, subject=f"States: {n} of {of}", news=False, sender="The challenge")
 
 
 def _untouched(g, st, comp, name):
@@ -813,6 +893,15 @@ def _progress(g, st) -> dict:
         got = _city_cups(st)
         out.update(value=len(got), of=CITY_CUPS[cid],
                    text=f"{len(got)} of {CITY_CUPS[cid]} cities: " + ", ".join(got) if got else "No city cup yet")
+    elif cid in STATE_TITLES:
+        got = sorted(_states(st))
+        out.update(value=len(got), of=STATE_TITLES[cid],
+                   text=f"{len(got)} of {STATE_TITLES[cid]} states: " + ", ".join(got) if got else "No state championship yet")
+    elif cid == "oiapoque-chui":
+        from . import regional
+        got = _regions(st)
+        left = [regional.NAMES[k] for k in regional.STATES if k not in got]
+        out.update(value=len(got), of=len(regional.STATES), text="Still to win: " + ", ".join(left) if left else "All four won")
     elif cid == "four-flags":
         got = sorted({t["country"] for t in st["won"] if t["league"]})
         out.update(value=min(4, len(got)), of=4, text="Won in: " + ", ".join(got) if got else "No national title yet")

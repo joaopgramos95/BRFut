@@ -20,6 +20,10 @@ VAR_SECOND = {"BRA-B", "ITA-2", "ESP-2", "GER-2", "FRA-2", "TUR-2"}
 def has_var(g, comp, f=None) -> bool:
     if comp is None or not getattr(comp, "id", ""):
         return False
+    from . import freestyle
+    rules = freestyle.rules_for(g, comp, f) if f is not None else freestyle.career_rules(g)
+    if rules and rules["calls"] in ("var", "none"):        # the rules of Experimental mode say so (fm/matchrules.py)
+        return rules["calls"] == "var"
     cid = str(comp.id)
     if cid in structure.CONTINENTAL or cid in VAR_SECOND:
         return True

@@ -16,6 +16,7 @@ BRL, USD = 1 / 6.0, 1 / 1.16
 ROUNDS = {
     "BRA-CUP": {k: v * BRL for k, v in {512: 0.4e6, 256: 0.83e6, 128: 0.95e6, 64: 1.07e6, 32: 2e6, 16: 3e6, 8: 4e6,
                                         4: 9e6, 2: 34e6, 1: 44e6}.items()},
+    "BRA-VERDE": {2: 0.25e6 * BRL, 1: 0.15e6 * BRL},          # R$ 400,000 for the champion, 250,000 for the runner-up
     "LIBERTADORES": {k: v * USD for k, v in {"group": 3e6, "win": 0.34e6, 16: 1.25e6, 8: 1.7e6, 4: 2.3e6, 2: 7e6,
                                              1: 18e6}.items()},
     "SUDAMERICANA": {k: v * USD for k, v in {"group": 0.9e6, "win": 0.125e6, 32: 0.5e6, 16: 0.6e6, 8: 0.7e6, 4: 0.8e6,

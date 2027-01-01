@@ -25,6 +25,7 @@ async function viewCalendar(msg) {
   view.innerHTML = `<div class="card advance-card">${card}${until}
     <label class="chk small"><input type="checkbox" id="cal-home" ${homeAfterAdvance() ? "checked" : ""}> show Home after advancing</label>
     ${msg ? `<p class="muted small">${esc(msg)}</p>` : ""}</div>
+    <div id="cal-cups"></div>
     <div class="card" style="margin-top:16px"><div class="row cal-controls">
       <div class="subtabs"><button id="cal-agenda" aria-pressed="${!CAL_MONTH}">Agenda</button><button id="cal-month" aria-pressed="${!!CAL_MONTH}">Month view</button></div>
       <div id="cal-month-nav"></div></div>
@@ -35,6 +36,7 @@ async function viewCalendar(msg) {
       <div class="cal-body">${day.events.map(match).join("")}
         ${day.notes.map(n => `<div class="cal-note"><span class="cal-i">${icon[n.kind] || ic("dot")}</span> ${esc(n.text)}</div>`).join("")}
         ${!day.events.length && !day.notes.length ? '<div class="muted">Training / rest</div>' : ""}</div></div>`).join("")}</div></div>`;
+  cupEntries($("#cal-cups"));
   $("#cal-agenda").onclick = () => { CAL_MONTH = null; viewCalendar(); };
   $("#cal-month").onclick = () => { CAL_MONTH = CAL_MONTH || +d.date.slice(5,7); viewCalendar(); };
   if (CAL_MONTH) drawCalendarMonth(d, match);

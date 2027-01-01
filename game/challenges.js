@@ -1,16 +1,16 @@
 // Challenges (fm/challenges.py): the main menu's list by difficulty, starting one, the trophies won, and in a
 // challenge career the Challenge tab and its card on Home.
 
-const CH_LEVELS = { easy: "Easy", medium: "Medium", hard: "Hard" };
-// The trophies, in trophies.js's own language: bronze for the easy ones, silver for medium, gold for hard.
+const CH_LEVELS = { easy: "Easy", medium: "Medium", hard: "Hard", superhard: "Super hard" };
+// The trophies, in trophies.js's own language: bronze for the easy ones, silver for medium, gold for hard, crystal for super hard.
 Object.assign(trophyBook, {
   "CHALLENGE-first-silver": ["The First Silver", "classic", "B", "1", "chalice", "loop", "wood", "", "S", "", 0.9],
   "CHALLENGE-giant": ["The Giant's Alarm Clock", "classic", "B", "ZZZ", "bell", "high", "ebony", "ball", "G", "", 1.05],
   "CHALLENGE-safe-hands": ["The Safe Gloves", "modern", "B", "SAFE", "cradle", "S", "wood", "B", 16, 1],
   "CHALLENGE-fortress": ["The Fortress Gate", "modern", "B", "20", "pillars", "B", "marble", "S", 13, 1.05],
   "CHALLENGE-statement": ["The Statement", "classic", "B", "3–0", "flute", "horn", "ebony", "", "G", "R", 1],
-  "CHALLENGE-passport": ["The First Passport", "modern", "B", "VISA", "fork", "planet", "steel", "B", 17, 0.95],
-  "CHALLENGE-derby-king": ["Derby King", "classic", "S", "7.0", "urn", "swan", "ebony", "crown", "G", "R", 0.95],
+  "CHALLENGE-passport": ["The First Passport", "modern", "S", "VISA", "fork", "planet", "steel", "B", 17, 0.95],
+  "CHALLENGE-derby-king": ["Derby King", "classic", "G", "7.0", "urn", "swan", "ebony", "crown", "G", "R", 0.95],
   "CHALLENGE-breaking-spell": ["The Broken Spell", "modern", "S", "1ST", "flame", "C", "marble", "C", 16, 1],
   "CHALLENGE-emperors": ["The Emperor's Globe", "modern", "S", "WORLD", "sweep", "planet", "blue", "G", 21, 1],
   "CHALLENGE-first-star": ["The First Star", "classic", "S", "★", "vase", "ear", "wood", "spire", "G", "N", 0.95],
@@ -20,41 +20,47 @@ Object.assign(trophyBook, {
   "CHALLENGE-not-a-penny": ["The Empty Wallet", "modern", "S", "FREE", "vessel", "none", "steel", "S", 14, 1],
   "CHALLENGE-profit": ["The Golden Ledger", "classic", "S", "+€", "bowl", "low", "green", "ball", "G", "E", 1],
   "CHALLENGE-double-up": ["The Staircase", "modern", "S", "2", "beams", "S", "wood", "G", 14, 0.95],
-  "CHALLENGE-city-mayor": ["The Key to the City", "classic", "G", "CITY", "amphora", "swan", "marble", "crown", "S", "N", 1],
+  "CHALLENGE-city-mayor": ["The Key to the City", "classic", "C", "CITY", "amphora", "swan", "marble", "crown", "S", "N", 1],
   "CHALLENGE-zero-to-hero": ["The Hero's Ladder", "modern", "G", "0–1", "twist", "G", "wood", "S", 17, 1],
   "CHALLENGE-untouchable": ["The Unbroken Crown", "classic", "G", "0", "chalice", "high", "ebony", "crown", "G", "", 0.95],
   "CHALLENGE-treble": ["The Triple Crown", "modern", "G", "3", "lyre", "G", "marble", "S", 16, 1],
-  "CHALLENGE-five-continents": ["The Five Rings of the World", "modern", "G", "5", "column", "planet", "blue", "E", 20, 0.95],
+  "CHALLENGE-five-continents": ["The Five Rings of the World", "modern", "C", "5", "column", "planet", "blue", "G", 20, 0.95],
   "CHALLENGE-four-flags": ["The Four Flags", "modern", "G", "4", "fan", "G", "ebony", "R", 15, 1],
   "CHALLENGE-homegrown": ["The Family Tree", "modern", "G", "HOME", "fork", "G", "green", "E", 17, 1],
   "CHALLENGE-long-shot": ["The Long Shot", "classic", "G", "500", "flute", "square", "wood", "player", "S", "", 1],
   "CHALLENGE-cup-dreams": ["The Cup of Dreams", "classic", "G", "CUP", "bowl", "scroll", "blue", "", "C", "N", 1.05],
-  "CHALLENGE-kids": ["The Golden Cradle", "modern", "G", "U23", "cradle", "G", "wood", "C", 14, 1],
+  "CHALLENGE-kids": ["The Golden Cradle", "modern", "S", "U23", "cradle", "G", "wood", "C", 14, 1],
   "CHALLENGE-anthem": ["The Anthem", "classic", "G", "WC", "urn", "ear", "green", "player", "G", "G", 1],
   "CHALLENGE-city-cups-5": ["The Worn-Out Doorbell", "classic", "B", "DING", "bell", "low", "wood", "knob", "S", "R", 0.95],
   "CHALLENGE-city-cups-10": ["The Impossible Keyring", "classic", "S", "10", "slab", "loop", "steel", "crown", "G", "N", 1],
   "CHALLENGE-city-cups-15": ["The Suitcase Without a Handle", "modern", "G", "15 KG", "vessel", "S", "wood", "R", 18, 1],
-  "CHALLENGE-city-cups-20": ["The Wanted Poster", "modern", "G", "WANTED", "column", "G", "ebony", "R", 18, 1],
+  "CHALLENGE-city-cups-20": ["The Wanted Poster", "modern", "C", "WANTED", "column", "G", "ebony", "R", 18, 1],
+  "CHALLENGE-oiapoque-chui": ["The Folded Road Map", "modern", "G", "N–S", "sweep", "map", "green", "S", 17, 1],
+  "CHALLENGE-states-5": ["The Fridge Magnet", "classic", "B", "5 UF", "bowl", "ear", "steel", "", "S", "N", 0.95],
+  "CHALLENGE-states-10": ["The Last Seat by the Toilet", "classic", "S", "10 UF", "slab", "high", "blue", "", "G", "", 1],
+  "CHALLENGE-states-15": ["The Lorry Bumper", "modern", "G", "15 UF", "beams", "S", "wood", "R", 15, 1],
+  "CHALLENGE-states-27": ["The Flag with No Star Missing", "classic", "G", "27 ★", "urn", "scroll", "blue", "spire", "S", "E", 1],
+  "CHALLENGE-states-first-27": ["The Presidential Sash", "classic", "C", "27", "amphora", "swan", "green", "crown", "G", "E", 1],
   // the rebuilds (fm/rebuilds.py)
-  "CHALLENGE-back-to-back-20": ["The Twin Cups of Patience", "classic", "B", "×2", "urn", "high", "marble", "ball", "G", "E", 1],
-  "CHALLENGE-long-climb": ["The Ice Axe", "modern", "B", "↑", "spire", "S", "marble", "N", 12, 0.9],
-  "CHALLENGE-realistic": ["The Balance Sheet", "modern", "B", "50/50", "fork", "S", "wood", "E", 15, 0.95],
-  "CHALLENGE-back-to-back-10": ["The Twin Cups", "classic", "S", "×2", "urn", "swan", "blue", "ball", "G", "N", 1],
-  "CHALLENGE-low-20": ["The Basement Key", "modern", "S", "–1", "column", "S", "wood", "G", 15, 0.95],
+  "CHALLENGE-back-to-back-20": ["The Twin Cups of Patience", "classic", "S", "×2", "urn", "high", "marble", "ball", "G", "E", 1],
+  "CHALLENGE-long-climb": ["The Ice Axe", "modern", "S", "↑", "spire", "S", "marble", "N", 12, 0.9],
+  "CHALLENGE-realistic": ["The Balance Sheet", "modern", "S", "50/50", "fork", "S", "wood", "E", 15, 0.95],
+  "CHALLENGE-back-to-back-10": ["The Twin Cups", "classic", "G", "×2", "urn", "swan", "blue", "ball", "G", "N", 1],
+  "CHALLENGE-low-20": ["The Basement Key", "modern", "G", "–1", "column", "S", "wood", "G", 15, 0.95],
   "CHALLENGE-fallen-giant": ["The Dusted Crown", "classic", "S", "OLD", "slab", "scroll", "wood", "crown", "G", "", 1],
   "CHALLENGE-little-brother": ["The Big Brother's Chair", "classic", "S", "No 2", "vase", "low", "red", "player", "G", "R", 0.95],
   "CHALLENGE-one-per-nation": ["The Stamped Atlas", "modern", "S", "1×1", "sweep", "map", "blue", "G", 18, 0.95],
   "CHALLENGE-a-to-z": ["The Dictionary", "classic", "S", "A–Z", "bowl", "square", "ebony", "", "G", "N", 1],
   "CHALLENGE-compatriots": ["The Homeland Cup", "classic", "S", "HOME", "chalice", "ear", "green", "spire", "G", "E", 1],
   "CHALLENGE-old-guard": ["The Grandfather Clock", "modern", "S", "30+", "pillars", "G", "wood", "W", 13, 1],
-  "CHALLENGE-back-to-back-5": ["The Twin Cups of Haste", "classic", "G", "×2", "urn", "horn", "red", "ball", "S", "R", 1],
-  "CHALLENGE-low-10": ["The Golden Lift", "modern", "G", "–1", "beams", "G", "steel", "S", 14, 0.95],
-  "CHALLENGE-speed-rebuild": ["The Stopwatch", "modern", "G", "3", "vessel", "S", "steel", "R", 17, 1],
-  "CHALLENGE-relegated-giant": ["The Phoenix", "modern", "G", "RISE", "flame", "G", "ebony", "R", 16, 1.05],
+  "CHALLENGE-back-to-back-5": ["The Twin Cups of Haste", "classic", "C", "×2", "urn", "horn", "red", "ball", "S", "R", 1],
+  "CHALLENGE-low-10": ["The Golden Lift", "modern", "C", "–1", "beams", "G", "steel", "S", 14, 0.95],
+  "CHALLENGE-speed-rebuild": ["The Stopwatch", "modern", "C", "3", "vessel", "S", "steel", "R", 17, 1],
+  "CHALLENGE-relegated-giant": ["The Phoenix", "modern", "C", "RISE", "flame", "G", "ebony", "R", 16, 1.05],
   "CHALLENGE-sell-the-star": ["The Price Tag", "classic", "G", "SOLD", "flute", "curl", "red", "spire", "S", "", 1]
 });
 // A challenge whose difficulty follows the club gives a trophy of that level's metal.
-const CH_METAL = { easy: "B", medium: "S", hard: "G" };
+const CH_METAL = { easy: "B", medium: "S", hard: "G", superhard: "C" };
 const chTrophy = (id, size, level) => {
   const base = trophyBook["CHALLENGE-" + id], key = `CHALLENGE-${id}@${level}`;
   if (!base || !CH_METAL[level] || base[2] === CH_METAL[level]) return trophySvg("cup", size, "gold", "CHALLENGE-" + id);
@@ -78,7 +84,7 @@ const chShelf = won => `<div class="ch-shelf">${won.map(t => `<figure title="${e
 
 let CH_LEVEL = "all";
 // "Easy to hard, by club": the challenges whose difficulty follows the club
-const chSpan = c => c.levels && c.levels.length > 1 ? `${CH_LEVELS[c.levels[0]]} to ${c.levels[c.levels.length - 1]}, by club` : "";
+const chSpan = c => c.levels && c.levels.length > 1 ? `${CH_LEVELS[c.levels[0]]} to ${CH_LEVELS[c.levels[c.levels.length - 1]].toLowerCase()}, by club` : "";
 async function challengesView(cur) {
   atHome(true);
   view.innerHTML = `<div class="card">${backHome}<p class="muted">Loading…</p></div>`;
@@ -92,7 +98,7 @@ async function challengesView(cur) {
       <span class="ch-body"><b>${esc(c.title)}</b><span class="ch-blurb">${esc(c.blurb)}</span>
         <span class="ch-foot muted small">${times(c.id) ? `<span class="ch-done">Won${times(c.id) > 1 ? ` ${times(c.id)} times` : ""}</span> · ` : ""}${esc(c.trophy)}${chSpan(c) ? `<br><span>${chSpan(c)}</span>` : ""}</span></span></button>`;
     view.innerHTML = `<div class="ch-page"><div class="card">${backHome}<h2>Challenges</h2>
-      <p class="muted">A career built around one goal. Reach it and its trophy stays on the main menu for good: bronze for the easy ones, silver for medium, gold for hard.</p>
+      <p class="muted">A career built around one goal. Reach it and its trophy stays on the main menu for good: bronze for the easy ones, silver for medium, gold for hard, crystal for super hard.</p>
       <div class="ch-filter" data-ctx="challenge" role="group" aria-label="Difficulty">${[["all", "All", D.challenges.length], ...D.levels.map(l => [l, CH_LEVELS[l], many(l)]), ["rebuilds", "Rebuilds", D.challenges.filter(c => c.rebuild).length]]
         .map(([k, n, x]) => `<button data-l="${k}" class="${CH_LEVEL === k ? "on" : ""}" aria-pressed="${CH_LEVEL === k}">${n} <span>${x}</span></button>`).join("")}</div></div>
       ${won.length ? `<div class="card"><h3>Trophies won</h3>${chShelf(won)}</div>` : ""}

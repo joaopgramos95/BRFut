@@ -571,7 +571,8 @@ def start(g, comp, f, live: bool = False):
     auto = getattr(g, "assistant_subs", False)
     subs = (not (live and f.home == g.user and not auto), not (live and f.away == g.user and not auto))
     m = U20Match(f.home, f.away, lh, la, g.rng, neutral=neutral, auto_subs=subs,
-              crowd=matchmodel.crowd_factor(U20_CROWD), freestyle=__import__("fm.freestyle", fromlist=["x"]).career(g))
+              crowd=matchmodel.crowd_factor(U20_CROWD), freestyle=__import__("fm.freestyle", fromlist=["x"]).career_rules(g))
+    m.var = m.rules["calls"] == "var"
     from . import referees
     m.set_referee(referees.appoint(g, comp, f))
     m.hold_ht = live
@@ -589,16 +590,19 @@ def record(g, comp, f, m):
     m.run()
     res = m.result()
     f.home_goals, f.away_goals = res.home_goals, res.away_goals
-    f.events = [e for e in res.events if e[2] in ("goal", "yellow", "red", "injury", "sub", "pens", "penmiss", "somiss")]
+    f.events = [e for e in res.events if e[2] in ("goal", "yellow", "blue", "back", "red", "injury", "sub", "pens", "penmiss", "somiss")]
     lh, la = m.sides[0].lineup, m.sides[1].lineup
     f.stats = {"possession": round(res.possession, 3), "xg": res.xg, "styles": (lh.tactic.style, la.tactic.style),
                "shots": list(m.shots), "on_target": list(m.on_target), "fouls": list(m.fouls),
                "corners": list(m.corners), "added": list(m.added)}
     stage = comp.stage_for(f)
-    if isinstance(stage, KnockoutStage) and f.decisive and stage.needs_pens(f):
+    from . import matchrules
+    if (isinstance(stage, KnockoutStage) and f.decisive and stage.needs_pens(f)) or \
+            (matchrules.decides(m.rules, stage) and f.home_goals == f.away_goals):
         f.pens = m.pens_result or m.shootout()
         f.stats["kicks"] = m.kicks
         f.events.append((120, "", "pens", f"{f.pens[0]}-{f.pens[1]}", ""))
+    matchrules.points(m.rules, stage, f)
     J = _junior_index(g, f.home, f.away)
     susp = state(g)["susp"]
     on_side = {}
@@ -614,7 +618,7 @@ def record(g, comp, f, m):
         st["minutes"] += mins
         st["rating_sum"] += res.ratings.get(pid, 6.0)
         _played(J.get(pid) or p, mins, res.ratings.get(pid, 6.0))
-        energy.spend(p, mins)
+        energy.spend(p, mins * res.pace)
         if pid in J:
             J[pid]["en"] = round(p.energy, 1)
             J[pid]["mins"] = J[pid].get("mins", 0) + mins
@@ -741,11 +745,15 @@ def quick(g, comp, f):
     events.sort(key=lambda e: e[0])
     f.events = events
     f.stats = {"xg": (round(lam[0], 2), round(lam[1], 2)), "quick": True}
-    if isinstance(stage, KnockoutStage) and f.decisive and stage.needs_pens(f):
+    from . import freestyle, matchrules
+    rules = freestyle.career_rules(g)
+    if (isinstance(stage, KnockoutStage) and f.decisive and stage.needs_pens(f)) or \
+            (matchrules.decides(rules, stage) and f.home_goals == f.away_goals):
         p_home = max(0.3, min(0.7, 0.5 + 0.01 * (sh - sa)))
         a, b = rng.choice([(5, 4), (4, 3), (3, 2), (5, 3), (6, 5), (4, 2), (7, 6)])
         f.pens = (a, b) if rng.random() < p_home else (b, a)
         f.events.append((120, "", "pens", f"{f.pens[0]}-{f.pens[1]}", ""))
+    matchrules.points(rules, stage, f)
 
 
 def _name(x):
@@ -930,7 +938,7 @@ def season_end(g):
         if comp.kind == "league":
             s["prev"][cid] = comp.ranking()
         for f in comp.fixtures:
-            f.events = [e for e in f.events if e[2] in ("goal", "yellow", "red", "injury", "pens")]
+            f.events = [e for e in f.events if e[2] in ("goal", "yellow", "blue", "red", "injury", "pens")]
     s["archive"][g.year] = {"comps": dict(s["comps"]), "parent": dict(s["parent"]), "user": g.user,
                             "stats": dict(s["stats"])}
     s["comps"], s["parent"] = {}, {}

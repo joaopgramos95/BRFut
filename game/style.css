@@ -124,7 +124,7 @@ input, select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); 
 .tok.used { opacity: .4; cursor: default; }
 .bk { display: inline-block; width: 8px; height: 11px; border-radius: 1.5px; vertical-align: -1px; }
 .tok .bk { position: absolute; top: 2px; right: 16px; }
-.bk.y { background: #f2c811; } .bk.r { background: #d8262b; }
+.bk.y { background: #f2c811; } .bk.b { background: #2f7df0; } .bk.r { background: #d8262b; }
 .tok .hurt { position: absolute; top: 0; left: 16px; color: #ff4d4d; font-weight: 800; font-size: 13px; text-shadow: 0 0 2px #fff; }
 .emptytok .nm { background: transparent; color: rgba(255,255,255,.75); font-weight: 500; }
 .benchcol { width: 84px; display: flex; flex-direction: column; gap: 2px; padding: 6px 2px; border-radius: 10px;
@@ -857,6 +857,11 @@ td.nowrap { white-space: nowrap; }
   letter-spacing: 0; font-weight: 400; white-space: normal; }
 #tipfloat b { color: #fff; }
 .xpick { margin: 10px 0; } .xpick-list { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
+.cup-entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.cup-entry-logo { flex: 0 0 64px; display: flex; justify-content: center; } .cup-entry-logo img { margin: 0; }
+.cup-entry-name { display: flex; align-items: center; gap: 10px; min-width: 0; } .cup-entry.is-out .cup-entry-name { opacity: .55; }
+.cup-entry select { flex: none; max-width: 46%; } @media (max-width: 600px) { .cup-entry-logo { flex-basis: 40px; } .cup-entry-logo img { max-width: 40px; height: auto; } .cup-entry-name { gap: 8px; } }
+.cup-who { margin: 6px 0 10px; } .cup-who > div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 4px 0; }
 .xpick-item { white-space: nowrap; } .ng-extras { display: inline-flex; align-items: center; gap: 4px; margin: 2px 22px 10px 0; }
 
 /* New game: fictional and legendary teams (home.js legendsView) */
@@ -874,7 +879,11 @@ td.nowrap { white-space: nowrap; }
   color: var(--ink); max-width: 100%; }
 .sector-search #sector-note { flex-basis: 100%; }
 /* Freestyle (fm/freestyle.py): the pre-match switch for an optional tournament's match */
-.pm-free { display: block; text-align: center; margin: 4px 0 10px; }
+.pm-rules { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 10px; margin: 4px 0 10px; } .pm-rules p { flex-basis: 100%; margin: 0; text-align: center; }
+.pcard-wrap.rules-box { flex-direction: column; align-items: stretch; gap: 10px; max-width: 760px; } .rules-box h2, .rules-box h3 { text-align: left; } .rules-box h3 { margin: 10px 0 0; } .rules-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rule { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); } .rule > span { min-width: 0; } .rule select { flex: none; width: 46%; max-width: 330px; }
+.rules-end { position: sticky; bottom: -22px; display: flex; justify-content: flex-end; gap: 8px; margin: 0 -22px; padding: 12px 22px; background: var(--panel); }
+@media (max-width: 600px) { .rule { flex-direction: column; align-items: stretch; gap: 6px; } .rule select { width: 100%; max-width: none; } }
 
 /* Challenges (challenges.js): the list on the main menu, the trophies won, the tab in the career */
 .home .htiles { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
@@ -886,7 +895,7 @@ td.nowrap { white-space: nowrap; }
 .ch-sec header { margin: 6px 0 10px; }
 .ch-level { display: inline-block; padding: 2px 11px; border-radius: 99px; font-size: 12px; font-weight: 700; }
 .ch-level.easy { background: #dff2e2; color: #1c6330; } .ch-level.medium { background: #fdeecb; color: #7a5200; }
-.ch-level.hard { background: #fadfd9; color: #92291a; }
+.ch-level.hard { background: #fadfd9; color: #92291a; } .ch-level.superhard { background: #2b1747; color: #e3ccff; }
 .ch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .ch-card { display: grid; grid-template-columns: 78px 1fr; gap: 14px; align-items: center; text-align: left; padding: 14px;
   border-radius: 12px; background: var(--panel); }
@@ -958,7 +967,7 @@ body:not(.haschallenge) #tabs [data-tab="challenge"] { display: none; }
 /* icons and flags (icons.js) */
 .ic { width: 1.2em; height: 1.2em; vertical-align: -.24em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ic .f { fill: currentColor; stroke: none; }
-.ic-yellow, .ic-red { width: 1em; height: 1em; vertical-align: -.14em; } .ic-yellow { color: #f2c811; } .ic-red { color: #d8262b; }
+.ic-yellow, .ic-blue, .ic-red { width: 1em; height: 1em; vertical-align: -.14em; } .ic-yellow { color: #f2c811; } .ic-blue { color: #2f7df0; } .ic-red { color: #d8262b; }
 .ic-miss, .ic-injury { color: #c8372d; } .ic-trophy, .ic-star { color: #b98512; } .ic-fire { color: #d9601a; } .ic-sprout { color: #2f8f5b; }
 .msg-i .ic, .cal-i .ic { width: 20px; height: 20px; vertical-align: middle; } .msg-i.big .ic { width: 32px; height: 32px; }
 .tok .hurt .ic { width: 15px; height: 15px; background: #fff; border-radius: 4px; display: block; }

@@ -14,7 +14,7 @@ const P2D = (() => {
   const q = s => box && box.querySelector(s);
   const on = () => view2 !== "off" && !broken && !!box && box.isConnected;
   // cues after which the screen may know what the minute brought
-  const NEWS = new Set(["goal", "save", "wide", "post", "block", "net", "somiss", "nogoal", "corner", "foul", "yellow", "red", "injury",
+  const NEWS = new Set(["goal", "save", "wide", "post", "block", "net", "somiss", "nogoal", "corner", "foul", "yellow", "blue", "back", "red", "injury",
     "sub", "penalty", "penoff", "appeal", "verdict", "shown", "ask", "half", "extra", "etHalf", "full"]);
 
   // ------------------------------------------------------------------------------------------ on the page
@@ -61,10 +61,11 @@ const P2D = (() => {
   document.addEventListener("langchange", () => { drawn = ""; if (on() && T) draw(); });
 
   async function pull() {                          // the records not filmed yet
+    const request = opened;
     const r = await api(`/api/live/2d?since=${seen}&key=${encodeURIComponent(key)}`);
-    if (!r.live) return [];
+    if (request !== opened || !LV || !on() || !r.live) return [];
     if (r.key !== key) {
-      c = new M2D.Choreographer(r); T = c.track; key = r.key; seen = 0;
+      c = new M2D.Choreographer(r); T = c.track; key = r.key; seen = 0; stops = !!(r.rules && r.rules.stops);
       c.mine = LV.match.mine; c.squads = r.players;
       t = target = next = 0; st = { score: [0, 0] };
     }
@@ -73,7 +74,7 @@ const P2D = (() => {
   }
   async function open() {
     const me = opened, film = await pull();
-    if (me !== opened) return;
+    if (me !== opened || !on() || !LV) return;
     for (const r of film) c.minute(r);             // what was played before the pitch was opened
     pitch.load(LV.match.sides.map(s => s.club.kit), c.squads, c.ents); info = pitch.info;
     if (!T.frames) { c.film(); T.frames = 1; }     // before the kick-off: everybody in his place
@@ -128,7 +129,7 @@ const P2D = (() => {
     if (e.last) return;                            // (the shoot-out keeps its own score)
     const mine = e.side === LV.match.mine;
     if (e.t === "goal") {
-      st.score = [...st.score]; st.score[e.side]++;
+      st.score = [...st.score]; st.score[e.side] += e.worth || 1;
       const s = document.getElementById("lv-fscore"); if (s && !quiet) s.textContent = `${st.score[0]} × ${st.score[1]}`;
       if (!quiet) sndPlay(mine ? "goal" : "boo");
     }
@@ -139,9 +140,14 @@ const P2D = (() => {
 
   // ------------------------------------------------------------------------------------------ the picture
   const before = (list, f, get) => { let a = 0, b = list.length; while (a < b) { const m = (a + b) >> 1; if (get(list[m]) <= f) a = m + 1; else b = m; } return a - 1; };
+  let stops = false;                               // does the clock stand still while the ball is dead?
   function clock(f) {
     if (!T.minutes.length) return "0:00";
-    const m = T.minutes[Math.max(0, before(T.minutes, f, x => x.a))], r = m.rec, k = r.cont ? .999 : Math.min(.999, Math.max(0, (f - m.a) / Math.max(1, m.b - m.a)));
+    const m = T.minutes[Math.max(0, before(T.minutes, f, x => x.a))], r = m.rec; let k = r.cont ? .999 : Math.min(.999, Math.max(0, (f - m.a) / Math.max(1, m.b - m.a)));
+    if (stops && !r.cont) {                         // Experimental mode's clock: it stands still while the ball is dead
+      const i = Math.floor(Math.max(m.a, Math.min(f, m.b - 1))), from = m.a ? T.live[m.a - 1] : 0, all = T.live[m.b - 1] - from;
+      k = all ? Math.min(.999, (T.live[i] - from) / all) : 0;
+    }
     const at = (base, sec) => `${base + Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
     return r.extra ? `${r.minute}:00 +${at(r.extra - 1, k * 60)}` : at(Math.max(0, r.minute - 1), k * 60);
   }
@@ -161,7 +167,7 @@ const P2D = (() => {
     let x = 0; const wide = g.measureText("0").width;                 // every figure as wide as the next: the clock does not tremble
     for (const ch of txt) { const own = g.measureText(ch).width, d = /\d/.test(ch) ? wide : own; g.fillText(ch, x + (d - own) / 2, h * .75); x += d; }
   }
-  const BIG = { goal: 32, red: 30, half: 30, extra: 30, etHalf: 30, full: 60, nogoal: 26, var: 17, penalty: 16, challenge: 19, verdict: 15 };
+  const BIG = { goal: 32, red: 30, blue: 26, half: 30, extra: 30, etHalf: 30, full: 60, nogoal: 26, var: 17, penalty: 16, challenge: 19, verdict: 15 };
   const keeper = side => (LV.match.sides[side].on.find(p => p.role === "GK") || {}).name || KICKS[I18N.lang].keeper;
   function draw() {
     if (!T || !T.frames || !on()) return;
@@ -170,11 +176,12 @@ const P2D = (() => {
       const e = T.cues[i], old = f - e.f;
       if (old < 40) {
         if (e.t === "yellow" && !e.second) marks.push({ p: e.p, kind: "yellow" });
-        if (e.t === "red") marks.push({ p: e.p, kind: e.second ? "second" : "red" });
+        if (e.t === "blue" && !e.second) marks.push({ p: e.p, kind: e.pair ? "pair" : "blue" });
+        if (e.t === "red") marks.push({ p: e.p, kind: e.second === "blue" ? "secondBlue" : e.second ? "second" : "red" });
         if (e.t === "shown") marks.push({ p: e.p, kind: e.card });
-        if (e.t === "sub") marks.push({ p: e.p, kind: "in" });
+        if (e.t === "sub" || e.t === "back") marks.push({ p: e.p, kind: "in" });
       }
-      if (!big && !e.last && old < BIG[e.t]) big = e;
+      if (!big && !e.last && old < BIG[e.t] && !(e.t === "blue" && e.second)) big = e;
     }
     pitch.draw(T, t, marks, ran, dim);
     const put = (s, html) => { const x = q(s); if (x.innerHTML !== html) x.innerHTML = html; };
@@ -183,8 +190,8 @@ const P2D = (() => {
     const b = q(".p2-banner"); if (b.hidden === !!big) b.hidden = !big;
     if (big) {
       const B = M2D.banner, name = info[big.p] ? esc(info[big.p].name) : "", now = `<span>${esc(teams[0])} ${st.score[0]} × ${st.score[1]} ${esc(teams[1])}</span>`;
-      const cls = "p2-banner" + (big.t === "red" || big.t === "nogoal" ? " red" : "") + (pitch.upright && T.pos[big.f * T.width + T.n * 2] > 52 ? " low" : ""); if (b.className !== cls) b.className = cls;      // never over the goal it speaks of
-      const html = big.t === "goal" ? `<b>${B("goal")}</b>${name}${big.og ? ` (${B("og")})` : ""}<br>${now}` : big.t === "red" ? `<b>${B("red")}</b>${name}`
+      const cls = "p2-banner" + (big.t === "red" || big.t === "nogoal" ? " red" : big.t === "blue" ? " blue" : "") + (pitch.upright && T.pos[big.f * T.width + T.n * 2] > 52 ? " low" : ""); if (b.className !== cls) b.className = cls;      // never over the goal it speaks of
+      const html = big.t === "goal" ? `<b>${B("goal")}${big.worth > 1 ? " ×2" : ""}</b>${name}${big.og ? ` (${B("og")})` : ""}<br>${now}` : big.t === "red" || big.t === "blue" ? `<b>${B(big.t)}</b>${name}`
         : ["half", "extra", "full"].includes(big.t) ? `<b>${B(big.t)}</b>${now}` : big.t === "etHalf" ? `<b>${B("half")}</b>${now}`
         : big.t === "verdict" ? `<b>${B(big.won ? "won" : "lost")}</b>` : big.t === "var" ? `<b>${B("var")}</b>` : `<b>${B(big.t)}</b>${esc(teams[big.side])}`;
       if (drawn !== html) b.innerHTML = drawn = html;
@@ -205,6 +212,7 @@ const P2D = (() => {
 
   // ------------------------------------------------------------------------------------------ the match
   function apply(d) {                              // the live screen may know
+    if (!LV) return;
     held = null; after = d; free = true;
     try { updateLive(d); if (d.watch && WATCH === d.watch.i) drawWatch(d.watch); } finally { free = false; }
   }
@@ -251,6 +259,7 @@ const P2D = (() => {
         await until(() => moving || !ok());
         if (!ok()) return;
         let recs = await pull();                   // the user's changes, a penalty he has given to its taker
+        if (!ok() || !LV) return;
         if (!recs.length && !held) {
           if (LV.phase === "FT") break;
           held = await api("/api/live/tick", WATCH != null ? { minutes: 1, watch: WATCH } : { minutes: 1 });
@@ -279,7 +288,7 @@ const P2D = (() => {
   const still = () => { moving = false; };
 
   // a kick of the shoot-out that decides a tie (live.js drawShootout): told when it is in, or not
-  async function kick(side, who, ok) {
+  async function kick(side, who, ok, how) {
     await ready;
     if (!on()) return;
     moving = true; between(false);
@@ -287,7 +296,7 @@ const P2D = (() => {
     pens = pens || [0, 0];
     if (!seen2d()) box.scrollIntoView({ behavior: "smooth", block: "center" });
     if (!on()) return;
-    const [a, b, hit] = c.shootKick(side, who, ok, info);
+    const [a, b, hit] = c.shootKick(side, who, ok, info, how);
     jump(a, true); sndPlay("whistle");
     await reach(hit);
     if (ok) pens = pens.map((n, i) => n + (i === side));

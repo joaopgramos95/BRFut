@@ -605,7 +605,8 @@ def start(g, t: Tournament, f, live: bool = False):
     subs = (not (live and f.home == mine and not auto), not (live and f.away == mine and not auto))
     from . import freestyle
     m = Match(f.home, f.away, sides[0], sides[1], g.rng, neutral=neutral, auto_subs=subs,
-              freestyle=freestyle.for_match(g, t.comp, f))
+              freestyle=freestyle.rules_for(g, t.comp, f))
+    m.var = m.rules["calls"] == "var"
     from . import referees
     m.set_referee(referees.appoint(g, t.comp, f))
     stage = t.comp.stage_for(f)
@@ -634,14 +635,17 @@ def record(g, t: Tournament, f, m):
                "shots": list(m.shots), "on_target": list(m.on_target), "fouls": list(m.fouls),
                "corners": list(m.corners), "added": list(m.added)}
     stage = t.comp.stage_for(f)
-    if isinstance(stage, KnockoutStage) and f.decisive and stage.needs_pens(f):
+    from . import matchrules
+    if (isinstance(stage, KnockoutStage) and f.decisive and stage.needs_pens(f)) or \
+            (matchrules.decides(m.rules, stage) and f.home_goals == f.away_goals):
         f.pens = m.pens_result or m.shootout()
         f.stats["kicks"] = m.kicks
         f.events.append((120, "", "pens", f"{f.pens[0]}-{f.pens[1]}", ""))
+    matchrules.points(m.rules, stage, f)
     for pid, mins in res.player_minutes.items():
         p = g.w.players[pid]
         from . import energy
-        energy.spend(p, mins)
+        energy.spend(p, mins * res.pace)
         from . import sharpness
         sharpness.gain(p, mins)
         c = g.caps.setdefault(pid, {"caps": 0, "goals": 0})

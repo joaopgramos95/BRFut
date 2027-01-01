@@ -295,7 +295,7 @@ function renderKit(k, o) {
     return rot ? `<g transform="rotate(${rot} ${x} ${y})">${pr}</g>` : pr;
   };
   const extrasFront = o.back ? "" : xp("shoulder", 46, 11, 19, 7, null, -14) + xp("hem", 73, 112, 38, 9) + xp("side", 109, 92, 24, 7, null, -90);
-  const extrasBack = o.back ? xp("nape", 73, 12, 24, 6) : "";
+  const extrasBack = o.back ? xp("nape", 73, 12, 24, 6) + xp("lowback", 73, 109, 42, 10) : "";
   const extrasLegs = o.shirtOnly ? "" : (o.back ? xp("shorts_back", 52, 182, 22, 9, k.shorts) : xp("socks", 139, 122, 19, 6, k.socks, -90));
   const crestOn = !o.back && k.crest_on !== false;
   return `<svg viewBox="${o.shirtOnly ? "-3 -2 152 141" : "0 0 159 215"}" xmlns="http://www.w3.org/2000/svg" width="${o.width || 220}" class="kitsvg">
@@ -344,10 +344,10 @@ function kitCrest(id, k, url) {
 function escapeXml(s) { return String(s).replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c])); }
 
 // where each print sits (x, y, width, height, and the kit part that is its fabric when it is not the shirt's chest)
-const OPTIONAL_PRINTS = new Set(["shoulder","hem","side","nape","shorts_back","socks"]);
+const OPTIONAL_PRINTS = new Set(["shoulder","hem","side","nape","shorts_back","socks","lowback"]);
 const LOGO_SLOTS = { supplier: [51, 26, 15, 10], sponsor: [73, 56, 55, 19], back: [73, 27, 52, 13],
                      sleeve: [126, 34, 17, 9, "sleeves"], shorts: [97, 179, 24, 11, "shorts"],
-                     shoulder: [46, 11, 19, 7], hem: [73, 112, 38, 9], side: [109, 92, 24, 7], nape: [73, 12, 24, 6],
+                     shoulder: [46, 11, 19, 7], hem: [73, 112, 38, 9], side: [109, 92, 24, 7], nape: [73, 12, 24, 6], lowback: [73, 109, 42, 10],
                      shorts_back: [52, 182, 22, 9, "shorts"], socks: [139, 122, 19, 6, "socks"] };
 // for the kit editor: can this print take a colour, and which one does it have now?
 async function logoChoice(k, slot, url) {
@@ -360,7 +360,7 @@ async function logoChoice(k, slot, url) {
 const logoCount = url => +(((url || "").match(/[?&]n=(\d+)/) || [])[1] || 1);
 function logoVersionUrl(k, name, url) {
   const v = (k && k.logo_versions && k.logo_versions[name]) || 0;
-  return v > 0 && v < logoCount(url) ? `${url}&v=${v}` : url;
+  return v > 0 && v < logoCount(url) ? url.split('&alts=')[1].split(',')[v] : url;
 }
 const kitLogoPos = (k, slot) => ({ dx: 0, dy: 0, s: 1, ...((k.logo_pos && k.logo_pos[slot]) || {}) });
 function setLogoPos(k, slot, p) {
@@ -381,7 +381,7 @@ function logoPanelHtml(logos) {
       <label class="logo-size" title="size">⤢ <input type="range" min="0.5" max="1.8" step="0.05" data-lsz="${slot}"></label>
       <button class="linkbtn" data-lreset="${slot}" title="back to its usual place and size">Reset</button>
       ${logoCount(url) > 1 ? `<span class="logo-vers"><small>Which logo</small>${Array.from({ length: logoCount(url) }, (_, v) => `<button type="button" data-lver="${slot}" data-v="${v}"
-        aria-label="Logo ${v + 1}"><img src="${escapeXml(url)}${v ? "&amp;v=" + v : ""}" alt=""></button>`).join("")}</span>` : ""}</div>`).join("")}
+        aria-label="Logo ${v + 1}"><img src="${escapeXml(url.split('&alts=')[1].split(',')[v])}" alt=""></button>`).join("")}</span>` : ""}</div>`).join("")}
     <p class="small">${hint(`Drag the crest or a logo on the shirt to move it; the slider sets its size. Single-colour logos and names take any colour (Auto: their own colour where it
       stands out on the fabric, otherwise white or black); multicoloured logos are printed as they are, with a thin outline.`)} <span class="muted">How to place the logos</span> <span class="muted">Optional sponsors can also be recoloured. Auto restores the original logo.</span></p></div>`;
 }

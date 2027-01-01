@@ -42,8 +42,7 @@ async function viewPrematch() {
       ${d.referee ? `<div class="ref-line"><span class="muted">Referee</span> ${refName(d.referee)} ${refLevel(d.referee)}${hint("How strict the referee is, from 1 to 5. A strict one shows more cards, so heavy marking costs you more with him; a lenient one lets you mark harder.")}</div>` : ""}
       ${d.day ? dayLine(d.day.weather, d.day.var) + (d.day.advice ? `<div class="muted small">${d.day.advice}</div>` : "") : ""}
       ${d.derby ? `<div class="derby-line">${derbyChip(d.derby)}</div>` : ""}
-      ${d.freestyle && d.freestyle.can ? `<label class="pm-free"><input type="checkbox" id="pm-free" ${d.freestyle.on ? "checked" : ""}> <b>Freestyle</b> <span class="muted small">this match: unlimited rolling substitutions, and a side's 10th foul of a half gives the other a 35-yard shootout</span></label>`
-        : d.freestyle && d.freestyle.career ? `<div class="muted small pm-free">Freestyle career: unlimited rolling substitutions; the 10th foul of a half gives a 35-yard shootout</div>` : ""}
+      ${rulesLine(d.freestyle)}
       <div class="pm-go"><div class="pm-play"><button class="big" id="pm-qs" title="Play the match at once, without watching it. The assistant makes your substitutions.">Quick sim</button><button class="primary big" id="pm-ko">Kick off ▸</button></div>${d.u20 ? `<button id="pm-u20">Let the U20 coach play it</button>` : ""}<span class="muted small">${d.u20 ? `Your U20 side: set its eleven, bench, formation and style below, or leave the match to ${esc(d.coach)}.` : d.national ? `You coach ${esc(d.me.name)}: set the eleven, bench, formation and style below first.${d.club_today ? " Your club has played today already." : ""}` : "Set your eleven, bench, formation and style below first."}</span></div></div>
     <div id="press-card"></div>
     <div class="grid pm-grid">
@@ -63,7 +62,7 @@ async function viewPrematch() {
   if (!d.u20 && !d.national && !d.youth) pressCard($("#press-card"), "pre");
   $("#pm-ko").onclick = kickOff;
   $("#pm-qs").onclick = quickSim;
-  if ($("#pm-free")) $("#pm-free").onchange = async e => { const r = await api("/api/prematch/freestyle", { on: e.target.checked }); if (r && r.on != null) { PM.freestyle = r; e.target.checked = r.on; } };
+  wireRules(view.querySelector(".pm-rules"));
   view.querySelectorAll(".pm-kitpick button").forEach(b => b.onclick = async () => {
     const r = await api("/api/prematch/kit", { kit: b.dataset.kit });
     if (r && r.wear) { PM.kits = r; const y = window.scrollY; await viewPrematch(); window.scrollTo(0, y); }

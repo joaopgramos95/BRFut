@@ -52,9 +52,11 @@ def season_start(game):
 
 
 def monthly(game):
-    """Every club pays one twelfth of its yearly wage bill (fm/economy.py)."""
-    from . import economy
+    """Every club pays one twelfth of its yearly wage bill (fm/economy.py); the AI clubs in debt look for one more
+    sponsor (fm/commercial.py, ai_in_debt)."""
+    from . import commercial, economy
     economy.pay_wages(game)
+    commercial.ai_in_debt(game)
 
 
 def attendance(game, comp, f) -> int:

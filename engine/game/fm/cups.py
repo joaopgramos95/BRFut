@@ -263,7 +263,8 @@ CUPS = {
         R("Final", "05-02", neutral=True)]),
     # ---------------------------------------------------------------- Brazil (entrants: brazil_entries)
     # Copa do Brasil 2026 (126 clubs): the 28 lowest-ranked clubs in the first round, 74 more in the second, the
-    # champions of the Copa do Nordeste, Copa Verde, Série C and Série D in the third, Série A in the fifth.
+    # champions of the Copa do Nordeste, Copa Verde, Série C and Série D in the third, Série A in the fifth. (From 2027 the
+    # Copa Norte, Copa Centro-Oeste and Copa Sul-Sudeste champions too, the Copa Verde's no longer: six in the game.)
     # Rounds one to four one match (at the lower-ranked club), from the fifth two legs; a level tie goes straight
     # to penalties; one-match final at a neutral ground (Brasília), no extra time. The champion goes to the
     # Libertadores group stage, the runner-up to its preliminary rounds.
@@ -788,12 +789,11 @@ def tiers(g, country: str) -> tuple[dict, dict]:
 
 
 def brazil_entries(g) -> tuple[list[list[str]], dict, dict]:
-    """Copa do Brasil 2026: 20 Série A clubs (fifth round), four champions (third round: the Série C and D
-    champions, and for the Copa do Nordeste and Copa Verde, which the game does not play, the best club of the
-    Northeast and of the North, Centre-West and Espírito Santo outside Série A), and 102 places of the state
-    federations: here the Série B and C clubs and the best-placed clubs of each state's first division outside
+    """Copa do Brasil: 20 Série A clubs (fifth round), six champions (third round: of the Série C and D and of the four
+    regional cups, fm/regional.py; where a cup has not been won yet, the best club of its states outside Série A), and
+    98 places (two more for each champion already in Série A) of the state federations: here the Série B and C clubs and the best-placed clubs of each state's first division outside
     them (two each, more for the biggest federations). The 28 lowest-ranked of those play the first round."""
-    from . import reserves, structure
+    from . import regional, reserves, structure
     from .world import seeded
     w = g.w
     tier, rank = {}, {}
@@ -824,22 +824,16 @@ def brazil_entries(g) -> tuple[list[list[str]], dict, dict]:
         if win:
             champions.append(win)
             taken.add(win)
-    regions = [{"AL", "BA", "CE", "MA", "PB", "PE", "PI", "RN", "SE"},
-               {"AC", "AM", "AP", "PA", "RO", "RR", "TO", "DF", "GO", "MS", "MT", "ES"}]
-    for states in regions:
-        c = next((c for c in order if ok(c) and c not in taken and (w.clubs[c].state or "") in states), None)
-        if c:
-            champions.append(c)
-            taken.add(c)
     berths = getattr(g, "regional_places", {})
-    for c in berths.get("third", []) + berths.get("cup", []):
+    won = regional.champions(g)
+    for c in list(won.values()) + berths.get("cup", []):
         if ok(c) and c not in tier:
             tier[c], rank[c] = 6, len(rank)
-    for c in berths.get("third", []):
-        if ok(c) and c not in taken:
-            # Use one of the two regional placeholder places for the actual champion.
-            if len(champions) >= 4:
-                taken.remove(champions.pop())
+    for key, states in regional.STATES.items():
+        c = won.get(key)
+        if c is None or not ok(c):
+            c = next((x for x in order if ok(x) and x not in taken and (w.clubs[x].state or "") in states), None)
+        if c and c not in taken:
             champions.append(c)
             taken.add(c)
     others = [c for c in order if tier[c] in (2, 3) and ok(c) and c not in taken]
@@ -851,15 +845,12 @@ def brazil_entries(g) -> tuple[list[list[str]], dict, dict]:
     for uf in ("SP", "RJ", "MG", "RS", "PR", "SC", "BA", "PE", "GO", "CE"):
         if uf in places:
             places[uf] += 1
-    for uf, ranking in state_first.items():
-        k = 0
-        for c in ranking:
-            if k >= places[uf] or len(others) >= 102:
-                break
-            if ok(c) and c not in taken:
-                others.append(c)
-                taken.add(c)
-                k += 1
+    left = {uf: [c for c in ranking if ok(c) and c not in taken] for uf, ranking in state_first.items()}
+    for k in range(max(places.values(), default=0)):          # every state's best club first, then the second ones, ...
+        for uf, clubs in left.items():
+            if k < min(places[uf], len(clubs)) and len(others) < 110 - 2 * len(champions):
+                others.append(clubs[k])
+                taken.add(clubs[k])
     others.sort(key=rank.get)
     return [others[-28:], others[:-28], champions, [], serie_a, [], [], [], []], tier, rank
 

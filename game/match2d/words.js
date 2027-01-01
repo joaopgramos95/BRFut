@@ -16,7 +16,8 @@ const SAY = {
     post: ["{S} hits the post!", "Off the woodwork from {S}!"], block: ["{S}'s shot is blocked.", "Blocked by {P}."],
     claimed: ["{P} comes out and claims it."], cleared: ["{P} heads it clear."],
     foul: ["Foul by {P} on {ON}.", "{P} brings down {ON}."],
-    yellow: ["Yellow card for {P}."], second: ["A second yellow for {P}…"], red: ["RED CARD for {P}!"],
+    yellow: ["Yellow card for {P}."], second: ["A second yellow for {P}…"], third: ["A third yellow for {P}…"], blue: ["Blue card for {P}: ten minutes off."],
+    yellowMore: ["A yellow for {P}, after the blue…"], blueMore: ["A blue for {P}, already on a card…"], back: ["{P} is on: {T} are complete again."], red: ["RED CARD for {P}!"],
     injury: ["{P} is down and needs treatment."], noSub: ["{P} goes off. {T} have nobody to send on."], sub: ["{T}: {P} on for {OUT}."],
     net: ["The ball is in the net! Does it count?"], varcheck: ["The video referee is looking at it…"],
     pengiven: ["Penalty to {T}… but the video referee is looking at it."], penoff: ["VAR: no penalty."],
@@ -24,10 +25,10 @@ const SAY = {
     shownRed: ["The referee shows {P} the red card…"], shownYellow: ["Yellow card for {P}…"],
     appeal: ["{T} want a penalty! The referee waves play on."],
     challenge: ["{T} challenge the decision! The referee goes to the screen…"], won: ["The decision is overturned!"], lost: ["The decision stands."],
-    half: ["Half time."], full: ["Full time."], extra: ["Level after 90 minutes: extra time."], etHalf: ["Half time in extra time."],
+    half: ["Half time."], full: ["Full time."], extra: ["Still level: extra time."], etHalf: ["Half time in extra time."],
     goal: "GOAL! {P} scores for {T}!", fk: "GOAL! {P} scores for {T}, straight from the free kick!", fromcorner: "GOAL! {P} scores for {T} from the corner!",
-    og: "GOAL for {T}! An own goal by {P}.", late: "The goal counts! {P} scores for {T}.", assist: " Assist: {A}.",
-    b: { goal: "GOAL!", og: "own goal", red: "Red card", half: "Half time", full: "Full time", extra: "Extra time", var: "VAR", nogoal: "No goal", penalty: "Penalty!", challenge: "Challenge", won: "Overturned", lost: "Decision stands" },
+    og: "GOAL for {T}! An own goal by {P}.", late: "The goal counts! {P} scores for {T}.", assist: " Assist: {A}.", double: " It counts double!", rebound: "GOAL! {P} scores from the rebound for {T}!",
+    b: { goal: "GOAL!", og: "own goal", red: "Red card", blue: "Blue card", half: "Half time", full: "Full time", extra: "Extra time", var: "VAR", nogoal: "No goal", penalty: "Penalty!", challenge: "Challenge", won: "Overturned", lost: "Decision stands" },
   },
   pt: {
     kickoff: ["Saída de bola: {T}."], onball: ["{P} com a bola.", "{P} levanta a cabeça.", "{T} troca passes com calma.", "{P} toca a bola."],
@@ -42,7 +43,8 @@ const SAY = {
     post: ["{S} acerta a trave!", "Na trave! {S}!"], block: ["O chute de {S} é travado.", "{P} trava o chute."],
     claimed: ["{P} sai do gol e fica com a bola."], cleared: ["{P} afasta de cabeça."],
     foul: ["Falta de {P} em {ON}.", "{P} derruba {ON}."],
-    yellow: ["Cartão amarelo para {P}."], second: ["Segundo amarelo para {P}…"], red: ["CARTÃO VERMELHO para {P}!"],
+    yellow: ["Cartão amarelo para {P}."], second: ["Segundo amarelo para {P}…"], third: ["Terceiro amarelo para {P}…"], blue: ["Cartão azul para {P}: dez minutos fora."],
+    yellowMore: ["Amarelo para {P}, depois do azul…"], blueMore: ["Azul para {P}, que já tinha cartão…"], back: ["Entra {P}: {T} volta a jogar com todos."], red: ["CARTÃO VERMELHO para {P}!"],
     injury: ["{P} sente e pede atendimento."], noSub: ["{P} sai. {T} não tem ninguém para colocar."], sub: ["{T}: entra {P}, sai {OUT}."],
     net: ["A bola está na rede! Vale?"], varcheck: ["O VAR está revisando o lance…"],
     pengiven: ["Pênalti, {T}… mas o VAR está revisando."], penoff: ["VAR: não foi pênalti."],
@@ -50,10 +52,10 @@ const SAY = {
     shownRed: ["O juiz mostra o vermelho para {P}…"], shownYellow: ["Amarelo para {P}…"],
     appeal: ["{T} pede pênalti! O juiz manda seguir."],
     challenge: ["{T} desafia a decisão! O juiz vai à tela…"], won: ["Decisão anulada!"], lost: ["A decisão está mantida."],
-    half: ["Intervalo."], full: ["Fim de jogo."], extra: ["Tudo igual nos 90 minutos: prorrogação."], etHalf: ["Intervalo da prorrogação."],
+    half: ["Intervalo."], full: ["Fim de jogo."], extra: ["Tudo igual: prorrogação."], etHalf: ["Intervalo da prorrogação."],
     goal: "GOL! {P} marca, {T}!", fk: "GOL! {P} marca direto da falta, {T}!", fromcorner: "GOL! {P} marca no escanteio, {T}!",
-    og: "GOL, {T}! {P} marca contra.", late: "O gol valeu! {P} marca, {T}.", assist: " Assistência: {A}.",
-    b: { goal: "GOL!", og: "gol contra", red: "Cartão vermelho", half: "Intervalo", full: "Fim de jogo", extra: "Prorrogação", var: "VAR", nogoal: "Gol anulado", penalty: "Pênalti!", challenge: "Desafio", won: "Decisão anulada", lost: "Decisão mantida" },
+    og: "GOL, {T}! {P} marca contra.", late: "O gol valeu! {P} marca, {T}.", assist: " Assistência: {A}.", double: " Vale por dois!", rebound: "GOL! {P} marca no rebote, {T}!",
+    b: { goal: "GOL!", og: "gol contra", red: "Cartão vermelho", blue: "Cartão azul", half: "Intervalo", full: "Fim de jogo", extra: "Prorrogação", var: "VAR", nogoal: "Gol anulado", penalty: "Pênalti!", challenge: "Desafio", won: "Decisão anulada", lost: "Decisão mantida" },
   },
   es: {
     kickoff: ["Saca {T}."], onball: ["{P} con el balón.", "{P} levanta la cabeza.", "{T} toca con calma.", "{P} mueve el balón."],
@@ -68,7 +70,8 @@ const SAY = {
     post: ["¡{S} da en el palo!", "¡Al palo el tiro de {S}!"], block: ["Bloquean el tiro de {S}.", "{P} bloquea el disparo."],
     claimed: ["{P} sale y atrapa el balón."], cleared: ["{P} despeja de cabeza."],
     foul: ["Falta de {P} sobre {ON}.", "{P} derriba a {ON}."],
-    yellow: ["Tarjeta amarilla para {P}."], second: ["Segunda amarilla para {P}…"], red: ["¡TARJETA ROJA para {P}!"],
+    yellow: ["Tarjeta amarilla para {P}."], second: ["Segunda amarilla para {P}…"], third: ["Tercera amarilla para {P}…"], blue: ["Tarjeta azul para {P}: diez minutos fuera."],
+    yellowMore: ["Amarilla para {P}, después de la azul…"], blueMore: ["Azul para {P}, que ya tenía tarjeta…"], back: ["Entra {P}: {T} vuelve a estar al completo."], red: ["¡TARJETA ROJA para {P}!"],
     injury: ["{P} pide asistencia en el césped."], noSub: ["{P} se retira. {T} no tiene a nadie para entrar."], sub: ["{T}: entra {P}, sale {OUT}."],
     net: ["¡El balón está dentro! ¿Vale?"], varcheck: ["El VAR está revisando la jugada…"],
     pengiven: ["Penalti, {T}… pero el VAR lo está revisando."], penoff: ["VAR: no hay penalti."],
@@ -76,10 +79,10 @@ const SAY = {
     shownRed: ["El árbitro le muestra la roja a {P}…"], shownYellow: ["Amarilla para {P}…"],
     appeal: ["¡{T} pide penalti! El árbitro deja seguir."],
     challenge: ["¡{T} desafía la decisión! El árbitro va a la pantalla…"], won: ["¡Decisión anulada!"], lost: ["La decisión se mantiene."],
-    half: ["Descanso."], full: ["Final del partido."], extra: ["Empate tras los 90 minutos: prórroga."], etHalf: ["Descanso de la prórroga."],
+    half: ["Descanso."], full: ["Final del partido."], extra: ["Sigue el empate: prórroga."], etHalf: ["Descanso de la prórroga."],
     goal: "¡GOL! ¡Marca {P}, {T}!", fk: "¡GOL! ¡Marca {P} de tiro libre, {T}!", fromcorner: "¡GOL! ¡Marca {P} en el córner, {T}!",
-    og: "¡GOL, {T}! {P} marca en propia puerta.", late: "¡El gol vale! Marca {P}, {T}.", assist: " Asistencia: {A}.",
-    b: { goal: "¡GOL!", og: "en propia puerta", red: "Tarjeta roja", half: "Descanso", full: "Final", extra: "Prórroga", var: "VAR", nogoal: "Gol anulado", penalty: "¡Penalti!", challenge: "Desafío", won: "Decisión anulada", lost: "Decisión mantenida" },
+    og: "¡GOL, {T}! {P} marca en propia puerta.", late: "¡El gol vale! Marca {P}, {T}.", assist: " Asistencia: {A}.", double: " ¡Vale doble!", rebound: "¡GOL! ¡Marca {P} en el rechace, {T}!",
+    b: { goal: "¡GOL!", og: "en propia puerta", red: "Tarjeta roja", blue: "Tarjeta azul", half: "Descanso", full: "Final", extra: "Prórroga", var: "VAR", nogoal: "Gol anulado", penalty: "¡Penalti!", challenge: "Desafío", won: "Decisión anulada", lost: "Decisión mantenida" },
   },
 };
 const any = (l, k) => l[(k * 7 + 3) % l.length];               // fixed by the cue's number: the same words whenever it is read
@@ -104,8 +107,8 @@ function line(c, k, teams, info, keeper) {
   }
   if (c.t === "shoot" && c.src === "pen") return kick(PEN_TXT.run);
   if (c.t === "shoot" && c.src === "so") return "";
-  if (c.t === "goal") return put(D[c.og ? "og" : c.late ? "late" : c.src === "fk" ? "fk" : c.src === "corner" ? "fromcorner" : "goal"] + (c.assist >= 0 ? D.assist : ""));
-  const key = c.t === "shoot" && c.head ? "head" : c.t === "wide" && c.over ? "over" : c.t === "yellow" && c.second ? "second" :
+  if (c.t === "goal") return put(D[c.og ? "og" : c.late ? "late" : c.src === "fk" ? "fk" : c.src === "corner" ? "fromcorner" : c.src === "rebound" ? "rebound" : "goal"] + (c.assist >= 0 ? D.assist : "") + (c.worth > 1 ? D.double : ""));
+  const key = c.t === "shoot" && c.head ? "head" : c.t === "wide" && c.over ? "over" : c.t === "yellow" && c.second ? (c.second === "yellow" ? "yellowMore" : c.second === "third" ? "third" : "second") : c.t === "blue" && c.second ? "blueMore" :
     c.t === "penalty" && c.quiet ? "given" : c.t === "var" ? "varcheck" : c.t === "verdict" ? (c.won ? "won" : "lost") :
     c.t === "shown" ? (c.card === "red" ? "shownRed" : "shownYellow") : c.t === "nogoal" ? { offside: "offside", foul: "nofoul" }[c.why] || "handball" : c.t;
   const l = D[key];

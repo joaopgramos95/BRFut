@@ -168,11 +168,11 @@ class Pitch {
     for (const m of marks) {                     // cards and changes, over the player's head
       const p = spots.find(z => z.e === m.p); if (!p) continue;
       const w = r * .85, hh = r * 1.15, X = p.x + r * .5, Y = Math.max(2, p.y - r - hh * .9);
-      if (m.kind === "yellow" || m.kind === "red" || m.kind === "second") {
+      if (["yellow", "blue", "red", "second", "secondBlue", "pair"].includes(m.kind)) {
         g.lineWidth = 1; g.strokeStyle = "rgba(0,0,0,.6)";
         const card = (dx, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(X + dx, Y, w, hh, 2); g.fill(); g.stroke(); };
-        if (m.kind === "second") card(-w * .6, "#ffda44");
-        card(0, m.kind === "yellow" ? "#ffda44" : "#e8372c");
+        if (m.kind === "second" || m.kind === "pair") card(-w * .6, "#ffda44"); else if (m.kind === "secondBlue") card(-w * .6, "#2f7df0");
+        card(0, m.kind === "yellow" ? "#ffda44" : m.kind === "blue" || m.kind === "pair" ? "#2f7df0" : "#e8372c");
       } else if (m.kind === "in") { g.fillStyle = "#63f7a2"; g.strokeStyle = "rgba(0,25,20,.8)"; g.lineWidth = 3; g.font = `800 ${Math.round(r * 1.4)}px Arial`; g.strokeText("▲", p.x, p.y - r * 1.7); g.fillText("▲", p.x, p.y - r * 1.7); }
     }
     if (dim) { g.fillStyle = `rgba(9,48,50,${dim})`; g.fillRect(0, 0, this.w, this.h); }    // (here: a see-through canvas is slow to show)

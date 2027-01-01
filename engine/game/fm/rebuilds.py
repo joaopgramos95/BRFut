@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import unicodedata
 
-LEVELS = ("easy", "medium", "hard")
+LEVELS = ("easy", "medium", "hard", "superhard")
 TOP = 10                    # the giants of a continent: its ten strongest first-division clubs
 LEAVERS = 18                # how many of a relegated giant's best players walk away
 STARS = 3                   # stars to sell before the title counts, the one of that season included
@@ -32,19 +32,19 @@ _TWICE = "Two titles in a row of the continent's main cup, with the same club. I
 
 # the same columns as challenges._ROWS
 ROWS = [
-    ("back-to-back-20", "easy", "Back to Back: Twenty Years", "The Twin Cups of Patience",
+    ("back-to-back-20", "medium", "Back to Back: Twenty Years", "The Twin Cups of Patience",
      "Win two continental championships in a row within twenty seasons.", [_TWICE, _CLUB_B2B], 20, False),
-    ("long-climb", "easy", "The Long Climb", "The Ice Axe",
+    ("long-climb", "medium", "The Long Climb", "The Ice Axe",
      "Take a club from the lower divisions to the national title within twenty seasons.", [_LOW, _CLUB_LOW], 20, False),
-    ("realistic", "easy", "Realistic Rebuild", "The Balance Sheet",
+    ("realistic", "medium", "Realistic Rebuild", "The Balance Sheet",
      "Take one of the weakest sides of a first division into the top half, without living beyond your means.",
      ["Clubs: the weakest quarter of every first division that has relegation.",
       "Finish a season in the top half of the table within five seasons, with at least as much received in transfer fees "
       "since day one as paid.", "Relegation ends the challenge."], 5, False),
 
-    ("back-to-back-10", "medium", "Back to Back: Ten Years", "The Twin Cups",
+    ("back-to-back-10", "hard", "Back to Back: Ten Years", "The Twin Cups",
      "Win two continental championships in a row within ten seasons.", [_TWICE, _CLUB_B2B], 10, False),
-    ("low-20", "medium", "Basement to Throne: Twenty Years", "The Basement Key",
+    ("low-20", "hard", "Basement to Throne: Twenty Years", "The Basement Key",
      "Win the continent with a lower-division club within twenty seasons.", [_LOW, _CONT, _CLUB_LOW], 20, False),
     ("fallen-giant", "medium", "Fallen Giant", "The Dusted Crown",
      "Make a former national champion, now outside the first division, champion again within ten seasons.",
@@ -72,14 +72,14 @@ ROWS = [
      ["Loans and free agents count as signings; your own academy does not. The first signing under 30 ends the challenge.",
       _NOT_TOP2, "No time limit."], None, False),
 
-    ("back-to-back-5", "hard", "Back to Back: Five Years", "The Twin Cups of Haste",
+    ("back-to-back-5", "superhard", "Back to Back: Five Years", "The Twin Cups of Haste",
      "Win two continental championships in a row within five seasons.", [_TWICE, _CLUB_B2B], 5, False),
-    ("low-10", "hard", "Basement to Throne: Ten Years", "The Golden Lift",
+    ("low-10", "superhard", "Basement to Throne: Ten Years", "The Golden Lift",
      "Win the continent with a lower-division club within ten seasons.", [_LOW, _CONT, _CLUB_LOW], 10, False),
-    ("speed-rebuild", "hard", "Speed Rebuild", "The Stopwatch",
+    ("speed-rebuild", "superhard", "Speed Rebuild", "The Stopwatch",
      "Win the continent within three seasons with a club that is not one of its giants.",
      ["First-division clubs outside the ten strongest of their continent.", _CONT], 3, False),
-    ("relegated-giant", "hard", "Relegated and Bankrupt", "The Phoenix",
+    ("relegated-giant", "superhard", "Relegated and Bankrupt", "The Phoenix",
      "Bring a giant back from the lowest division, broke and without its stars, to the title of the continent.",
      ["Clubs: former champions of their continent that play in a first division with divisions below it.",
       "The career begins in the lowest national division in the game (at most the fourth, in Brazil the third), on the Rags to "
@@ -103,7 +103,7 @@ _CONTINENT = {"low-20", "low-10", "speed-rebuild", "relegated-giant"}           
 
 
 def _step(level: str, by: int) -> str:
-    return LEVELS[max(0, min(2, LEVELS.index(level) + by))]
+    return LEVELS[max(0, min(len(LEVELS) - 1, LEVELS.index(level) + by))]
 
 
 def levels(key: str) -> list:

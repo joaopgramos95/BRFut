@@ -1,4 +1,4 @@
-const engineWorker = new Worker('/runtime.js?v=11fef8facb73')
+const engineWorker = new Worker('/runtime.js?v=4448490aaa60')
 const requests = new Map()
 let seq=0,clubBadges={}
 const bootBadge=fetch('/badges.json?v=6fdb47b7e142').then(r=>r.json()).then(map=>clubBadges=map)
@@ -86,7 +86,7 @@ function sendRequest(path,body){
 const playerPhotos=new Map()
 async function portrait(key){
  if(playerPhotos.has(key))return playerPhotos.get(key)
- const [n,offset,length]=key.slice(10).split(',').map(Number)
+ const [n,offset,length]=key.slice(10).split(',').map((v,i)=>i?Number(v):v)
  try{
    const r=await fetch('/f/'+n+'.bin')
    if(!r.ok)throw Error()

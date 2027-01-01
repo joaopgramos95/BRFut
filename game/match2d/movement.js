@@ -43,6 +43,7 @@ class Track {
     this.pos = big(Float32Array, this.width)(this.pos);
     this.ball = big(Int16Array, 1, -1)(this.ball);       // who has the ball (-1: nobody)
     this.down = big(Int16Array, 1, -1)(this.down);       // who is on the ground
+    this.live = big(Int32Array, 1)(this.live);           // frames with the ball in play so far (for the clock that stops)
     this.cut = big(Uint8Array, 1)(this.cut);             // 1: the picture jumps here (nobody glides into this frame)
     this.room = room;
   }
@@ -52,6 +53,7 @@ class Choreographer {
   constructor(match) {
     this.rnd = dice(match.seed || 1);
     this.play_ = match.play;                       // how each side plays: line, press, build
+    this.rules = match.rules || { offside: true, hold: true };       // what Experimental mode changes on the pitch
     this.ents = [];
     match.players.forEach((list, side) => list.forEach(p => this.ents.push({
       i: this.ents.length, side, id: p.id, pace: p.pace || 60, x: 0, y: 0, vx: 0, vy: 0, on: false, at: { x: 50, y: 50 }, role: "CM", line: "MF",
@@ -86,7 +88,7 @@ class Choreographer {
     for (const e of this.ents) if (e.on && !e.going && e.side === side && e.line !== "GK" && e !== not) { const q = hyp(e.x - x, e.y - y); if (q < d) { d = q; best = e; } }
     return best || this.keeper(side);
   }
-  cue(t, side, p, more) { this.track.cues.push({ f: this.track.frames, t, side, p: p ? p.i : -1, ...more }); }
+  cue(t, side, p, more) { this.track.cues.push({ f: this.track.frames, t, side, p: p ? p.i : -1, ...more, ...(t === "goal" && this.worth > 1 ? { worth: this.worth } : {}) }); }
   enter(e, role, at) {
     e.on = true; e.going = false; e.role = role; e.line = LINE[role] || "MF"; e.at = at; e.order = null; e.slow = 0; e.vx = e.vy = 0;
   }
@@ -110,7 +112,7 @@ class Choreographer {
   watch() {                                        // what everybody looks at: the lines, who presses, who marks whom
     this.look = [0, 1].map(s => {
       const xs = this.team(s).map(e => this.ax(e)).sort((a, b) => a - b);
-      return { last: L - (xs[1] ?? 10) };          // the offside line for the other side, in that side's frame
+      return { last: this.rules.offside ? L - (xs[1] ?? 10) : L - 7 };          // the offside line for the other side, in that side's frame
     });
     const free = 1 - this.side;
     const b = this.b, order = this.field(free).map(e => [hyp(e.x - b.x, e.y - b.y) - (this.press[free].includes(e) ? 2 : 0), e]).sort((p, q) => p[0] - q[0]);
@@ -142,6 +144,7 @@ class Choreographer {
     x += 1.3 * Math.sin(this.t * .35 + e.ph); y += 1.5 * Math.sin(this.t * .28 + e.ph * 2);
     if (ours) {
       const line = Math.max(this.look[1 - s].last, bx * L, L / 2) - .6;       // onside
+      if (!this.rules.offside && e.line === "FW") x = Math.max(x, 74 + deep * 14);      // nobody is offside: they wait by the goal
       if (e !== this.holder) x = Math.min(x, line);
     } else {
       const k = this.press[s].indexOf(e), gx = bx * L, gy = by * W, d = Math.max(1, hyp(gx, gy - MID));
@@ -215,6 +218,7 @@ class Choreographer {
     T.ball[f] = this.holder && !this.b.fly ? this.holder.i : -1;
     T.down[f] = this.downed ? this.downed.i : -1;
     T.cut[f] = this.jump ? 1 : 0; this.jump = false;
+    T.live[f] = (f ? T.live[f - 1] : 0) + (this.dead ? 0 : 1);
     T.frames++;
   }
 
@@ -445,7 +449,8 @@ class Choreographer {
     const X0 = this.X(s, b.x), Y0 = this.Y(s, b.y), v = (head ? 15 : 22) + this.r(0, 5);
     if (head) b.z = 2;
     const shot = (X, Y, Z, h = 0) => { const T = Math.max(.25, hyp(X - X0, Y - Y0) / v); this.kick(this.X(s, X), this.Y(s, Y), T, { z: Z, h: h || (X0 < 80 ? .5 : 0), hard: true }); return T; };
-    const gy = this.ay(g, s), far = gy >= MID ? -1 : 1;
+    const gy = this.ay(g, s), far = gy >= MID ? -1 : 1, mate = this.follow;
+    if (mate && mate !== e && mate.on) { this.go(mate, L - 11, MID + this.r(-6, 6), this.top(mate), s); mate.order.acc = 14; }
     this.cue("shoot", s, e, { q, head, src: stat.src });
     const done = { q, side: s, by: e.i, ...stat };
     const inside = how === "goal" || how === "net", KX = kx ?? L - 1.1;
@@ -496,7 +501,13 @@ class Choreographer {
       yield* this.flight();
       this.cue("save", s, g, done);
       if (then === "corner") { const up = yield* this.deflectOut(s); g.order = null; return { up }; }
-      if (this.chance(.62)) { this.give(g); b.z = .6; yield* this.wait(.9); g.order = null; }
+      if (then === "rebound") {                    // he can only parry it, and an attacker is there first
+        this.kick(this.X(s, L - this.r(6.5, 11)), this.Y(s, clamp(Y + this.pick([-1, 1]) * this.r(3, 8), MID - 13, MID + 13)), .7, { h: .8 });
+        yield* this.flight(); g.order = null;
+        return "play";
+      }
+      if (!this.rules.hold) { yield* this.loose(foe, this.r(9, 16), clamp(MID + this.pick([-1, 1]) * this.r(9, 18), 8, 60), 10); g.order = null; }
+      else if (this.chance(.62)) { this.give(g); b.z = .6; yield* this.wait(.9); g.order = null; }
       else { yield* this.loose(foe, this.r(9, 16), clamp(MID + this.pick([-1, 1]) * this.r(9, 18), 8, 60), 10); g.order = null; }
       return "play";
     }
@@ -533,8 +544,8 @@ class Choreographer {
   }
 
   // ---------------------------------------------------------------------------------------------- how a chance is made
-  spot(q, head) {                                  // from where: the better the chance, the nearer and the more central
-    const d = head ? this.r(6.5, 10.5) : q >= .5 ? this.r(6.5, 9) : q >= .3 ? this.r(8, 12) : q >= .1 ? this.r(11, 16) : this.r(18, 26);
+  spot(q, head, far) {                             // from where: the better the chance, the nearer and the more central
+    const d = far ? this.r(18.5, 26) : far === false && q < .1 ? this.r(12, 15.5) : head ? this.r(6.5, 10.5) : q >= .5 ? this.r(6.5, 9) : q >= .3 ? this.r(8, 12) : q >= .1 ? this.r(11, 16) : this.r(18, 26);
     const a = this.r(-1, 1) * (q >= .3 ? .45 : q >= .1 ? .75 : .65);
     return [L - d * Math.cos(a), MID + d * Math.sin(a)];
   }
@@ -556,8 +567,9 @@ class Choreographer {
     let p = a.assist ? this.byId.get(a.assist) : null;
     // the engine names the passer of goals only; the other shots get one too, or the picture would give the end away
     if (!p && a.how !== "goal" && this.chance(.75)) p = this.pick(this.field(s).filter(m => m !== e && (m.line !== "DF" || WIDE.has(m.role)))) || null;
-    const cross = p && p !== e && a.q > .05 && (WIDE.has(p.role) ? this.chance(.65) : this.chance(.12)), head = cross && this.chance(.6);
-    let [X, Y] = this.spot(a.q, head);
+    if (this.follow && this.follow !== e && this.follow !== p) this.go(this.follow, 82, MID + this.r(-9, 9), 7);
+    const cross = p && p !== e && a.q > .05 && !a.far && (WIDE.has(p.role) ? this.chance(.65) : this.chance(.12)), head = cross && this.chance(.6);
+    let [X, Y] = this.spot(a.q, head, a.far);
     if (p && p !== e && p.on) {
       const side = WIDE.has(p.role) ? (/^L/.test(p.role) ? -1 : 1) : this.pick([-1, 1]);
       const Xp = cross ? this.r(90, 99) : clamp(X - this.r(5, 13), 55, 97), Yp = cross ? MID + side * this.r(22, 28) : clamp(Y + side * this.r(7, 15), 6, 62);
@@ -591,6 +603,13 @@ class Choreographer {
     this.hold();
     const end = yield* this.shoot(e, a.how, a.q, { head, then, stat: { src: a.src, assist: a.assist && p ? p.i : -1 } });
     return end;
+  }
+  *rebound(a) {                                    // the ball the keeper has just parried
+    const e = this.byId.get(a.p), b = this.b;
+    this.go(e, this.X(a.side, b.x), this.Y(a.side, b.y), this.top(e) + 1); e.order.acc = 18;
+    yield* this.until(() => this.dist(e, b) < 1.5, 3);
+    e.order = null;
+    return yield* this.shoot(e, a.how, a.q, { then: a.then, stat: { src: "rebound", assist: -1 } });
   }
   hold() { for (const e of this.ents) if (e.on && e !== this.holder) e.order = null; }
 
@@ -794,24 +813,24 @@ class Choreographer {
   }
 
   // Freestyle's shootout: alone at the keeper from 35 yards, five seconds to score. how: "way_end"
-  *runSet(s, t, wait) {
+  *runSet(s, t, wait, more) {
     const place = new Map();
     this.field(s).filter(x => x !== t).forEach((x, k) => place.set(x, [45, 9 + k * 6]));
     this.field(1 - s).forEach((x, k) => place.set(x, [49, 10 + k * 5.5, s]));
     place.set(this.keeper(s), [14, MID]); place.set(this.keeper(1 - s), [L - 1, MID, s]); if (t) place.set(t, [L - 34, MID]);
-    if (t) this.cue("soready", s, t);
+    if (t) this.cue("soready", s, t, more);
     yield* this.deadBall(s, [L - 32, MID], place, t, wait);
   }
   *shootout(a) {
-    const s = a.side, foe = 1 - s, t = this.byId.get(a.p), g = this.keeper(foe), [way, end] = a.how.split("_"), stat = { src: "so", assist: -1, so: true, way };
-    yield* this.runSet(s, t, 1.6);
-    this.cue("sorun", s, t);
+    const s = a.side, foe = 1 - s, t = this.byId.get(a.p), g = this.keeper(foe), [way, end] = a.how.split("_"), last = a.last ? { last: true } : {}, stat = { src: "so", assist: -1, so: true, way, ...last };
+    yield* this.runSet(s, t, a.last ? 1 : 1.6, last);
+    this.cue("sorun", s, t, last);
     for (const e of this.ents) if (e.on && e !== t && e !== g) e.order = { x: e.x, y: e.y, v: 1 };
     const up = this.pick([-1, 1]), KX = { far: 6, box: 7.5, chip: 9, round: 11, run: 12 }[way], X = L - { far: 19.5, box: 13.5, chip: 18, round: 15, run: 15 }[way];
     this.go(g, L - KX, MID + up * .5, KX / 3.2, s);
     if (end === "time" && way === "run") {         // he never gets his shot away
       yield* this.dribble(t, 5, L - 16, MID + up * 7, 4);
-      this.whistle(null); this.cue("somiss", s, t, { by: t.i, way, end, q: a.q, so: true });
+      this.whistle(null); this.cue("somiss", s, t, { by: t.i, way, end, q: a.q, so: true, ...last });
       yield* this.wait(1.6); this.free();
       return "out";
     }
@@ -822,13 +841,13 @@ class Choreographer {
       if (way === "run") {
         yield* this.until(() => this.dist(g, this.b) < 1.8, 1.2);
         this.kick(g.x, g.y, Math.max(.2, this.dist(g, this.b) / 24)); yield* this.flight(); this.free(); this.give(g);
-        this.cue("somiss", s, t, { by: t.i, way, end, q: a.q, so: true, g: g.i });
+        this.cue("somiss", s, t, { by: t.i, way, end, q: a.q, so: true, g: g.i, ...last });
         yield* this.wait(1.4);
         return "play";
       }
       yield* this.dribble(t, 2.2, L - 9, MID + up * 6.5, 6.6);
       if (end === "time") {
-        this.whistle(null); this.cue("somiss", s, t, { by: t.i, way, end, q: a.q, so: true });
+        this.whistle(null); this.cue("somiss", s, t, { by: t.i, way, end, q: a.q, so: true, ...last });
         yield* this.wait(1.6); this.free();
         return "out";
       }
@@ -840,12 +859,13 @@ class Choreographer {
   }
 
   // one kick of the shoot-out that decides a tie; always at the same goal. The film stops soon after it
-  shootKick(side, name, ok, info) {
+  shootKick(side, name, ok, info, run) {           // run: it is a run from 35 yards, and how it went ("way_end")
     const T = this.track, a = T.frames, n = T.cues.length, on = this.team(side);
     const t = on.find(e => info[e.i].name === name) || on[0], u = this.rnd();
     this.flip = side === 1; this.jump = true; this.free();
     const how = ok ? "goal" : u < .62 ? "saved" : u < .8 ? "wide" : u < .9 ? "over" : "post", me = this;
     const scene = (function* () {
+      if (run) { yield* me.shootout({ side, p: t.id, how: run, q: 0, last: true }); return; }
       const place = new Map(), foe = 1 - side;
       [side, foe].forEach(s => me.field(s).filter(x => x !== t).forEach((x, k) => place.set(x, [s === side ? 50 : 55, 8 + k * 5.6, side])));
       place.set(me.keeper(side), [L - 3, 9]); place.set(me.keeper(foe), [L - .4, MID, side]); place.set(t, [89.5, MID - 1.5]);
@@ -854,12 +874,12 @@ class Choreographer {
       yield* me.shoot(t, how, 0, { stat: { src: "pen", assist: -1, pen: true, last: true } });
     })();
     let left = 1e9;
-    while (left-- > 0 && T.frames - a < 300 && !scene.next().done) {
+    while (left-- > 0 && T.frames - a < (run ? 400 : 300) && !scene.next().done) {
       this.step();
-      if (left > 100 && T.cues.slice(n).some(c => ["goal", "save", "wide", "post"].includes(c.t))) left = 12;
+      if (left > 100 && T.cues.slice(n).some(c => ["goal", "save", "wide", "post", "somiss"].includes(c.t))) left = 12;
     }
     this.b.fly = null; this.free(); this.downed = null;
-    return [a, T.frames, (T.cues.slice(n).find(c => ["goal", "save", "wide", "post"].includes(c.t)) || { f: T.frames }).f];
+    return [a, T.frames, (T.cues.slice(n).find(c => ["goal", "save", "wide", "post", "somiss"].includes(c.t)) || { f: T.frames }).f];
   }
 
   // a ball in the net whose fate comes later: it does not count, or it does
@@ -878,6 +898,7 @@ class Choreographer {
   *card(a) {                                       // the card that stays, after a challenge
     const p = this.byId.get(a.p);
     if (a.card === "red") { this.cue("red", a.side, p, {}); yield* this.wait(1.2); this.downed = null; yield* this.leave(p, 3.2); }
+    else if (a.card === "blue") { this.cue("blue", a.side, p); yield* this.wait(1.2); this.downed = null; yield* this.leave(p, 3.2); }
     else { this.cue("yellow", a.side, p); yield* this.wait(1); }
     this.downed = null;
   }
@@ -908,7 +929,7 @@ class Choreographer {
     this.cue("foul", s, p, { on: e.i });
     yield* this.wait(a.card ? 1 : .7);
     if (a.card) {
-      if (a.second) this.cue("yellow", s, p, { second: true });
+      if (a.second) this.cue(a.second === "blue" ? "blue" : "yellow", s, p, { second: a.second });
       if (a.var) {                                 // yellow before the screen, red after it, or the other way round
         this.cue("shown", s, p, { card: a.var === "red_on" ? "yellow" : "red" }); yield* this.wait(1);
         this.cue("var", s, p, { what: "red" }); yield* this.wait(1.7);
@@ -917,6 +938,10 @@ class Choreographer {
       if (a.card === "red") {
         this.cue("red", s, p, { second: a.second });
         yield* this.wait(1.4);
+        this.downed = null;
+        yield* this.leave(p, 3.2);
+      } else if (a.card === "blue") {              // ten minutes off
+        this.cue("blue", s, p, { pair: a.second }); yield* this.wait(1.4);
         this.downed = null;
         yield* this.leave(p, 3.2);
       } else { this.cue("yellow", s, p); yield* this.wait(1); }
@@ -965,6 +990,14 @@ class Choreographer {
     }
     yield;
   }
+  *back(a, on) {                                   // a blue card's ten minutes are over: on he runs
+    const e = this.byId.get(a.p), p = on.flat().find(x => x[0] === a.p);
+    if (e.on || !p) return;                        // (changed again in the same minute: the engine's word at its end)
+    this.enter(e, p[1], { x: p[2], y: p[3] });
+    e.x = L / 2 + (e.side ? 4 : -4); e.y = 0; this.look = null;
+    this.cue("back", a.side, e);
+    yield* this.play(.8);
+  }
   *subs(list) {                                    // one stop for all the changes made together
     const restart = this.holder ? this.holder.side : this.side;
     this.dead = true; this.holder = null; this.b.fly = null; this.b.z = 0;
@@ -994,12 +1027,13 @@ class Choreographer {
       const a = list[i], next = list[i + 1];
       if (a.used) continue;
       if (a.t === "shot" && (a.src === "fk" || a.src === "setpiece")) {
-        const f = list.find((x, k) => !x.used && x.t === "foul" && x.side !== a.side && x.card !== "red" && x.card !== "wait" && !(list[k + 1] && ["so", "ask", "challenge"].includes(list[k + 1].t)) && k > i) || null;
+        const f = list.find((x, k) => !x.used && x.t === "foul" && x.side !== a.side && x.card !== "red" && x.card !== "blue" && x.card !== "wait" && !(list[k + 1] && ["so", "ask", "challenge"].includes(list[k + 1].t)) && k > i) || null;
         if (f) { f.used = true; out.push({ ...f, near: a.src === "fk" ? "shot" : "box" }); a.fouled = true; }
       }
       if (a.t === "corner" && next && next.t === "shot" && next.src === "corner" && next.side === a.side) { a.shot = next; next.used = true; }
       const last = a.t === "corner" && a.shot ? a.shot : a, after = list.find((x, k) => k > i && !x.used);
       if (last.t === "shot" && last.how !== "goal" && last.how !== "net" && last.how !== "wide" && after && after.t === "corner" && after.side === a.side) { last.then = "corner"; after.from = true; }
+      if (last.t === "shot" && last.how === "saved" && after && after.t === "shot" && after.src === "rebound" && after.side === a.side) { last.then = "rebound"; last.follow = after.p; }
       if (a.t === "sub") {
         const g = { t: a.fly ? "fly" : "subs", list: [a] };
         for (let k = i + 1; k < list.length && list[k].t === "sub"; k++) { list[k].used = true; g.list.push(list[k]); }
@@ -1036,12 +1070,14 @@ class Choreographer {
     for (const a of todo) {
       const from = T.frames;
       this.free();
+      this.worth = (a.shot || a).worth || 1;       // (a goal that counts double)
+      this.follow = this.byId.get((a.shot || a).follow) || null;       // who gets to the rebound first: on his way in good time
       const key = ["pen", "og", "so", "award", "count", "nogoal", "challenge", "ask", "appeal", "var", "card"].includes(a.t) ||
-        (a.t === "foul" && (a.card === "red" || a.card === "wait" || a.var)) || (a.t === "injury" && a.side === this.mine) ||
+        (a.t === "foul" && (a.card === "red" || a.card === "blue" || a.card === "wait" || a.var)) || (a.t === "injury" && a.side === this.mine) ||
         [a, a.shot].some(x => x && x.t === "shot" && (x.how === "goal" || x.how === "net" || x.how === "post" || x.q >= KEY_XG));
       let end = null;
       if (this.dead && !["pen", "so", "count", "nogoal", "challenge", "ask", "card", "award", "subs"].includes(a.t)) this.restart();
-      if (a.t === "shot") end = yield* (a.src === "fk" ? this.freeKick(a, a.fouled) : a.src === "setpiece" ? this.setPiece(a, a.fouled) : this.openShot(a, a.then));
+      if (a.t === "shot") end = yield* (a.src === "fk" ? this.freeKick(a, a.fouled) : a.src === "setpiece" ? this.setPiece(a, a.fouled) : a.src === "rebound" ? this.rebound(a) : this.openShot(a, a.then));
       else if (a.t === "corner") end = yield* this.corner(a, a.shot, a.from ? up : 0);
       else if (a.t === "og") end = yield* this.ownGoal(a);
       else if (a.t === "award" || a.t === "appeal" || a.t === "var") yield* this.award(a);
@@ -1061,6 +1097,7 @@ class Choreographer {
       else if (a.t === "injury") yield* this.injury(a, a.off);
       else if (a.t === "subs") yield* this.subs(a.list);
       else if (a.t === "fly") yield* this.onTheFly(a.list);
+      else if (a.t === "back") yield* this.back(a, rec.on);
       up = end && end.up || 0;
       if (!up) {
         const who = this.byId.get(a.shot ? a.shot.p : a.p);
@@ -1068,7 +1105,7 @@ class Choreographer {
         if (typeof end === "string") yield* this.after(end, a.side, who);
       }
       T.segments.push({ a: from, b: T.frames, key, kind: a.t });
-      if (!this.dead && !up && a !== todo[todo.length - 1] && !a.near && a.t !== "injury") yield* this.play(this.r(.5, 1.3) + Math.min(2, Math.abs(this.owed) / 6));
+      if (!this.dead && !up && a !== todo[todo.length - 1] && !a.near && a.t !== "injury" && (a.shot || a).then !== "rebound") yield* this.play(this.r(.5, 1.3) + Math.min(2, Math.abs(this.owed) / 6));
     }
     this.free();
     if (!rec.cont && !this.dead) {

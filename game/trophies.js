@@ -6,6 +6,10 @@ const trophyBook = {
   "BRA-PAULISTA": ["Copa Paulista", "copaPaulista", "G", "FPF"],
   "BRA-FGF": ["Copa FGF", "copaFgf", "S", "FGF"],
   "BRA-SSE": ["Copa Sul-Sudeste", "sulSudeste", "S", "CBF"],
+  "BRA-NE": ["Copa do Nordeste", "nordeste", "G", "CBF"],
+  "BRA-NORTE": ["Copa Norte", "norte", "G", "CBF"],
+  "BRA-COESTE": ["Copa Centro-Oeste", "centroOeste", "S", "CBF"],
+  "BRA-VERDE": ["Copa Verde", "verde", "S", "CBF"],
   "X-INICIO": ["Torneio Início", "inicio", "B", "RJ"],
   "OPG": ["Torneio Otávio Pinto Guimarães", "opg", "S", "OPG"],
   "X-SULMINAS": ["Copa Sul-Minas", "sulminas", "G", "SUL-MINAS"],
@@ -479,6 +483,30 @@ function trophySvg(kind, size=54, metal="gold", competition="") {
           +p("M50 18Q52 34 65 35Q52 37 50 53Q48 37 35 35Q48 33 50 18Z","G","#623c15",.8)
           +p("M50 27L55 35L50 42L45 35Z","S")+l("M33 56L65 55M35 60L63 59M37 64L61 63M39 68L59 67",hi,1.4)
           +word(92,"SUL-SUDESTE",4,"#fff2d0",34);
+      case "nordeste":                        // ten rings on four rods between two tall handles, as the real one
+        return base("ebony","CBF","G")+p("M28 97Q34 88 40 86H60Q66 88 72 97Z","G")+bar(84,30,4,"Gv")
+          +pair(tube("M37 82C24 62 8 34 14 14Q18 1 30 4Q37 7 36 17","G",3.4))
+          +repeat(4,i=>bar(14,3,71,"Bv").replace("<","<g transform=\"translate("+(i*7-10.5)+" 0)\"><")+"</g>")
+          +repeat(10,i=>bar(13+i*7,46-i*1.9,3.6,"G")+l(`M${29+i*.95} ${14+i*7}H${60-i}`,hi,.7));
+      case "verde":                           // a silver cup held between two leaves
+        return base("ebony","CBF","S")+p("M31 97Q46 91 46 82H54Q54 91 69 97Z","S")+bar(81,14,4,"Sv")
+          +pair(p("M43 84C20 74 6 46 16 8C34 22 45 52 46 80Z","E")+l("M17 12Q24 50 44 80",hi,1.1)+l("M20 30L30 32M23 42L35 43M28 54L39 54",hi,.8))
+          +p("M29 12Q50 17 71 12Q69 56 54 74H46Q31 56 29 12Z","S")+l("M31 17Q50 22 69 17",shade,1.2)
+          +pair(p("M33 17Q35 48 46 68Q38 46 37 18Z",hi,"none"))+disk(50,42,9.5,"E","S",1.6)
+          +p("M45 47Q44 37 56 36Q56 47 45 47Z",hi,"none")+word(28,"VERDE",4.4,"#1c6330",19);
+      case "norte":
+      case "centroOeste": {                   // a flared cup with the emblem of the tournament: the jaguar's eye, the macaw's
+        const north=design==="norte", c=finish, skin=north?"#e0a33e":"#1f63b5", dark=north?"#1b1510":"#123a78";
+        return base("ebony","CBF",c)+p("M30 97Q46 90 45 80H55Q54 90 70 97Z",c)+bar(79,16,4,c+"v")
+          +pair(tube(north?"M27 14C6 10 6 40 33 52":"M26 12C4 20 14 50 36 58",c,3.6))
+          +p("M22 6Q50 11 78 6Q76 58 56 80H44Q24 58 22 6Z",c)+l("M24 11Q50 16 76 11",shade,1.3)
+          +pair(p("M26 11Q28 52 44 74Q33 52 31 12Z",hi,"none"))
+          +p("M41 18H59L69 41L50 64L31 41Z","#0d0d0f")+p("M42.5 24H57.5L65.5 41L50 60L34.5 41Z",skin,"#ffffff",.9)
+          +(north?repeat(6,i=>e([40,46,55,60,44,55][i],[33,28,28,34,51,51][i],1.9,1.3,dark,"none"))+p("M38 42Q48 32 62 40Q52 49 38 42Z",dark,"none")
+            :p("M44 50Q50 46 57 50L50 59Z","#f2b01e","none")+l("M41 31Q50 26 59 31M39 36Q41 32 45 30",dark,1.2)+disk(50,40,6.4,"#f2b01e","none"))
+          +disk(50,40.5,north?3.4:4.6,north?"#9a8f4a":"#111","none")+disk(50,40.5,1.7,"#0b0b0b","none")+disk(48.7,39,.9,"#ffffff","none")
+          +word(22.6,north?"NORTE":"C-OESTE",3.2,"#ffffff",13);
+      }
       case "inicio":
         return bar(106,59,7,"W")+bar(103,54,4,"B")+p("M35 103L38 47H62L65 103Z","W")
           +bar(46,28,4,"B")+bar(61,22,31,"B")+bar(63,19,27,"Sv")+word(72,"TORNEIO",3.2,"#543118",16)

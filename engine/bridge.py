@@ -20,8 +20,13 @@ portraits=json.loads(Path('/br/portraits.json').read_bytes())
 search._alias_table=lambda:aliases
 def logo(self,name):
     name=commercial.clean_partner(name) or name
-    return makers.get(name.lower().replace(' ','_').replace('/','_')) or sponsors.get(name)
+    return makers.get(name.lower().replace(' ','_').replace('/','_')) or (partners.get(name) or [sponsors.get(name)])[0]
 commercial.Market.logo=logo
+partners=json.loads(Path('/br/partners.json').read_bytes())
+def versions(self,name):
+    name=commercial.clean_partner(name) or name
+    return partners.get(name) or ([logo(self,name)] if logo(self,name) else [])
+commercial.Market.logo_versions=versions
 faces.has_photo=lambda p:p.id in portraits
 def base(ledger=None, women=False):
     if women:
@@ -36,11 +41,13 @@ server.App._reload_base=lambda self:None
 app=server.App(None)
 def image(m):
     mode,key=m.groups()
-    key=unquote(key)
+    key=unquote(re.sub(r'&n=\d+$','',key))
     if mode=='badge?club':return badges.get(key,'/blank.svg')
     if mode=='brand?name':
         asset=logo(None,key)
-        if asset: return asset
+        if asset:
+            files=versions(None,key)
+            return asset+('?n='+str(len(files))+'&alts='+','.join(files) if len(files)>1 else '')
         if app.game and genlogo.is_generic(app.game.market,key):
             return 'data:image/svg+xml;base64,'+base64.b64encode(genlogo.svg(key).encode()).decode()
         return '/blank.svg'

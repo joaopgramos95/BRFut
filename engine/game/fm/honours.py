@@ -32,8 +32,9 @@ def _group(cid: str, category: str) -> str:
     """Where a competition of the game that is in no real list goes."""
     if category != "domestic":
         return category
+    from .regional import NAMES
     base = cid.split("#")[0]
-    return "regional" if base.startswith("X-CITY") or (base.startswith("BRA-") and len(base.split("-")) == 3) else "national"
+    return "regional" if base in NAMES or base.startswith("X-CITY") or (base.startswith("BRA-") and len(base.split("-")) == 3) else "national"
 
 
 def club(g, cid: str) -> dict:

@@ -30,6 +30,7 @@ def match_cost(p, minutes: float) -> float:
     a = p.age or 26
     age = 1.0 if a <= 30 else 1.08 if a <= 32 else 1.16 if a <= 34 else 1.25
     stamina = p.attrs.get("stamina", 60) if p.attrs else 60
+    # (never more than a match with extra time and a little, however much play the stopped clock brings)
     return MATCH_FULL * (1.2 - 0.4 * stamina / 100.0) * age * min(1.35, minutes / 90.0)
 
 

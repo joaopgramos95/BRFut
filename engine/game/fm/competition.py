@@ -28,6 +28,7 @@ class Fixture:
     events: list = field(default_factory=list)
     tie: Optional[int] = None           # index of the knockout tie this match belongs to
     decisive: bool = False              # last match of a knockout tie: a winner is needed
+    pts_extra: Optional[tuple] = None   # (home, away) points beyond 3-1-0, by changed rules (fm/matchrules.py)
 
     @property
     def played(self) -> bool:
@@ -121,6 +122,10 @@ def table(clubs: list[str], fixtures: list[Fixture]) -> list[Row]:
         else:
             h.d += 1
             a.d += 1
+        x = getattr(f, "pts_extra", None)
+        if x:
+            h.bonus += x[0]
+            a.bonus += x[1]
     return sorted(rows.values(), key=lambda r: (-r.pts, -r.w, -r.gd, -r.gf, r.club))
 
 
@@ -1044,7 +1049,7 @@ class PhaseStage(RoundRobinStage):
             else:
                 rows = table(g, self.prev + [f for f in self.fixtures if f.home in g])
             for r in rows:
-                r.bonus = self.bonus.get(r.club, 0)
+                r.bonus += self.bonus.get(r.club, 0)
             out.append(sorted(rows, key=lambda r: (-r.pts, -r.w, -r.gd, -r.gf, r.club)))
         return out
 

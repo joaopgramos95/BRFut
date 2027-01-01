@@ -113,7 +113,7 @@ function token(p, k, opts) {
   if (!p) return `<div class="tok emptytok" ${opts.attrs || ""}>${emptyShirt(opts.w)}<div class="nm">empty</div></div>`;
   const out = p.role && p.pos !== p.role && !(p.alts || []).includes(p.role);
   const energy = Math.max(0, Math.min(100, p.energy));
-  const flags = (p.yellow ? `<span class="bk y" title="booked"></span>` : "") + (p.hurt ? `<span class="hurt" title="injured">${ic("injury")}</span>` : "") +
+  const flags = (p.blue ? `<span class="bk b" title="${p.bin ? "blue card: sitting out ten minutes" : "blue card earlier in the match"}"></span>` : p.yellow ? `<span class="bk y" title="booked"></span>` : "") + (p.hurt ? `<span class="hurt" title="injured">${ic("injury")}</span>` : "") +
     (p.injured ? `<span class="hurt" title="${esc(p.injury || "injured")}: ${p.injured} days out">${ic("injury")}</span>` : "") + (p.suspended ? `<span class="bk r" title="suspended"></span>` : "");
   return `<div class="tok ${out ? "oop" : ""} ${p.used ? "used" : ""}" ${opts.attrs || ""} data-card="${esc(p.id)}" title="${esc(p.name)} · ${[p.pos, ...(p.alts || [])].join("/")}${out ? " playing " + p.role + " (" + p.skill[p.role] + ")" : ""} · rating ${p.rating}${p.fit != null ? " · style fit " + (p.fit > 0 ? "+" : "") + p.fit : ""} · energy ${energy}%${p.sharp != null ? " · sharpness " + p.sharp : ""}">
     ${shirtSvg(k, p.num, { w: opts.w, gk: (p.role || p.pos) === "GK" })}${flags}
@@ -285,7 +285,7 @@ function drawLineup(msg) {
      ${markSlider(LU.marking)}
      ${LU.second ? luSecondRow() : luSecondBanner() + luFixedRow()}
      ${luForwards()}
-     <div class="row takers"${LU.second ? ' style="display:none"' : ""}><b>Set pieces</b>${[["pen", "Penalties"], ["fk", "Free kicks"], ["corner", "Corners"], ...(LU.freestyle ? [["so", "Shootouts (10th foul)"]] : [])].map(([kk, lbl]) => `<label>${lbl} <select data-taker="${kk}"><option value="">best on the pitch</option>${luTakerOptions(kk)}</select></label>`).join("")}</div></div>
+     <div class="row takers"${LU.second ? ' style="display:none"' : ""}><b>Set pieces</b>${[["pen", "Penalties"], ["fk", "Free kicks"], ["corner", "Corners"], ...(LU.freestyle ? [["so", "35-yard shootouts"]] : [])].map(([kk, lbl]) => `<label>${lbl} <select data-taker="${kk}"><option value="">best on the pitch</option>${luTakerOptions(kk)}</select></label>`).join("")}</div></div>
    <div class="card squadlist" data-key="r:list"><h3>${LU.nat ? (LU.called ? "Called-up squad" : "Squad") : LU.u20 ? "U20 squad" : "Squad"} · tick XI or bench, or drag a row onto the pitch</h3>
     <table><tr>${th("xi", "XI", "", "starting eleven first")}${th("bn", "B", "", "bench first")}${th("pos", "Pos")}${th("name", "Player")}${th("rating", "Ovr", "num")}${th("potential", "Pot", "num")}${th("fit", "Fit", "num", `how this player's profile suits the style ${esc(styleName)}: rating points gained or lost`)}${th("energy", "Energy")}${th("sharp", "Sharp", "num", "match sharpness: rises with minutes played, fades without them; sharp players play above their rating, rusty ones below")}${th("age", "Age", "num")}${th("value", "Value", "num")}<th></th>${LU.nat || LU.u20 ? `<th>${LU.u20 ? "From" : "Club"}</th>` : '<th title="transfer list">List</th>'}</tr>
     ${all.map(p => `<tr data-key="r:${esc(p.id)}" draggable="true" class="${onPitch.has(p.id) ? "xi" : onBench.has(p.id) ? "bn" : ""}">
@@ -296,6 +296,7 @@ function drawLineup(msg) {
       <td class="num">${p.value != null ? money(p.value) : ""}</td>
       <td>${p.injured ? `<span class="chip inj" title="${esc(p.injury || "injured")}">inj ${p.injured}d</span>` : p.duty ? '<span class="chip inj" title="away with his national team on the day of the match">intl duty</span>' : p.suspended && !LU.nat ? '<span class="chip inj">susp.</span>' : ""}</td>
       ${LU.nat || LU.u20 ? `<td class="muted small">${esc(p.club || "")}</td>` : `<td class="lu-list">${p.junior ? "" : luListCell(p)}</td>`}</tr>`).join("")}</table></div>${LU.second ? '<div id="sec-matches"></div>' : ""}</div>`;
+  document.dispatchEvent(new Event("lineupdrawn"));
   if (LU.second) secondMatches($("#sec-matches"));
   wireMoves(view, luMove);
   wireGrass(view.querySelector(".pitchcard .pitch"), "p", luPlace, (i, x, y) => LU.roles[i] === "GK" ? "" : roleAt(x, y, LU.roles[i] === "CF" ? "CF" : "ST"));
@@ -323,7 +324,8 @@ function luSecondRow() {
     ${LU.second_active ? '<span class="chip ok">picked for the next match</span>' : ""}${hint("After its match the first team comes back. An injured or suspended player is replaced from outside the first eleven when anyone else can play there. The style is the club's, for both teams. Academy juniors may play too: the squad list marks them U20.")}</div>
     <div class="row lu-fixed comp-checks"><b>Every match of</b>${LU.second_comps.map(c => `<label class="sec-comp"><input type="checkbox" data-sec-comp="${esc(c.id)}" ${c.on ? "checked" : ""}> ${esc(c.name)}</label>`).join("")}</div>
     <div class="row lu-fixed comp-checks"><b>U20 side plays</b>${u20CompTicks(LU.second_comps)}
-      ${hint(U20_COMPS_HINT)}</div>`;
+      ${hint(U20_COMPS_HINT)}</div>
+    <div class="row lu-fixed"><button onclick="show('calendar')">Optional cups: stay out or choose who plays</button></div>`;
 }
 // every match the second team has played, season by season, the latest first; a score opens the match
 let SEC_MATCHES = null;
@@ -503,8 +505,8 @@ async function squadToggle(id) {
 // ------------------------------------------------------------------------------------------ live matchday
 let LV = null, LIVE_TIMER = null, LIVE_SPEED = 1, PANEL = false, SEEN_EVENTS = 0;
 const SPEEDS = { 1: 450, 2: 220, 4: 90 };
-const subsTxt = s => s.rolling ? "rolling subs" : `${s.subs_left} subs left`;    // Freestyle: unlimited, rolling
-const subsLong = s => s.rolling ? `rolling substitutions${s.fouls_half != null ? ` · ${s.fouls_half} foul${s.fouls_half === 1 ? "" : "s"} this half (the 10th gives the other side a shootout)` : ""}` : `${s.subs_left} substitutions left`;
+const subsTxt = s => s.rolling ? "rolling subs" : s.subs_left === 1 ? "1 sub left" : `${s.subs_left} subs left`;    // Freestyle: unlimited, rolling
+const subsLong = s => `<span>${s.rolling ? "rolling substitutions" : s.subs_left === 1 ? "1 substitution left" : `${s.subs_left} substitutions left`}</span>${s.fouls_half != null ? ` · <span>${s.fouls_half} foul${s.fouls_half === 1 ? "" : "s"} this half (the ${s.foul_limit || 10}th gives the other side a shootout)</span>` : ""}`;
 // Freestyle's shootout, how it went ("way_end", fm/matchmodel.shootout_outcome): for the lists of events
 const SO_WAY = { far: "from outside the box", box: "from inside the box", chip: "with a chip", round: "round the keeper" };
 const SO_END = { saved: "saved", wide: "wide", over: "over the bar", post: "off the post", time: "out of time", grab: "the keeper took the ball" };
@@ -514,7 +516,7 @@ function soText(how) {
   if (way === "round") return `went round the keeper, ${end === "time" ? "ran out of time" : end === "post" ? "hit the post" : "missed"}`;
   return (way === "chip" ? "chip " : "") + (SO_END[end] || "missed");
 }
-const EV_ICON = { somiss: ic("miss"), goal: ic("ball"), yellow: ic("yellow"), red: ic("red"), injury: ic("injury"), sub: ic("sub"), pens: ic("target"), penmiss: ic("miss"), chance: ic("chance"), nogoal: ic("close"), var: ic("target"), appeal: ic("target"), challenge: ic("target") };
+const EV_ICON = { somiss: ic("miss"), goal: ic("ball"), yellow: ic("yellow"), blue: ic("blue"), back: ic("sub"), red: ic("red"), injury: ic("injury"), sub: ic("sub"), pens: ic("target"), penmiss: ic("miss"), chance: ic("chance"), nogoal: ic("close"), var: ic("target"), appeal: ic("target"), challenge: ic("target") };
 const PEN_MISS = { saved: "saved", post: "hit the post", wide: "missed", over: "over the bar", missed: "missed" };
 const CHANCE_MISS = { saved: "saved", wide: "wide", blocked: "blocked", post: "off the post" };
 const PHASE_TXT = { "1H": "1st half", HT: "half time", "2H": "2nd half", ETB: "extra time next", ET: "extra time", FT: "full time" };
@@ -535,19 +537,25 @@ function teamBar(c, cls) {
 // the referee's decisions (fm/engine.py): goals that do not count, the video referee, Freestyle's challenges
 const NOGOAL_WHY = { offside: "offside", foul: "foul", handball: "handball" };
 const VAR_TXT = { pen_on: "penalty given", pen_off: "no penalty after all", red_on: "red card", red_off: "no red card, only a yellow" };
+const BLUE_WHY = { dissent: "dissent", tactical: "tactical foul", "second yellow": "second yellow" };       // Freestyle's blue card
 const EV_CALL = {
   nogoal: e => `<span>No goal, ${NOGOAL_WHY[e[4]] || "foul"}${e[5] === "var" ? " (VAR)" : ""}</span> <span data-raw>${esc(e[3])}</span>`,
   var: e => `<span>VAR: ${VAR_TXT[e[4]] || "checked"}</span> <span data-raw>${esc(e[3])}</span>`,
   appeal: () => `<span>Penalty appeal turned down</span>`,
   challenge: e => `<span>${e[5] === "won" ? "Challenge won" : "Challenge lost"}</span>`,
 };
+const backTxt = e => e[4] === "red" ? "on for the player sent off" : "on: the blue card's ten minutes are over";
+// what kind of goal: (P), (FK), (SO), (OG), or from a rebound; and x2 for one that counts double (Experimental mode)
+const goalTag = e => e[2] !== "goal" ? "" : (e[5] === "RB" ? ` (<span>rebound</span>)` : e[5] ? ` (${e[5]})` : "") + (e[8] > 1 ? ` <b title="this goal counts double">×2</b>` : "");
 // a match event: goals carry their kind, (P) penalty, (FK) direct free kick, (SO) Freestyle's shootout, (OG) own goal, and the assist
 function evText(e, full) {
   if (EV_CALL[e[2]]) return `${EV_ICON[e[2]]} ${EV_CALL[e[2]](e)} ${e[0]}'`;
   if (e[2] === "chance") return `${EV_ICON.chance} <span data-raw>${esc(e[3])}</span> big chance, ${CHANCE_MISS[e[4]] || "missed"} ${e[0]}'${full ? ` <span class="ast">xG ${(+e[5]).toFixed(2)}</span>` : ""}`;
   if (e[2] === "somiss") return `${EV_ICON.somiss} <span data-raw>${esc(e[3])}</span> (SO) ${soText(e[4])} ${e[0]}'${full ? ` <span class="ast">xG ${(+e[5]).toFixed(2)}</span>` : ""}`;
   if (e[2] === "penmiss") return `${EV_ICON.penmiss} <span data-raw>${esc(e[3])}</span> (P) ${PEN_MISS[e[4]] || "missed"} ${e[0]}'`;
-  const tag = e[2] === "goal" && e[5] ? ` (${e[5]})` : "";
+  if (e[2] === "blue") return `${EV_ICON.blue} <span data-raw>${esc(e[3])}</span> ${e[0]}'${full ? ` <span class="ast">${BLUE_WHY[e[4]] || ""}, ten minutes off</span>` : ""}`;
+  if (e[2] === "back") return `${EV_ICON.back} <span data-raw>${esc(e[3])}</span> ${e[0]}'${full ? ` <span class="ast">${backTxt(e)}</span>` : ""}`;
+  const tag = goalTag(e);
   const ast = full && e[2] === "goal" && e[4] ? ` <span class="ast">assist ${esc(e[4])}</span>` : "";
   const xg = full && e[2] === "goal" && e[6] != null ? ` <span class="ast">xG ${(+e[6]).toFixed(2)}</span>` : "";
   const so = full && e[2] === "goal" && e[5] === "SO" && e[7] ? ` <span class="ast">${soText(e[7])}</span>` : "";
@@ -558,6 +566,7 @@ function evText(e, full) {
 const stageTxt = m => m && m.stage ? ` – ${m.stage}${m.group ? " · " + m.group : ""}` : "";
 function firstLeg(f, txt) { return f ? `<div class="firstleg" title="${esc(txt || "")}">first leg: ${f[0]} – ${f[1]}</div>` : ""; }
 function drawLive() {
+  if (matchMedia("(max-width:700px), (max-width:960px) and (max-height:520px) and (pointer:coarse)").matches) window.scrollTo(0,0);
   document.body.classList.add("inlive");
   const me = LV.match, U = LV.groups.flatMap(g => g.games).find(x => x.user);
   const mine = me.sides[me.mine], st = me.stats;
@@ -607,6 +616,7 @@ function setGameRow(i, s) {
 }
 let HELD_ROW = null;          // [i, score] of the user's row, shown once the narrated kick is in
 function updateLive(d) {
+  if (!LV) return; // a tick may arrive after the manager left the match
   d = P2D.veil(d);                                // (what the 2D pitch has not shown yet stays untold)
   LV.minute = d.minute; if (d.phase) { LV.phase = d.phase; LV.progress = d.progress; LV.label = d.label; }
   if (d.match) LV.match = d.match;
@@ -624,7 +634,7 @@ function updateLive(d) {
   });
   $("#lv-min").textContent = clockTxt(LV); $("#lv-half").textContent = PHASE_TXT[LV.phase] || "";
   $("#lv-prog").style.transform = `scaleX(${LV.progress || 0})`;
-  const shown = sides.map(x => x.goals - [...PEN_HIDE].filter(k => me.events[k][2] === "goal" && me.events[k][1] === x.club.id).length);
+  const shown = sides.map(x => x.goals - [...PEN_HIDE].filter(k => me.events[k][2] === "goal" && me.events[k][1] === x.club.id).reduce((n, k) => n + (me.events[k][8] || 1), 0));
   $("#lv-fscore").textContent = `${shown[0]} × ${shown[1]}`;
   if (!hold && HELD_ROW) { setGameRow(...HELD_ROW); HELD_ROW = null; }
   if (!hold) fill($("#lv-stats"), [["possession", st.possession + "%", (100 - st.possession) + "%"], ["shots", st.shots[0], st.shots[1]],
@@ -648,8 +658,8 @@ function updateLive(d) {
   if (LV.pen && !PEN_PICK && !PEN_SHOW) openPenalty();
   LV.call = d.call !== undefined ? d.call : LV.call;
   if (LV.call && !PEN_PICK && !PEN_SHOW) openCall();
-  // stop for the user: something happened to his side (injury or red card)
-  if (fresh.some(e => e[1] === sides[me.mine].club.id && (e[2] === "injury" || e[2] === "red")) && LV.phase !== "FT" && !LV.assistant_subs) { pause(); openPanel(); }
+  // stop for the user: something happened to his side (injury, red or blue card)
+  if (fresh.some(e => e[1] === sides[me.mine].club.id && (e[2] === "injury" || e[2] === "red" || e[2] === "blue")) && LV.phase !== "FT" && !LV.assistant_subs) { pause(); openPanel(); }
   if (PANEL) drawPanel();
 }
 function play() {
@@ -688,7 +698,8 @@ function benchHtml(side, mine) {
 }
 function sidePos(side) { return side.pos ? side.on.map(p => side.pos[p.id] ? { x: side.pos[p.id][0], y: side.pos[p.id][1] } : null) : null; }
 function offLine(side) {
-  return side.off && side.off.length ? `<p class="muted small">Off: ${side.off.map(p => esc(p.short || p.name) + (p.red ? " (red)" : p.hurt ? " (injured)" : "")).join(", ")}</p>` : "";
+  const bin = side.bin || [];
+  return bin.map(p => `<p class="small">${ic(p.red ? "red" : "blue")} <span data-raw>${esc(p.short || p.name)}</span> <span>${p.red ? (p.left === 1 ? "a replacement in 1 minute" : `a replacement in ${p.left} minutes`) : p.left === 1 ? "back in 1 minute" : `back in ${p.left} minutes`}</span></p>`).join("") + (side.off && side.off.length ? `<p class="muted small">Off: ${side.off.map(p => esc(p.short || p.name) + (p.red ? " (red)" : p.hurt ? " (injured)" : "")).join(", ")}</p>` : "");
 }
 function drawPanel() {
   const me = LV.match, i = me.mine, s = me.sides[i], o = me.sides[1 - i];
@@ -706,7 +717,7 @@ function drawPanel() {
       <p><button id="pn-board">Tactics board…</button>${s.challenge != null ? ` <span class="chip ${s.challenge ? "ok" : ""}">${s.challenge ? "1 challenge left this half" : "no challenge left this half"}</span>` : ""}</p>
       ${s.on.filter(p => p.hurt).map(p => `<p class="warnline">${ic("injury")} ${esc(p.name)} is injured and can barely play: bring someone on for him.</p>`).join("")}
       ${offLine(s)}
-      <p class="muted" id="pn-msg">Drag a bench shirt onto a player to bring him on${s.rolling ? " (Freestyle: as often as you like, and a player who came off may go back on; he gets his legs back on the bench)" : ""}; drag two players on the pitch to swap their places. Space bar: back to the game.</p></div>`;
+      <p class="muted" id="pn-msg">Drag a bench shirt onto a player to bring him on${s.rolling ? " (as often as you like, and a player who came off may go back on; he gets his legs back on the bench)" : ""}; drag two players on the pitch to swap their places. Space bar: back to the game.</p></div>`;
   } else {
     const st = styleOf(o.style);
     body = `<div class="oppcol"><div class="row" style="justify-content:space-between"><b>${esc(o.club.name)}</b><span class="muted">${subsLong(o)}</span></div>
@@ -773,7 +784,7 @@ function openPenalty() {
   const pen = LV.pen, so = pen.kind === "so", me = LV.match, s = me.sides[me.mine];
   const box = penBox();
   box.innerHTML = `<div class="card penpick"><h3>${so ? ic("clock") : ic("ball")} ${so ? "Shootout" : "Penalty"} for ${esc(s.club.name)}! <span class="muted">${esc(pen.label)}'</span></h3>
-    <p class="muted">${so ? "Their 10th foul of the half: a run at the keeper from 35 yards, five seconds to score. " : ""}Who takes it? ${pen.keeper ? `${esc(pen.keeper)} is in goal.` : ""}</p>
+    <p class="muted">${so ? `<span>${pen.why === "pen" ? "A penalty, by the rules of this match: a run at the keeper from 35 yards, five seconds to score." : `Their ${pen.limit || 10}th foul of the half: a run at the keeper from 35 yards, five seconds to score.`}</span> ` : ""}<span>Who takes it?</span> ${pen.keeper ? `${esc(pen.keeper)} is in goal.` : ""}</p>
     <div class="so-pool">${pen.on.map(p => `<button class="so-p ${p.id === pen.usual ? "on" : ""}" data-id="${esc(p.id)}">${p.num ?? ""} ${esc(p.short)} <span class="muted">${p.role} · ${so ? "shootout" : "pen"} ${p.skill ?? p.pen}${p.id === pen.usual ? " · usual taker" : ""}</span></button>`).join("")}</div></div>`;
   box.scrollIntoView({ behavior: "smooth", block: "center" });
   box.querySelectorAll(".so-p").forEach(b => b.onclick = async () => {
@@ -786,14 +797,14 @@ function openPenalty() {
 }
 // Freestyle: a decision against his side; each side may ask for the replay once a half
 const CALL_TXT = { goal: "They score. The goal stands.", nogoal: "Your goal is disallowed.", pen: "Penalty to the other side.", nopen: "No penalty: the referee waves play on.",
-  red: "A red card for one of your players.", tenth: "The 10th foul of the half: a shootout for the other side." };
+  red: "A red card for one of your players." };
 const CALL_SEEN = { clear: "a clear mistake.", wrong: "it looks like a mistake.", tight: "too close to say.", right: "the referee looks right.", sure: "the referee is right." };
 function openCall() {
   const c = LV.call, box = penBox();
   if (box.querySelector(".callbox")) return;
   pause(); sndPlay("whistle");
   box.innerHTML = `<div class="card penpick callbox"><h3>${ic("target")} Challenge the call? <span class="muted">${esc(c.label)}'</span></h3>
-    <p><b>${CALL_TXT[c.kind] || ""}</b> ${c.name ? `<span data-raw>${esc(c.name)}</span>` : ""}</p>
+    <p><b>${c.kind === "tenth" ? `The ${c.limit || 10}th foul of the half: a shootout for the other side.` : CALL_TXT[c.kind] || ""}</b> ${c.name ? `<span data-raw>${esc(c.name)}</span>` : ""}</p>
     <p class="muted">The bench has seen the replay: <span>${CALL_SEEN[c.hint] || ""}</span></p>
     <div class="row"><button class="primary" data-ch="1">Challenge</button><button data-ch="0">Accept the call</button>${hint("One challenge a half. If the replay proves you right, the call is changed. Right or wrong, the next one comes only in the next half.")}</div></div>`;
   const near = () => { const r = box.getBoundingClientRect(); if (box.innerHTML && (r.top < 0 || r.bottom > innerHeight)) box.scrollIntoView({ behavior: "smooth", block: "center" }); };
@@ -858,11 +869,11 @@ function openShootout() {
 function drawShootout() {
   const so = LV.match.shootout, me = LV.match, mine = so.mine;
   const pick = SHOOTOUT.order;
-  $("#lv-panel").innerHTML = `<div class="card shootout"><h3>Penalty shoot-out</h3>
-    <p class="muted">Level on aggregate. Choose your kickers in order.${hint("Click players to add or remove them (five, then sudden death in the same order). The rest kick after them, the keeper last.")}</p>
-    <div class="so-grid"><ol class="so-order">${pick.map(id => { const p = so.on.find(x => x.id === id); return `<li data-id="${esc(id)}">${esc(p.name)} <span class="muted">pen ${p.pen}</span></li>`; }).join("")}</ol>
-    <div class="so-pool">${so.on.map(p => `<button aria-pressed="${pick.includes(p.id)}" class="so-p ${pick.includes(p.id) ? "on" : ""}" data-id="${esc(p.id)}">${p.num ?? ""} ${esc(p.short)} <span class="muted">${p.pos} · pen ${p.pen}</span></button>`).join("")}</div></div>
-    <p><button class="primary" id="so-go" ${pick.length ? "" : "disabled"}>Take the penalties ▸</button></p><div id="so-kicks"></div></div>`;
+  $("#lv-panel").innerHTML = `<div class="card shootout"><h3>${so.run ? "Shootout from 35 yards" : "Penalty shoot-out"}</h3>
+    <p class="muted"><span>${so.league ? "It ended level." : "Level on aggregate."}</span> <span>${so.run ? "Choose who runs at the keeper, in order." : "Choose your kickers in order."}</span>${hint("Click players to add or remove them (five, then sudden death in the same order). The rest kick after them, the keeper last.")}</p>
+    <div class="so-grid"><ol class="so-order">${pick.map(id => { const p = so.on.find(x => x.id === id); return `<li data-id="${esc(id)}">${esc(p.name)} <span class="muted">${so.run ? "shootout" : "pen"} ${p.pen}</span></li>`; }).join("")}</ol>
+    <div class="so-pool">${so.on.map(p => `<button aria-pressed="${pick.includes(p.id)}" class="so-p ${pick.includes(p.id) ? "on" : ""}" data-id="${esc(p.id)}">${p.num ?? ""} ${esc(p.short)} <span class="muted">${p.pos} · ${so.run ? "shootout" : "pen"} ${p.pen}</span></button>`).join("")}</div></div>
+    <p><button class="primary" id="so-go" ${pick.length ? "" : "disabled"}>${so.run ? "Start the shootout ▸" : "Take the penalties ▸"}</button></p><div id="so-kicks"></div></div>`;
   view.querySelectorAll(".so-p").forEach(b => b.onclick = () => {
     const id = b.dataset.id, k = pick.indexOf(id);
     if (k >= 0) pick.splice(k, 1); else pick.push(id);
@@ -892,7 +903,7 @@ function drawShootout() {
       log.scrollTop = log.scrollHeight;
     }
     const won = so2.result[mine] > so2.result[1 - mine];
-    box.querySelector(".so-board").insertAdjacentHTML("afterend", `<p class="so-result ${won ? "good" : "warnline"}"><b>${won ? "Through on penalties!" : "Out on penalties."}</b> ${so2.result[0]}–${so2.result[1]}</p>`);
+    box.querySelector(".so-board").insertAdjacentHTML("afterend", `<p class="so-result ${won ? "good" : "warnline"}"><b>${so2.league ? (won ? "You win the shootout!" : "You lose the shootout.") : so2.run ? (won ? "Through after the shootout!" : "Out after the shootout.") : won ? "Through on penalties!" : "Out on penalties."}</b> ${so2.result[0]}–${so2.result[1]}</p>`);
     SHOOTOUT = null; $("#lv-finish").hidden = false;
   };
 }

@@ -171,6 +171,8 @@ small { font:500 12px/1.5 var(--font); color:var(--muted) }
 .deal summary::-webkit-details-marker { display:none }
 .deal summary:hover b { color:var(--accent) }
 .deal b, .identity b { font-size:15px }
+.same-deal { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:16px; padding:13px 0; overflow-wrap:anywhere }
+.same-deal > small { text-align:right }
 .deal-amount { text-align:right; font-variant-numeric:tabular-nums }
 .deal-amount b { font-size:16px }
 .chevron { width:9px; height:9px; border:solid var(--muted); border-width:0 1.8px 1.8px 0; transform:rotate(45deg) }
@@ -287,6 +289,7 @@ small { font:500 12px/1.5 var(--font); color:var(--muted) }
 .sample .partner-mark { margin-bottom:8px }
 .sample small { display:block }
 .sample svg { flex:none }
+.two-sides { display:flex; gap:4px; flex:none }
 #studio { width:100%; justify-content:center }
 .cabinet { container-type:inline-size }
 @container (max-width: 515px) {
@@ -297,6 +300,7 @@ small { font:500 12px/1.5 var(--font); color:var(--muted) }
 @media(max-width:1060px) {
   .kit-studio { min-height:435px }
   .sample svg { width:72px }
+  .two-sides svg { width:56px }
 }
 @media(max-width:850px) {
   .kit-studio { position:static; min-height:0 }
@@ -375,3 +379,9 @@ button.card.fanbase:hover { box-shadow:0 4px 14px rgba(0,0,0,.08); transform:tra
 .hon-years i, .hon-key i { font-style:normal; font-weight:700; color:#14273e; background:#ffdc85; border-radius:4px; padding:0 5px }
 .hon-key { margin:0; font-size:13px }
 .hon-years button { font-size:12px; line-height:1.3; padding:0 7px; margin-left:4px; color:#ffdc85; background:#ffffff14; border:0; border-radius:4px }
+/* a partner that wants another deal (fm/renewals.py) */
+.deal .renewal { display:block; color:var(--accent); font-weight:600 }
+.proposal .renews { margin:0; padding:8px 10px; border-left:3px solid var(--accent); font-size:13px }
+.proposal .renews b { color:var(--accent) }
+.archive-head button.has-renewal::after { content:""; display:inline-block; width:7px; height:7px; margin-left:6px; border-radius:50%; background:var(--accent); vertical-align:1px }
+.archive-head button.has-renewal[aria-pressed=true]::after { background:currentColor }

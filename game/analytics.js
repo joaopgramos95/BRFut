@@ -1,7 +1,7 @@
 // No requests or analytics identifiers before consent. Careers and saves are never serialized here.
 (() => {
  const key='brfut.stats.v1.', choice=key+'choice', queue=key+'pending.'
- const desktop=location.protocol==='brfut:'
+ const desktop=location.protocol==='brfut:' || typeof desktopRequest==='function'
  const platform=!desktop?'Web':/Win/.test(navigator.platform)?'Windows':/Mac/.test(navigator.platform)?'Mac':'Linux'
  const now=()=>Date.now()
  const blocked=()=>navigator.globalPrivacyControl===true
@@ -85,6 +85,7 @@
  }
  function event(path,body,d){
   if(!d||d.error)return
+  if(!playing && path==='/api/state' && d.game){playing=true;record()}
   if((path==='/api/new'||path==='/api/load')&&d.ok){
    playing=true
    record(path==='/api/new'?'career':null,body?.club)

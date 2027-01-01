@@ -34,9 +34,9 @@ Cheaper shirts please the fans (the user's rule): below the usual price their tr
 FANS_TRUST a season, FANS_TRUST * sqrt(share of the way down from the usual price to the cost) (+2 about halfway,
 +3 at cost), paid with the monthly sales (MONTH_WEIGHT), so a price cut only for a month brings that month's part.
 
-Extra sponsor spots (fm/commercial.EXTRA_SLOTS: shoulder, side, hem, nape, shorts back, socks), beyond the usual
+Extra sponsor spots (fm/commercial.EXTRA_SLOTS: lower back, shoulder, side, hem, nape, shorts back, socks), beyond the usual
 four (front, back, sleeve, shorts), clutter the shirt: with 1 extra sales are as they were, 2 cost 8%, 3 cost
-13%, 4 cost 20%, 5 cost 22.5% and 6 cost 25% (CLUTTER).
+13%, 4 cost 20%, 5 cost 22.5%, 6 cost 25% and 7 cost 27.5% (CLUTTER).
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ UNITS_AT_50 = 250_000
 SLOPE_HIGH, SLOPE_LOW = 0.04, 0.07
 MAKER = {5: 1.10, 4: 1.0, 3: 0.92, 2: 0.86, 1: 0.80}
 NO_MAKER = 0.75
-CLUTTER = {0: 1.0, 1: 1.0, 2: 0.92, 3: 0.87, 4: 0.80, 5: 0.775, 6: 0.75}
+CLUTTER = {0: 1.0, 1: 1.0, 2: 0.92, 3: 0.87, 4: 0.80, 5: 0.775, 6: 0.75, 7: 0.725}
 MONTH_WEIGHT = (0.07, 0.06, 0.06, 0.06, 0.07, 0.07, 0.12, 0.11, 0.09, 0.08, 0.08, 0.13)   # January ... December
 BIG_RATIO = 1.5
 HYPE_FADE = 0.06

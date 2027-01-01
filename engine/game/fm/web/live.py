@@ -14,7 +14,7 @@ from ..styles import STYLES
 from .. import stylefit
 
 EV_KEEP = ("goal", "yellow", "red", "injury", "sub", "pens", "penmiss", "somiss", "chance",
-           "nogoal", "var", "appeal", "challenge")
+           "nogoal", "var", "appeal", "challenge", "blue", "back")
 
 
 def short(name: str) -> str:
@@ -269,7 +269,7 @@ def lineup_json(g, nat: bool = False) -> dict:
         from .. import freestyle as _fs
         nx = g.next_user_fixture()
         extra = {"takers": dict(getattr(g, "set_pieces", None) or {}), "kit": kit(g.w.clubs[g.user], g),
-                 "freestyle": _fs.career(g) or bool(nx and _fs.for_match(g, g.comps.get(nx.comp), nx)),
+                 "freestyle": _fs.shootouts(_fs.rules_for(g, g.comps.get(nx.comp), nx) if nx else _fs.career_rules(g)),
                  "custom": bool(ul), **(fixed_json(g) if not second else {"fixed": False}), **_second.status(g),
                  "second": second, "bench_open": bench_open}
     return {"formation": t.formation, "style": t.style, "marking": getattr(t, "marking", 50), "roles": roles, "formations": list(FORMATIONS),
@@ -397,7 +397,7 @@ def rearrange_for_formation(g, nat: bool = False):
 # ------------------------------------------------------------------------------------------------ live
 def _last_event(m, f):
     for e in reversed(m.events):
-        if e[2] in ("goal", "red", "yellow"):
+        if e[2] in ("goal", "red", "yellow", "blue"):
             return list(e)
     return None
 
@@ -412,7 +412,7 @@ def side_json(g, m, i) -> dict:
     for k, r in enumerate(slots_of(t.formation)):
         slot_order.setdefault(r, k)
     order = {"GK": 0, "DF": 1, "MF": 2, "FW": 3}
-    on = [player(p, r, s.condition.get(p.id, 1.0), {"yellow": s.yellows.get(p.id, 0), "hurt": p.id in m.injuries})
+    on = [player(p, r, s.condition.get(p.id, 1.0), {"yellow": s.yellows.get(p.id, 0), "blue": s.blues.get(p.id, 0), "hurt": p.id in m.injuries})
           for p, r in sorted(s.on, key=lambda x: (slot_order.get(x[1], 20 + 10 * order[LINE[x[1]]])))]
     if getattr(s, "rolling", False):        # Freestyle: everyone off the pitch, who came off may come back on
         on_ids, free = {p.id for p, _ in s.on}, {p.id for p in s.pool()}
@@ -422,29 +422,33 @@ def side_json(g, m, i) -> dict:
                 seen.add(p.id)
                 rest.append(p)
         bench = [player(p, None, s.condition.get(p.id) if p.id in s.condition else None,
-                        {"used": p.id not in free, "back": p.id in s.minutes_in}) for p in rest]
+                        {"used": p.id not in free, "back": p.id in s.minutes_in,
+                         "blue": s.blues.get(p.id, 0), "bin": max(1, s.bin[p.id]["until"] - m.tick) if p.id in s.bin else 0}) for p in rest]
     else:
         bench = [player(p, None, None, {"used": p.id in s.used_bench or p.id in gone}) for p in s.lineup.bench]
     off = [player(_anyone(g, pid), None, None, {"red": pid in m.reds, "hurt": pid in m.injuries})
            for pid in s.minutes_out if pid not in {p.id for p, _ in s.on}
-           and (not getattr(s, "rolling", False) or pid in s.gone)]
+           and (not getattr(s, "rolling", False) or pid in s.gone) and (pid not in s.bin or s.bin[pid].get("red"))]
     return {"club": club_brief(g, s.club, _young(g)), "formation": t.formation, "style": t.style, "marking": getattr(t, "marking", 50),
             "on": on, "bench": bench,
             "off": off, "subs_left": s.subs_left, "goals": s.goals, "pos": getattr(s, "pos", None),
-            "rolling": bool(getattr(s, "rolling", False)), "fouls_half": _half_fouls(m, i),
+            "rolling": bool(getattr(s, "rolling", False)), "fouls_half": _half_fouls(m, i), "foul_limit": m.foul_limit,
+            "blue": m.blue_cards,
+            "bin": [{"name": b["p"].name, "short": short(b["p"].name), "left": max(1, b["until"] - m.tick), "red": bool(b.get("red"))}
+                    for b in s.bin.values()],
             "board": getattr(t, "board", None) or {}, "challenge": challenge_left(m, i)}
 
 
 def challenge_left(m, i):
     """Freestyle: has the side still its challenge for this half?"""
-    if not getattr(m, "freestyle", False):
+    if not m.challenges:
         return None
     return i not in (getattr(m, "used_calls", {}).get(min(m.half, 3)) or [])
 
 
 def _half_fouls(m, i):
     """Freestyle: the side's fouls in this half (the tenth gives the other side a free kick from the D)."""
-    if not getattr(m, "freestyle", False):
+    if not m.foul_limit:
         return None
     return (getattr(m, "half_fouls", {}).get(m.half) or [0, 0])[i]
 
@@ -548,7 +552,7 @@ def pen_info(g, x):
     usual = (getattr(s.lineup, "takers", None) or {}).get(kind)
     on = sorted(((p, r) for p, r in s.on), key=lambda pr: (pr[1] == "GK", -skill(pr[0])))
     keeper = next((p.name for p, r in m.sides[1 - pp["side"]].on if r == "GK"), "")
-    return {"kind": kind, "label": pp["label"], "keeper": keeper, "usual": usual,
+    return {"kind": kind, "why": pp.get("why", ""), "limit": m.foul_limit, "label": pp["label"], "keeper": keeper, "usual": usual,
             "on": [{"id": p.id, "name": p.name, "short": short(p.name), "num": p.number, "role": r,
                     "skill": round(skill(p))} for p, r in on]}
 
@@ -560,14 +564,16 @@ def call_info(g, x):
     if not c or getattr(m, "pending_pen", None):
         return None
     from ..engine import call_hint
-    return {"kind": c["kind"], "name": c["name"], "label": c["label"], "hint": call_hint(c["seen"]), "half": min(m.half, 3)}
+    return {"kind": c["kind"], "limit": m.foul_limit, "name": c["name"], "label": c["label"], "hint": call_hint(c["seen"]), "half": min(m.half, 3)}
 
 
 def progress(m) -> float:
     """Share of the match played, added time included (for the clock bar)."""
+    if m.pace != 1.0:                        # the clock stops: no added time
+        return 1.0 if m.finished else round(min(1.0, m.tick / m.period_end[4 if len(m.added) > 2 else 2]), 3)
     total = m.period_end[2] + (m.added[0] if m.added[0] is not None else 5) + (m.added[1] if m.added[1] is not None else 7)
     if len(m.added) > 2:                     # extra time
-        total += 30 + sum(a or 1 for a in m.added[2:])
+        total += m.period_end[4] - m.period_end[2] + sum(a or 1 for a in m.added[2:])
     return 1.0 if m.finished else round(min(1.0, m.tick / total), 3)
 
 
@@ -579,7 +585,9 @@ def shootout_info(g, x) -> dict:
     comp = comp_of(g, x["comp"])
     stage = comp.stage_for(f) if comp else None
     from ..competition import KnockoutStage
-    if getattr(stage, "shootouts", False):          # a group stage where a draw goes to penalties
+    from ..matchrules import decides
+    league = bool(getattr(stage, "shootouts", False)) or decides(m.rules, stage)
+    if league:                                      # a group stage or a league where a draw goes to a shoot-out
         ms = []
     elif not (isinstance(stage, KnockoutStage) and f.decisive):
         return {"needed": False}
@@ -594,12 +602,14 @@ def shootout_info(g, x) -> dict:
         return {"needed": False}
     from .. import matchmodel as MM
     i = g.user_side(f) or 0
-    on = sorted((p for p, r in m.sides[i].on), key=lambda p: -MM.pen_skill(p))
-    return {"needed": True, "done": m.pens_result is not None,
+    run = m.rules["decider"] == "run"
+    skill = MM.shootout_skill if run else MM.pen_skill
+    on = sorted((p for p, r in m.sides[i].on), key=lambda p: -skill(p))
+    return {"needed": True, "league": league, "run": run, "done": m.pens_result is not None,
             "result": list(m.pens_result) if m.pens_result else None,
             "kicks": [list(k) for k in m.kicks] if m.pens_result else [],
             "mine": i, "on": [{"id": p.id, "name": p.name, "short": short(p.name), "num": p.number,
-                               "pen": round(MM.pen_skill(p)), "pos": detail(p)} for p in on]}
+                               "pen": round(skill(p)), "pos": detail(p)} for p in on]}
 
 
 def game_detail(g, k: int) -> dict:

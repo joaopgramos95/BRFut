@@ -34,7 +34,7 @@ async function busy(text, fn) {
 const kitSponsors = c => { const s = c.shirt_sponsors || {};
   return { crest: c.badge, supplier: c.supplier_logo, supplierName: c.supplier, sponsor: c.master, sponsorLogo: s.master && s.master.logo,
            sleeveName: s.sleeve?.name, shortsName: s.shorts?.name, sleeveLogo: s.sleeve && s.sleeve.logo, shortsLogo: s.shorts && s.shorts.logo,
-           extras: Object.fromEntries(["shoulder", "hem", "side", "nape", "shorts_back", "socks"].filter(k => s[k]).map(k => [k, { name: s[k].name, logo: s[k].logo }])) }; };
+           extras: Object.fromEntries(["lowback", "shoulder", "hem", "side", "nape", "shorts_back", "socks"].filter(k => s[k]).map(k => [k, { name: s[k].name, logo: s[k].logo }])) }; };
 const crest = c => c && c.badge ? `<img class="crest" src="${c.badge}" alt="">` : (c && c.flag ? `<span class="flag">${flagImg(c.flag)}</span>` : "");
 // a rivalry between the two clubs of a fixture (fm/rivalry.py): its name, how fierce, its rating out of 10
 const derbyChip = d => `<span class="derby" title="rivalry ${d.rating}/10 (how strong it is nowadays)">${ic("swords")} ${d.name ? esc(d.name) : "Rivals"} · ${d.feel} · ${d.rating.toFixed(1)}/10</span>`;
@@ -201,10 +201,10 @@ $("#btn-next").onclick = async () => {
 };
 
 function matchHtml(m) {
-  const ev = { goal: ic("ball"), yellow: ic("yellow"), red: ic("red"), injury: ic("injury"), sub: ic("sub"), pens: ic("target"), penmiss: ic("miss"), somiss: ic("miss"), ...EV_ICON };
-  const extra = e => e[2] === "sub" ? " for " + `<span data-raw>${esc(e[4])}</span>` : e[2] === "goal" ? (e[5] ? ` (${e[5]})` : "") + (e[5] === "SO" && e[7] ? ` <span class="muted">${soText(e[7])}</span>` : "") + (e[4] ? ` <span class="muted">assist ${esc(e[4])}</span>` : "") + (e[6] != null ? ` <span class="muted">xG ${(+e[6]).toFixed(2)}</span>` : "")
+  const ev = { goal: ic("ball"), yellow: ic("yellow"), blue: ic("blue"), red: ic("red"), injury: ic("injury"), sub: ic("sub"), pens: ic("target"), penmiss: ic("miss"), somiss: ic("miss"), ...EV_ICON };
+  const extra = e => e[2] === "sub" ? " for " + `<span data-raw>${esc(e[4])}</span>` : e[2] === "goal" ? goalTag(e) + (e[5] === "SO" && e[7] ? ` <span class="muted">${soText(e[7])}</span>` : "") + (e[4] ? ` <span class="muted">assist ${esc(e[4])}</span>` : "") + (e[6] != null ? ` <span class="muted">xG ${(+e[6]).toFixed(2)}</span>` : "")
     : e[2] === "penmiss" ? ` (P) ${({ saved: "saved", post: "hit the post", over: "over the bar" })[e[4]] || "missed"}`
-    : e[2] === "somiss" ? ` (SO) ${soText(e[4])}` : e[4] ? " · " + esc(e[4]) : "";
+    : e[2] === "somiss" ? ` (SO) ${soText(e[4])}` : e[2] === "blue" ? ` <span class="muted">${BLUE_WHY[e[4]] || ""}, ten minutes off</span>` : e[2] === "back" ? ` <span class="muted">${backTxt(e)}</span>` : e[4] ? " · " + esc(e[4]) : "";
   const sideName = id => id === m.home.id ? m.home.name : id === m.away.id ? m.away.name : "";
   const st = m.stats || {};
   return `<div class="card"><h3>${leagueLogo(m.comp)}${esc(m.comp_name)} · ${m.date}</h3>
@@ -215,7 +215,7 @@ function matchHtml(m) {
      · xG ${st.xg[0]} – ${st.xg[1]} · ${styleName(st.styles[0])} v ${styleName(st.styles[1])}</p>` : ""}
    <ul class="events">${(m.events || []).filter(e => e[2] !== "sub" || e[1] === S.club.id).map(e =>
      EV_CALL[e[2]] ? `<li>${evText(e)} <span class="muted">${esc(sideName(e[1]))}</span></li>` : `<li>${e[2] === "pens" ? "" : e[0] + "'"} ${ev[e[2]] || e[2]} <b data-raw>${esc(e[3])}</b>${extra(e)} <span class="muted">${esc(sideName(e[1]))}</span></li>`).join("")}</ul>
-   ${st.fouls ? `<p class="muted" style="text-align:center">Shots ${st.shots[0]}–${st.shots[1]} · corners ${st.corners[0]}–${st.corners[1]} · fouls ${st.fouls[0]}–${st.fouls[1]}${st.added ? ` · added time ${st.added[0]}' + ${st.added[1]}'` : ""}</p>` : ""}
+   ${st.fouls ? `<p class="muted" style="text-align:center">Shots ${st.shots[0]}–${st.shots[1]} · corners ${st.corners[0]}–${st.corners[1]} · fouls ${st.fouls[0]}–${st.fouls[1]}${st.added && (st.added[0] || st.added[1]) ? ` · added time ${st.added[0]}' + ${st.added[1]}'` : ""}</p>` : ""}
    ${st.kicks ? `<div class="muted" style="text-align:center">Shoot-out: ${st.kicks.map(k => `${k[2] ? ic("ball") : ic("miss")} <span data-raw>${esc(k[1])}</span>`).join(" · ")}</div>` : ""}</div>`;
 }
 function showMatch(m) { view.innerHTML = `<div id="press-card"></div>` + matchHtml(m) + `<p><button onclick="show('club')">Back to Home</button></p>`; pressCard($("#press-card"), "post", m.date); }
@@ -395,7 +395,7 @@ function viewKits(msg) {
       ["sleeve", "Sleeve sponsor", ks.sleeveName, ks.sleeveLogo], ["shorts", "Shorts sponsor", ks.shortsName, ks.shortsLogo],
       ["back", "Back sponsor", sh.back?.name, sh.back?.logo],
       // Every occupied optional slot supports size and colour controls.
-      ...[["shoulder", "Shoulder"], ["hem", "Hem (lower front)"], ["side", "Side of the shirt"], ["nape", "Nape"], ["shorts_back", "Shorts (back)"], ["socks", "Socks"]]
+      ...[["lowback", "Lower back"], ["shoulder", "Shoulder"], ["hem", "Hem (lower front)"], ["side", "Side of the shirt"], ["nape", "Nape"], ["shorts_back", "Shorts (back)"], ["socks", "Socks"]]
         .filter(([s]) => sh[s]?.name || sh[s]?.logo).map(([s, label]) => [s, label, sh[s].name, sh[s].logo])].filter(x => x[2] || x[3]);
     // the big drawing: front or back (the back shows the back sponsor and the number)
     const prevOpts = () => ({ ...kitSponsors(c), backName: sh.back?.name, backLogo: sh.back?.logo, back: !!viewKits.back, width: 250 });
@@ -492,7 +492,7 @@ async function viewTables(cid, year, host) {
         : inRegion.map(opt).join("")}</select>
      ${TABLE_YEAR ? `<span class="chip">past season</span>` : ""}</div>
      ${t.partial_until ? `<p class="muted small">This competition was recorded up to ${fmtDate(t.partial_until)}: the matches after that day were played before season archives existed.</p>` : ""}</div>
-   <div class="tbl-wrap"><div class="card tbl-main">${leagueLogo(cid) ? `<div class="tbl-title">${leagueLogo(cid, "big")}<h2>${esc(t.name)}</h2></div>` : ""}
+   <div class="tbl-wrap"><div class="card tbl-main">${leagueLogo(cid) ? `<div class="tbl-title">${leagueLogo(cid, "big")}<h2>${esc(t.name)}</h2></div>` : ""}${cupEntriesNote(t.entries)}${(t.rules || []).map(r => `<p class="muted small"><span>${r}</span></p>`).join("")}
    ${t.stages.map((s, sk) => s.type === "table" ? s.groups.map((g, gi) => `<h3 style="margin-top:14px">${esc(s.name)}${s.groups.length > 1 ? " · " + (s.group_names ? esc(s.group_names[gi]) : "group " + String.fromCharCode(65 + gi)) : ""}</h3>
      <table class="standings"><tr><th>#</th><th>Club</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">GF</th><th class="num">GA</th><th class="num">GD</th><th class="num">Pts</th></tr>
      ${g.map((r, i) => `<tr class="${r.club.id === me ? "me" : ""} ${s.plain_last && gi === s.groups.length - 1 ? "" : zone(s, i)}"><td>${i + 1}</td><td>${club(r.club)}</td><td class="num">${r.p}</td><td class="num">${r.w}</td>

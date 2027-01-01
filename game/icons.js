@@ -3,6 +3,7 @@
 const IC = {
   ball: '<circle cx="12" cy="12" r="9"/><path d="m12 7.6 4.2 3-1.6 4.9H9.4l-1.6-4.9ZM12 3v4.6M20.5 9.3l-4.3 1.3M17.2 19.3l-2.6-3.8M6.8 19.3l2.6-3.8M3.5 9.3l4.3 1.3"/>',
   yellow: '<rect class="f" x="6" y="3" width="12" height="18" rx="2.2"/>',
+  blue: '<rect class="f" x="6" y="3" width="12" height="18" rx="2.2"/>',
   red: '<rect class="f" x="6" y="3" width="12" height="18" rx="2.2"/>',
   injury: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M12 8v8M8 12h8"/>',
   sub: '<path d="M4 8.5h14M14.5 5 18 8.5 14.5 12M20 15.5H6M9.5 12 6 15.5 9.5 19"/>',

@@ -1,0 +1,163 @@
+.phone-dock, #top .phone-live-menu, .phone-jump, .phone-hint { display:none }
+@media (max-width:700px), (max-width:960px) and (max-height:520px) and (pointer:coarse) {
+  html { -webkit-text-size-adjust:100%; scroll-padding-block:68px 86px }
+  body { --dock:calc(64px + env(safe-area-inset-bottom)); --phone-line:#a4f7d728 }
+  body:not(.athome,.inlive) {padding-bottom:var(--dock)}
+  body:has(.phone-sheet[open]) {overflow:hidden}
+  body #game-nav {display:none}
+  body:not(.athome,.inlive) .phone-dock {
+    display:grid; grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;inset:auto 0 0;z-index:8;
+    padding:4px max(3px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(3px,env(safe-area-inset-left));
+    background:#021f20; border-top:1px solid #61958c80;box-shadow:0 -6px 22px #00141666
+  }
+  .phone-dock button {position:relative;display:grid;justify-items:center;align-content:center;gap:4px;padding:0;
+    font-size:clamp(10px,2.9vw,12px);height:55px;background:none;border:0;color:#c3ddd8;font-weight:600}
+  .phone-dock button.current {color:var(--neon);background:#123934}
+  .phone-dock .ic {width:22px;height:22px}
+  .phone-dock button:is([data-count],[data-alert])::after {content:attr(data-count);position:absolute;top:1px;left:56%;
+    min-width:16px;height:16px;line-height:16px;font-size:11px;background:#ff967c;color:#231411;border-radius:14px;padding:0 3px;font-weight:800}
+  .phone-dock button[data-alert]::after {min-width:8px;height:8px;left:63%;top:4px}
+  .phone-sheet {width:min(100%,560px);max-width:none;max-height:88dvh;overscroll-behavior:contain;margin:auto auto 0;
+    border:1px solid #44716b;border-bottom:none;border-radius:22px 22px 0 0;background:#032526;color:white;padding:0 14px calc(20px + env(safe-area-inset-bottom))}
+  .phone-sheet::backdrop {background:#001010bd}
+  .phone-title {display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#032526;padding:10px 0 6px;font-size:19px;border-bottom:1px solid var(--phone-line);z-index:1}
+  .phone-title button {width:44px;height:44px;padding:0}
+  .phone-sheet h3 {color:var(--neon);margin:18px 0 8px;letter-spacing:.08em;font-size:12px;text-transform:uppercase}
+  .phone-group {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .phone-group button {min-height:46px;line-height:1.25;text-align:left;font-weight:600;background:#103737;color:#f0fff7;border:1px solid var(--phone-line);padding:9px;overflow-wrap:anywhere}
+  .phone-group button.current {color:var(--neon);border-color:var(--neon)}
+  .toast {bottom:calc(var(--dock) + 10px);max-width:94vw}
+  body header#top {padding:7px 10px}
+  body:not(.athome) header#top {display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;grid-template-rows:auto auto;gap:0 7px;background:#011e20fa}
+  body:not(.athome,.inlive) header#top {position:sticky;top:0;z-index:7}
+  body:not(.athome) #top :is(.brand,.spacer) {display:none}
+  #top #btn-menu, #top .phone-live-menu {grid-area:1/1/3;min-height:44px;padding:0}
+  body.inlive #top .phone-live-menu {display:block;font-size:13px}
+  #top #clubhead {grid-area:1/2;min-width:0;gap:4px;padding:0;border:0;align-self:end}
+  #top #clubhead img {width:20px;height:20px}
+  #top #clubhead .cname {font-size:13px}
+  body:not(.athome) #top #date {grid-area:2/2;display:block;font-size:11px;align-self:start;color:#ddfff1;white-space:normal}
+  #top #btn-next {grid-area:1/3/3;min-height:44px;max-width:34vw;line-height:1.2;white-space:normal;padding:6px 9px;font-size:14px}
+  #top #lang {grid-area:1/4/3}
+  #top #lang-btn {min-height:44px;min-width:42px;justify-content:center}
+  body:not(.athome) #lang-btn :is(b,.lang-arrow) {display:none}
+  main#view {padding:10px;min-width:0}
+  #view :is(.card,.lineup,.grid,.grid2,.row,.row>*,.pitchwrap,.htmid,.subtabs,.featured,.games) {min-width:0;max-width:100%}
+  #view :is(.grid,.grid2,.lineup,.dashboard,.mg-grid,.htgrid.tabbed) {grid-template-columns:minmax(0,1fr)}
+  #view :is(.card,.dashboard .card) {padding:12px;overflow-x:auto}
+  #view .card,.scroll,.scrollx {overscroll-behavior-x:contain}
+  #view :is(select,textarea,input:not([type=range],[type=color],[type=checkbox],[type=radio],[type=file])) {font-size:16px;max-width:100%;min-height:42px}
+  #view :is(input[type=checkbox],input[type=radio]) {width:19px;height:19px;vertical-align:middle;flex:none;accent-color:var(--neon)}
+  #view :is(.subtabs,.row,.pm-kitpick,.mp-switch,.msg-cats,.match-links,.cp-list,.ng-foot,.pm-play) > button:not(.linkbtn,.hint) {min-height:42px;white-space:normal}
+  #view .row > label {overflow-wrap:anywhere}
+  #view .subtabs {display:flex;flex-wrap:wrap;gap:2px}
+  #view .subtabs button {padding:7px 10px}
+  .home .hero {padding:15px 10px}
+  .home .hero p {margin-bottom:0}
+  #view .home .htile {padding:13px}
+  .home #h-download {min-height:42px}
+  .mp-switch {display:flex}
+  .mp-switch button {flex:1}
+  #picker #cp-q {width:0;flex:1 1 120px;min-width:0!important}
+  #picker #cp-go {flex:none}
+  #picker .cp-club {min-height:54px}
+  #view .mp {height:clamp(320px,58dvh,520px)}
+  .dashboard-main>div:empty {display:none}
+  #view .fixture-team .club {white-space:normal;overflow-wrap:anywhere;line-height:1.17}
+  #view .fixture-competition {flex-wrap:wrap;text-align:center}
+  .match-links button {overflow-wrap:anywhere}
+  .pm-head .pm-play {display:grid;grid-template-columns:1fr 1fr;width:100%;gap:8px}
+  .pm-head .pm-play button.big {font-size:15px;padding:8px;line-height:1.3;min-width:0}
+  .pm-head .pm-kitrow {flex-direction:column;gap:5px}
+  .pm-head .pm-kitpick {display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+  .pm-head .pm-kitpick button {padding:5px 7px;border-radius:7px}
+  .lineup .pitchwrap {gap:8px;flex-direction:column}
+  #view .pitchwrap .pitch {width:100%;max-width:420px;align-self:center;flex:none}
+  #view .pitchwrap .benchcol {display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));width:100%;justify-items:center;column-gap:0;row-gap:9px}
+  .benchcol .benchlbl {grid-column:1/-1}
+  .lineup .pitchcard .row:has(#lu-form)>label {flex:1 1 110px;display:grid;gap:4px}
+  #view .takers {grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr))}
+  .phone-jump {display:flex;gap:6px;margin-bottom:10px}
+  .phone-jump button {flex:1;padding:6px;min-height:42px;font-weight:600}
+  .phone-hint {display:block;color:#c2e6db;font-size:12px;margin:5px 0 10px;line-height:1.35}
+  .phone-wide {--swipe:'Swipe for more →'}
+  html:lang(pt) .phone-wide {--swipe:'Deslize para ver mais →'}
+  html:lang(es) .phone-wide {--swipe:'Desliza para ver más →'}
+  .phone-wide::before {content:var(--swipe);display:block;position:sticky;left:0;color:var(--neon);font-size:12px;font-weight:600;margin-bottom:6px}
+  .phone-wide :is(td,th) {padding:8px 6px}
+  .phone-wide :is(td:has(>a.pname),th[data-sort=name]) {position:sticky;left:0;z-index:1;max-width:36vw;white-space:normal;background:#103634!important;box-shadow:1px 0 #407069}
+  .phone-wide td .pname {overflow-wrap:anywhere}
+  .phone-wide>h3 {position:sticky;left:0}
+  #view .squadlist tr {height:46px}
+  .cardov {padding:6px}
+  .cardov :is(.confirmbox,.matchpop,.pcard-wrap) {max-width:100%;max-height:92dvh;overflow:auto;overscroll-behavior:contain}
+  body.inlive main#view {padding:6px}
+  #view .live {gap:6px}
+  #view .live>.livebar {order:-1;position:sticky;top:0;z-index:6;gap:4px;padding:6px;grid-template-columns:auto 1fr}
+  .live.with2d .livebar :is(.clock,.prog) {display:none}
+  .livebar .ctrl {display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(96px,1.8fr);gap:4px}
+  .livebar .ctrl button,.livebar .ctrl #lv-view2 {min-height:42px;min-width:0;padding:4px;font-size:14px}
+  .livebar .ctrl #lv-view2 {width:100%;max-width:none;font-size:16px}
+  .livebar #lv-changes {grid-column:1/6;line-height:1.2}
+  .livebar .ctrl label {display:flex;align-items:center;line-height:1.15;font-size:11px}
+  .livebar .ctrl:has(#lv-finish:not([hidden]))>:not(#lv-finish) {display:none}
+  .livebar #lv-finish {grid-column:1/-1}
+  #lv-2d .p2-strip {gap:4px}
+  #lv-2d .p2-club {gap:4px;overflow-wrap:anywhere}
+  #lv-2d .p2-banner {padding:6px 8px}
+  #lv-2d .p2-banner span {white-space:normal}
+  #lv-2d .p2-banner b {font-size:18px}
+  #lv-2d .p2-say {font-size:13px}
+  #lv-2d {padding:6px}
+  #view #lv-panel,#view #lv-2d {scroll-margin-top:48px}
+  @media(max-height:520px){
+    body:not(.athome,.inlive) header#top,#view .live>.livebar {position:static}
+    body:not(.athome,.inlive) {--dock:calc(46px + env(safe-area-inset-bottom))}
+    .phone-dock button {height:37px;display:flex;gap:6px;align-items:center}
+    .phone-dock .ic {width:17px}
+    .phone-group {grid-template-columns:repeat(3,1fr)}
+    html {scroll-padding-top:6px}
+  }
+}
+@media (max-width:700px), (max-width:960px) and (max-height:520px) and (pointer:coarse) {
+  #top #btn-next {font-size:13px;padding-inline:5px;max-width:36vw;text-wrap:balance}
+  .phone-wide :is(td:has(>a.pname),th[data-sort=name]), .phone-wide:has(.num-btn) th:nth-child(4) {min-width:clamp(96px,31vw,140px);word-break:normal;overflow-wrap:normal}
+  .phone-wide:has(.num-btn) th:nth-child(4) {position:sticky;left:0;background:#103634;z-index:1}
+  #view .pitchcard .row:has(#lu-form)>label {grid-template-columns:minmax(0,1fr)}
+  #view .pitchcard select {min-width:0;width:100%}
+  #view .pitchwrap .benchcol .tok {width:100%;max-width:62px}
+  #view .benchcol .st {gap:2px;font-size:9px}
+  #view .benchcol .en {width:13px}
+  .phone-jump {margin-top:0}
+  #view .livebar .ctrl #lv-view2 {padding:2px;font-size:14px}
+  #view .livebar .ctrl {grid-template-columns:repeat(5,minmax(0,1fr)) minmax(92px,2.3fr)}
+  #view .livebar {background:#032526}
+  #view .livebar .ctrl label {color:#d4f3e5}
+  .phone-dock .ic-pitch {color:inherit}
+  .phone-dock button:disabled {opacity:.5}
+  #view .phone-wide td a.pname {overflow-wrap:break-word}
+  body:not(.athome) #top #date {line-height:1.2}
+  body:not(.athome) #top #clubhead .cname {line-height:1.4}
+}
+.phone-return {display:none}
+@media (max-width:700px), (max-width:960px) and (max-height:520px) and (pointer:coarse) {
+  #picker .row:has(#cp-logo) {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+  #picker .row #cp-q {width:100%}
+  #picker .row #cp-country {grid-column:1/-1}
+  #picker .row #cp-comp {grid-column:1/3}
+  #picker .row #cp-logo {justify-self:center}
+  #picker #cp-logo img {margin:0;max-width:42px}
+  #view .msg-wrap.card {padding:6px}
+  .msg-wrap .msg-row .msg-sub b,.home-inbox .msg-row .msg-sub b {white-space:normal;overflow-wrap:anywhere}
+  .msg-wrap .msg-read {padding:10px}
+  .msg-wrap .msg-read:is(.phone-closed,:not(:has(.msg-head))),.msg-wrap:has(.msg-head):not(:has(.phone-closed)) .msg-list {display:none}
+  .phone-return {display:block;color:var(--neon);min-height:42px;margin-bottom:14px}
+  .phone-actions {margin-top:10px}
+  .phone-actions button {text-align:center;background:#1a5146}
+  .phone-actions button:first-child {background:var(--neon);color:#02241d}
+  .pm-head + #press-card:not(:empty) {margin-top:12px}
+  .phone-jump button {font-size:13px;padding-inline:3px}
+  .phone-wide th[data-sort=name] {background:#103634}
+  #view .row:has(#lu-form) {scroll-margin-top:5px}
+  #view .livebar .ctrl #lv-view2 {font-size:16px}
+}

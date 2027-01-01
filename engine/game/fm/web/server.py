@@ -21,7 +21,7 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import quote, parse_qs, urlparse
 
-from .. import academy, commercial, creator, scouting, u20, editor, faces, intl, market, messages, search, transfers, world
+from .. import academy, commercial, creator, scouting, u20, editor, faces, intl, market, messages, renewals, search, transfers, world
 from datetime import timedelta
 from .. import morale as _morale
 from ..competition import KnockoutStage, RoundRobinStage
@@ -76,6 +76,13 @@ def region_of(comp) -> str:
     return "International" if c in CONFEDERATIONS or not c else c
 
 from ..model import ban_scope
+
+
+def table_rules(g) -> list:
+    """The rules of an Experimental career that change the points in the tables."""
+    from .. import freestyle, matchrules
+    r = freestyle.career_rules(g)
+    return matchrules.summary({**matchrules.NORMAL, "draws": r["draws"], "bonus": r["bonus"]}) if r else []
 
 
 class App:
@@ -214,6 +221,9 @@ class App:
             name = commercial.clean_partner(d) if isinstance(d, str) else None
             if slot in ("kit", "master", "back", "sleeve", "shorts") and name:
                 out[slot] = {"name": name, "logo": brand_url(m, name)}
+        low = commercial.lower_back(m, m.club_deals.get(cid) or {})
+        if low:
+            out["lowback"] = {"name": low, "logo": brand_url(m, low)}
         return out
 
     def club_json(self, cid: str, full: bool = False) -> dict:
@@ -801,6 +811,9 @@ class App:
             return legends.available(self.base_world())
         if path == "/api/women/names":              # the women among the men, for the texts about them (i18n.js)
             return women.names(self.g())
+        if path == "/api/rules":           # the rules Experimental mode lets the user change (fm/matchrules.py)
+            from .. import matchrules
+            return {"groups": matchrules.json()}
         if path == "/api/women":                    # New game: the women's clubs that can join the men's leagues (fm/women.py)
             return women.available(self.base_world())
         if path == "/api/clubs":
@@ -907,6 +920,9 @@ class App:
             from .. import regional
             return dict(extras.status(g), berths=regional.preferences(g),
                         preference=getattr(g, "regional_choice", {}).get((g.year, g.user), "D"))
+        if path == "/api/entries":         # the optional cups of the user's club: who plays them, or stay out (fm/entries.py)
+            from .. import entries
+            return entries.status(g)
         if path == "/api/seasons":         # seasons whose tables and results can be looked at
             return [g.year] + sorted(getattr(g, "archive", {}), reverse=True)
         if path == "/api/comps" and q.get("year") and int(q["year"][0]) != g.year:
@@ -969,7 +985,8 @@ class App:
                     tabs = [] if pending_draw else s.tables()
                     names = getattr(s, "group_names", None)
                     if hasattr(s, "full_table"):        # conferences: the overall table too
-                        tabs, names = tabs + [s.full_table()], list(names or []) + [getattr(s, "overall_label", "Supporters' Shield (overall)")]
+                        tabs, names = tabs + [s.full_table()], list(names or []) + [getattr(
+                            s, "overall_label", "Supporters' Shield (overall)" if hasattr(comp, "shield") else "All clubs")]
                     stages.append({"type": "table", "name": s.name, "group_names": names,
                                    "plain_last": hasattr(s, "full_table"),
                                    "zones": zones, "zone_labels": zone_labels, "matchdays": matchdays,
@@ -999,7 +1016,11 @@ class App:
                                    "series": [s.round_legs(r) == 3 for r in range(s.n_rounds)],
                                    "rounds": rounds, "champion": self.club_json(s.winner) if s.winner else None})
             arc = getattr(g, "archive", {}).get(int(year)) if year and int(year) != g.year else None
+            from .. import entries
+            who = entries.absent(g, cid) if not year or int(year) == g.year else {}
             return {"id": cid, "name": comp.name, "stages": stages, "year": int(year) if year else g.year,
+                    "rules": table_rules(g),
+                    "entries": {k: [self.club_json(c) for c in v] for k, v in who.items() if v},
                     "partial_until": arc.get("partial_until") if arc and cid not in arc.get("complete", [cid]) else None,
                     "awards": awards.table(g, cid, int(year) if year else g.year, self.club_json) if comp.finished() else [],
                     **self.scorer_tables(comp)}
@@ -1086,11 +1107,18 @@ class App:
                     return {}
                 rep = g.market.kit_reputation(k.partner)
                 return {"kit_rep": round(rep), "kit_tier": commercial.kit_tier(rep)}
-            return {"contracts": [dict(asdict(k), **kit_info(k), label=commercial.SLOT_LABELS[k.slot],
+            doing = renewals.live(g, c.id)            # the club's recent success: who would stay (fm/renewals.py)
+            def stays(k):
+                last = k.status == "active" and k.end() == g.year and renewals.can_renew(k)
+                return {"renewal": round(renewals.chance(doing), 2)} if last else {}
+            return {"success": round(doing, 2),
+                    "contracts": [dict(asdict(k), **kit_info(k), **stays(k), label=k.label(), also=getattr(k, "also", ""),
                                        logo_url=brand_url(g.market, k.partner),
                                        exit_cost=round(k.club_exit_fee * k.remaining_value(g.year, g.date.month)))
                                   for k in c.contracts],
                     "offers": {s: [dict(asdict(o), **kit_info(o), sector=commercial.sector_of(o.partner),
+                                        local=commercial.local_tag(o.partner, c),
+                                        also=getattr(o, "also", ""), same_side=o.partner in commercial.taken_by(c),
                                         logo_url=brand_url(g.market, o.partner))
                                    for o in offs] for s, offs in g.offers.items()},
                     "labels": commercial.SLOT_LABELS, "exposure": round(c.exposure, 1),
@@ -1199,6 +1227,9 @@ class App:
             from .. import extras               # the optional tournaments, when the box was ticked (fm/extras.py)
             extras.setup(self.game, bool(body.get("extras")))
             self.game.freestyle = bool(body.get("freestyle"))   # Freestyle mode for the whole career (fm/freestyle.py)
+            if isinstance(body.get("experimental"), dict):      # Experimental mode: rules of the user's choice (fm/matchrules.py)
+                from .. import matchrules
+                self.game.freestyle, self.game.experimental = False, matchrules.full(body["experimental"])
             self.game.fair_play = bool(body.get("fair_play"))   # financial fair play (fm/budgets.py)
             if challenge:
                 challenges.setup(self.game, challenge["id"], challenge.get("rival"), changed)
@@ -1424,7 +1455,10 @@ class App:
             f = g.next_user_fixture()
             if f is None:
                 return {"error": "no match"}
-            _fs.choose(g, g.comps.get(f.comp), f, bool(body.get("on")))
+            if isinstance(body.get("rules"), dict):             # Experimental mode: the rules themselves
+                _fs.set_rules(g, body["rules"])
+            if "on" in body:
+                _fs.choose(g, g.comps.get(f.comp), f, body.get("on"))
             return _fs.json(g, g.comps.get(f.comp), f)
         if path == "/api/prematch/kit":          # the user's kit for his next match: home / away / third / auto
             from .. import matchkits
@@ -1494,6 +1528,9 @@ class App:
                 g.regional_choice = {(g.year, g.user): body["preference"]}
             extras.choose(g, body.get("on"), body.get("next"))
             return {"ok": True, **extras.status(g)}
+        if path == "/api/entries":          # one optional cup: first, second, u20, or out (fm/entries.py)
+            from .. import entries
+            return {**entries.choose(g, str(body.get("id")), body.get("role")), **entries.status(g)}
         if path == "/api/season":           # roll over: only from the season break
             return self.change_year()
         if path == "/api/commercial/accept":
@@ -1502,12 +1539,13 @@ class App:
             offer = g.offers[slot][int(body["index"])]
             if commercial.active(c, slot):
                 return {"ok": False, "msg": "That slot is taken."}
-            if offer.kind == "sponsor" and offer.partner in commercial.taken_by(c):
+            if not commercial.may_sign(c, offer):
                 return {"ok": False, "msg": f"{offer.partner} is already on the shirt."}
             commercial.sign(c, offer, g.uid())
+            renewals.answered(g, slot)
             del g.offers[slot]
             commercial.drop_clashing(g.offers, c)       # other offers from the same company are withdrawn
-            g.news.append(f"{g.date}: signed with {offer.partner} ({commercial.SLOT_LABELS[slot]}), "
+            g.news.append(f"{g.date}: signed with {offer.partner} ({offer.label()}), "
                           f"€{offer.annual:,.0f}/year for {offer.years} season(s).")
             return {"ok": True}
         if path == "/api/commercial/break":

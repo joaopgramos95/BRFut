@@ -1,0 +1,45 @@
+#player-bar {display:flex;align-items:center;justify-content:center;gap:4px;padding:3px 12px;background:linear-gradient(105deg,#052829,#0e3734 50%,#042423);border-block:1px solid #89dcbd22;color:#f3fff9;min-width:0}
+#player-bar .now {display:flex;align-items:center;gap:11px;width:clamp(185px,24vw,365px);min-width:0;margin-right:8px}
+#player-bar .now div {min-width:0;line-height:1.2}
+#player-bar :is(strong,small) {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#player-bar strong {font-size:13px;font-weight:650}
+#player-bar small {font-size:11px;color:#b3d6cc}
+#player-bar i {display:flex;gap:2px;align-items:center;height:21px}
+#player-bar i b {width:3px;height:7px;border-radius:4px;background:#5dffa1}
+#player-bar i b:nth-child(even) {height:14px;animation-delay:-.42s}
+#player-bar i b:nth-child(3) {height:20px;animation-delay:-.25s}
+@media(prefers-reduced-motion:no-preference){#player-bar.playing i b {animation-name:br-pulse;animation-duration:.75s;animation-iteration-count:infinite;animation-direction:alternate}}
+@keyframes br-pulse {to{transform:scaleY(.4)}}
+#player-bar button {display:inline-flex;align-items:center;justify-content:center;color:inherit;flex:none;width:34px;height:34px;border-radius:50%;background:transparent;border:0;padding:0;font-size:15px}
+#player-bar button:hover:enabled {background:#206052}
+#player-bar button.toggle {background:#5dffa1;color:#002920}
+#player-bar button.toggle:hover {background:#a2ffc7}
+#player-bar .rew svg {transform:scaleX(-1)}
+#player-bar :is(.rew,.skip) path {fill:currentColor}
+#player-bar button.change {width:auto;gap:7px;border-radius:9px;margin-left:10px;padding:0 12px;border:1px solid #7dbba34a;color:#dbf9ed;font-size:13px;font-weight:600}
+#player-sheet {background:#062b2c;color:#eefdf7;border:1px solid #467369;border-radius:18px;padding:0 20px 18px;width:min(740px,94vw);max-height:85dvh;overscroll-behavior:contain}
+#player-sheet::backdrop {background:#001210be}
+#player-sheet .player-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;background:#062b2c;padding:14px 0;position:sticky;top:0}
+#player-sheet h2 {margin:0;font-size:19px}
+#player-sheet .mu-what {overflow-wrap:anywhere}
+#player-sheet .player-heading button {height:40px;width:40px;padding:0}
+#mu-list .local-queue {display:grid;max-height:28vh;overflow:auto;gap:4px;margin:10px 0}
+#mu-list .local-queue button {text-align:left;overflow-wrap:anywhere}
+#mu-list .local-queue .current {color:#75ffac;border-color:#75ffac}
+@media(min-width:1210px){
+ body:not(.athome):has(#player-bar) {grid-template-rows:auto auto 1fr}
+ #player-bar {grid-column:1/-1;grid-row:2}
+ body:not(.athome):has(#player-bar) main#view,body:not(.athome):has(#player-bar) #game-nav {grid-row:3}
+}
+@media(max-width:700px){
+ #player-bar {padding:1px 6px;gap:0}
+ #player-bar .now {flex:1;gap:6px;margin-right:2px}
+ #player-bar i {gap:1px}
+ #player-bar i b {width:2px}
+ #player-bar button,#player-bar button.change {width:42px;height:42px;margin:0;padding:0}
+ #player-bar button.toggle {height:36px;width:36px;margin:0 3px}
+ #player-bar button.change span {display:none}
+ #player-bar button.change {border:0;font-size:17px;color:#6affe0}
+ #player-sheet {padding-inline:12px}
+ #mu-list button {min-height:42px}
+}

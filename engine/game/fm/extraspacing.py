@@ -111,6 +111,7 @@ def space(g, news: bool = True) -> int:
     if not todo:
         regional.space(g)
         return 0
+    regional.space(g, first=True)                              # the CBF's cups choose their days first
     concerned = {c for _, _, f in todo for c in (f.home, f.away)}
     fixed = {c: defaultdict(float) for c in concerned}         # club -> day -> what the regular matches cost
     other = {c: defaultdict(float) for c in concerned}         # the same for optional matches and friendlies

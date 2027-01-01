@@ -25,6 +25,7 @@ const msgLine = (m, sel) => `<button class="msg-row ${m.read ? "" : "unread"} ${
 
 // messages that lead somewhere, without waiting for a decision
 const MSG_GO = { draw: ["Watch the draw", a => drawShow(a.ref)], totw: ["See the team", a => { markTab("roundup"); TAB = "roundup"; return viewRoundup(a.ref); }],
+  cups: ["Choose who plays the cups", () => show("calendar")],
   u20nat: ["U20 national teams", () => { U20_SUB = "nations"; show("u20"); }] };
 function msgActions(m) {
   if (!m.action || m.action.kind === "talks") return "";

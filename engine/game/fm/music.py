@@ -106,7 +106,7 @@ tell application "Music"
 end tell
 end run''',
 }
-_DO = {"pause": "pause", "play": "play", "next": "next track"}
+_DO = {"pause": "pause", "play": "play", "next": "next track", "previous": "previous track"}
 _LISTS = '''tell application "Music" to set n to name of playlists
 set AppleScript's text item delimiters to character id 31
 return n as text'''
@@ -256,7 +256,7 @@ class Player:
         threading.Thread(target=self._work, args=(self._serial, service, connect, self.chosen), daemon=True).start()
 
     def do(self, what: str):
-        """pause, play, next."""
+        """pause, play, next, previous."""
         service = self.service
         if service and what in _DO:
             threading.Thread(target=self._command, args=(service, what), daemon=True).start()

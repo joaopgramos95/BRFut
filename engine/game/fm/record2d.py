@@ -13,13 +13,17 @@ random number and changes no decision, so the match is the same with or without 
 A record's "acts", in order, each with "t", "side" (0 home, 1 away) and mostly "p" (a player's id):
     shot       q (its xG), how: goal/saved/wide/blocked/post, or net (in the net, what it is worth follows); src: open/fk/
                corner/setpiece; assist; taker
+               far: from outside the box (only when that counts double); src rebound: the keeper could only parry the last one
+    (worth)    on a goal: it counts double
     og         p is the other side's player who scored it; how: goal/net
     count      a "net" that counts after all (assist, og);  nogoal  one that does not (why, by: var/ref/challenge)
     award      a penalty for side (var: from the monitor; quiet: after a challenge, nobody goes down again)
     pen        q, how: goal/saved/post/wide/over
     so         Freestyle's shootout, how: "way_end" (matchmodel.shootout_outcome)
     ask        kind: the match waits for the user, always the last act of its record
-    corner     the taker;   foul  side commits it, card ""/yellow/red/wait, second (yellow), var red_on/red_off
+    corner     the taker;   foul  side commits it, card ""/yellow/blue/red/wait, var red_on/red_off, second: what a card
+               for one more offence came from: true (a second yellow), "third" (a third), "yellow" (after a blue), "blue"
+    back       p comes on: a blue card's ten minutes are over
     card       a card given later than its foul;   appeal  no penalty given;   var  what: pen_off
     challenge  side, kind, won
     injury     days;   sub  p comes on, out, fly (Freestyle: without stopping the match)
@@ -223,25 +227,29 @@ class Recording:
 
     def _count_goal(self, i, scorer, tag="", assist=None, xg=None, how=None):
         self._hear()
+        was = self.sides[i].goals
         super()._count_goal(i, scorer, tag, assist, xg, how)
+        double = {"worth": self.sides[i].goals - was} if self.sides[i].goals - was > 1 else {}
         if self._open is not None and self._acts[-1] is self._open:
-            self._open["how"] = "goal"
+            self._open.update(how="goal", **double)
         else:                                              # in the net a while ago: a decision came between
-            self._add("count", i, scorer.id, assist=assist.id if assist is not None else None, og=tag == "OG")
+            self._add("count", i, scorer.id, assist=assist.id if assist is not None else None, og=tag == "OG", **double)
 
     def _no_goal(self, i, scorer, why, by):
         self._hear()
         super()._no_goal(i, scorer, why, by)
         self._add("nogoal", i, scorer.id if scorer else None, why=why, by=by)
 
-    def _shot(self, i, shooter, q, tag="", assist=None):
+    def _shot(self, i, shooter, q, tag="", assist=None, far=False):
         self._hear()
-        src = "fk" if tag == "FK" else {(i, "corner"): "corner", (i, "fk"): "setpiece"}.get(self._last, "open")
+        src = "fk" if tag == "FK" else "rebound" if tag == "RB" else {(i, "corner"): "corner", (i, "fk"): "setpiece"}.get(self._last, "open")
         last = self._acts[-1] if self._acts else None
         taker = last["p"] if src == "corner" and last and last["t"] == "corner" else None
         was = self.on_target[i]
         a = self._open = self._add("shot", i, shooter.id, q=round(q, 4), how="net", src=src, assist=None, taker=taker)
-        goal = super()._shot(i, shooter, q, tag, assist)
+        if getattr(self, "rules", {}).get("double") in ("far", "both") and src == "open":
+            a["far"] = far                                 # (where he shoots from matters)
+        goal = super()._shot(i, shooter, q, tag, assist, *([far] if far else []))
         self._open = None
         if not goal:
             a["how"] = "saved" if self.on_target[i] > was else self._miss
@@ -279,18 +287,37 @@ class Recording:
         self._hear()
         super()._send_off(i, p, why)
         self._was[i] = [q for q in self._was[i] if q is not p]
-        self._card(i, p, "red", why == "second yellow")
+        self._card(i, p, "red", {"second yellow": True, "third yellow": "third", "yellow after a blue": "yellow", "blue after a yellow": "blue",
+                                 "second blue": "blue"}.get(why, False))
 
     def _book(self, i, p):
         self._hear()
-        n = len(self.reds)
         super()._book(i, p)
-        if len(self.reds) == n:
+        if any(q is p for q, _ in self.sides[i].on):       # (else it was a blue or a red card: told there)
             self._card(i, p, "yellow")
 
+    def _sit_out(self, i, p, why):
+        self._hear()
+        super()._sit_out(i, p, why)
+        self._was[i] = [q for q in self._was[i] if q is not p]
+        self._card(i, p, "blue", why == "second yellow")
+
+    def _back(self, i, pid, quiet=False):
+        self._hear()
+        n = len(self.sides[i].on)
+        super()._back(i, pid, quiet)
+        if len(self.sides[i].on) == n:                     # (nobody was left to come on for a player sent off)
+            return
+        p = self.sides[i].on[-1][0]
+        self._was[i] = self._was[i] + [p]
+        if not quiet:
+            self._add("back", i, p.id)
+
     def _whistle(self):
-        self._stamp = (self.label, self.half, self.minute, self.extra)
-        super()._whistle()
+        at = self.label, self.half, self.minute, self.extra
+        super()._whistle()                                 # (what the whistle ended is told now: the second half may have
+        self._stamp = *at, "FT" if self.finished else "HT" if self.at_ht else "ETB" if self.at_et_break else \
+            "ETH" if self.half != at[1] else ""            #  begun when the record is closed)
 
     # ------------------------------------------------------------------------------ minutes, and what comes between
     take_penalty = _listens("take_penalty")
@@ -303,6 +330,8 @@ class Recording:
 
     def step(self):
         rest = []
+        if self._stamp:                                    # (the decision that ended the half, not yet put on record)
+            self.flush()
         if self._resting():                                # changes made at the break are in place when it is over
             rest, self._acts = self._acts, []
         else:
@@ -339,7 +368,7 @@ class Recording:
         """Where the scene that ends with the question at place `at` begins."""
         a, k = self._acts[at], at - 1
         first = {"pen": ("award",), "goal": ("shot", "og"), "nogoal": ("shot",), "nopen": ("appeal",),
-                 "red": ("foul",), "so": ("foul",), "tenth": ("foul",)}[a["kind"]]
+                 "red": ("foul",), "so": ("foul", "award"), "tenth": ("foul",)}[a["kind"]]
         if a["kind"] == "pen" and k >= 0 and self._acts[k]["t"] == "challenge":
             k -= 1
         if k < 0 or self._acts[k]["t"] not in first:
@@ -366,9 +395,7 @@ class Recording:
         elif self._held:                                   # (nothing to ask any more)
             self._acts += [a for x in self._held for a in x if a["t"] != "ask"]
             self._held = []
-        label, half, minute, extra = self._stamp or (self.label, self.half, self.minute, self.extra)
-        end = "" if self._stamp is None else "FT" if self.finished else "HT" if self.at_ht else \
-            "ETB" if self.at_et_break else "ETH" if self.half != half else ""
+        label, half, minute, extra, end = self._stamp or (self.label, self.half, self.minute, self.extra, "")
         now = [self._on(0), self._on(1)]
         r = {"label": label, "half": half, "minute": minute, "extra": extra, "poss": round(self.poss, 4),
              "acts": self._acts, "on": now, "end": end, "score": [s.goals for s in self.sides], "shots": list(self.shots),
@@ -417,5 +444,7 @@ def json(g, key: str = "", since: int = 0) -> dict:
     out = {"live": True, "key": m.key, "film": m.film[since:]}
     if not since:
         out.update(seed=zlib.crc32(f"{m.home}|{m.away}|{g.date}".encode()), players=[_players(s) for s in m.sides],
-                   start=m.start, play=m.first_play)
+                   start=m.start, play=m.first_play,
+                   rules={"offside": getattr(m, "offside", True), "hold": getattr(m, "rules", {}).get("keeper", "usual") == "usual",
+                          "stops": getattr(m, "pace", 1.0) != 1.0})
     return out

@@ -11,7 +11,7 @@
 #p2-clock { color: #ffda44; font-weight: 700; position: relative; top: .375em; }   /* a picture (live2d.js tell); its text stands on the score's line */
 .p2-field { position: relative; display: flex; justify-content: center; } .p2-field canvas { display: block; border-radius: 9px; }
 .p2-banner { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); background: rgba(3,28,28,.92); border: 2px solid #59ff91; border-radius: 13px; padding: 8px 22px; text-align: center; font-size: 15px; pointer-events: none; max-width: 92%; }
-.p2-banner b { display: block; font-size: 26px; color: #59ff91; line-height: 1.15; font-weight: 800; } .p2-banner span { white-space: nowrap; } .p2-banner.low { top: 58%; } .p2-banner.red { border-color: #ff9886; } .p2-banner.red b { color: #ff9886; }
+.p2-banner b { display: block; font-size: 26px; color: #59ff91; line-height: 1.15; font-weight: 800; } .p2-banner span { white-space: nowrap; } .p2-banner.low { top: 58%; } .p2-banner.red { border-color: #ff9886; } .p2-banner.red b { color: #ff9886; } .p2-banner.blue { border-color: #7fb4ff; } .p2-banner.blue b { color: #7fb4ff; }
 .p2-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #ffda44; font-weight: 800; font-size: 54px; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 2px 12px rgba(0,20,18,.8); }
 .p2-foot { display: flex; align-items: center; gap: 10px; margin-top: 7px; } .p2-say { flex: 1; min-height: 25px; margin: 0; font-size: 16px; font-weight: 600; text-align: center; } .p2-say em { color: #ffda44; font-style: normal; margin-right: 7px; }
 .p2-names { flex: none; padding: 4px 11px; font-size: 13px; } .p2-names.on { background: #59ff91; color: #001e20; border-color: #59ff91; }

@@ -30,7 +30,7 @@ async function home() {
     ${d.deviceNote ? `<p class="device-note">${esc(d.deviceNote)}</p>` : ""}
     <div id="usage" data-raw></div>
     <div class="htiles">${tile("h-new", "plus", "New game", "Pick a club by country and league, or search")}
-      ${tile("h-chal", "cup", "Challenges", "A career with one goal, easy, medium or hard")}
+      ${tile("h-chal", "cup", "Challenges", "A career with one goal, from easy to super hard")}
       ${tile("h-load", "folder", "Load game", `${d.saves.length} saved career${d.saves.length === 1 ? "" : "s"}`)}
       ${tile("h-edit", "edit", "Club editor", "Clubs, kits, squads and ratings; create your own clubs and players")}
       ${tile("h-music", "note", "Music", MUSIC.service ? "Connected" : "FIFA classics while you play")}</div></div>`;
@@ -68,7 +68,7 @@ I18N.add("Download BRFut", {pt:"Baixar BRFut", es:"Descargar BRFut"});
 I18N.add("Other Linux distributions", {pt:"Outras distribuições Linux", es:"Otras distribuciones Linux"});
 
 function showDownloads() {
-  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.8/BRFut-1.0.8-";
+  const base = "https://github.com/joaopgramos95/BRFut/releases/download/v1.0.9/BRFut-1.0.9-";
   const link = (name, file) => `<a href="${base}${file}" target="_blank" rel="noopener noreferrer">
     <span>${name}</span><b data-raw>${file.split(".").pop().toUpperCase()} ↓</b></a>`;
   const box = document.createElement("dialog");
@@ -113,7 +113,7 @@ function confirmBox(cur, what, go) {
 let PICK_STATE = null;      // last country/league browsed in the Clubs tab
 async function clubPicker(el, onPick, actionLabel, opts = {}) {
   if (opts.map) {                          // the world map (map.js) or the list, as the user left it
-    const key = "brfut.picker." + opts.map, now = localStorage.getItem(key) || (opts.map === "new" ? "map" : "list");
+    const key = "brfut.picker." + opts.map, now = localStorage.getItem(key) || (opts.map === "new" && !matchMedia("(max-width:700px), (max-width:960px) and (max-height:520px) and (pointer:coarse)").matches ? "map" : "list");
     el.innerHTML = `<div class="mp-switch" role="group"><button type="button" data-v="map">World map</button><button type="button" data-v="list">List</button></div><div class="mp-host"></div>`;
     const host = el.querySelector(".mp-host"), open = v => {
       el.querySelectorAll(".mp-switch button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
@@ -203,14 +203,14 @@ function newGameView(cur, step = 1, pick = {}) {
   const nSw = (pick.swaps || []).length;
   const wIds = pick.women ? [] : (pick.womenClubs || []), wMine = (pick.womenData || []).flatMap(l => l.clubs).filter(c => wIds.includes(c.id));
   view.innerHTML = `<div class="card"><button class="linkbtn" id="ng-back">‹ Back</button><h2>New game</h2>
-    <p class="muted">${esc(pick.name)} · ${mode.title}${pick.women ? " · Women's football" : ""}${pick.extras && !pick.women ? " · optional tournaments" : ""}${pick.freestyle ? " · Freestyle" : ""}${pick.fairPlay && !pick.women ? " · financial fair play" : ""}${pick.playoffs ? " · play-offs" : ""}${pick.serieE && !pick.women ? " · Série E" : ""}${nLeg ? ` · ${nLeg} fictional or legendary team${nLeg > 1 ? "s" : ""}` : ""}${wIds.length ? ` · ${wIds.length} women's team${wIds.length > 1 ? "s" : ""}` : ""}${nSw ? ` · ${nSw} league swap${nSw > 1 ? "s" : ""}` : ""}. Choose the club${pick.mode === "billionaire" ? " the new owners have bought" : pick.mode === "rags" ? " to rescue" : ""}. Seasons follow the calendar year, starting in 2027.${pick.playoffs || pick.serieE && !pick.women ? " The league chosen here is the club's own today; with the options you ticked it may start in another division." : ""}</p>
+    <p class="muted">${esc(pick.name)} · ${mode.title}${pick.women ? " · Women's football" : ""}${pick.extras && !pick.women ? " · optional tournaments" : ""}${pick.freestyle ? " · Freestyle" : ""}${pick.experimental ? " · Experimental" : ""}${pick.fairPlay && !pick.women ? " · financial fair play" : ""}${pick.playoffs ? " · play-offs" : ""}${pick.serieE && !pick.women ? " · Série E" : ""}${nLeg ? ` · ${nLeg} fictional or legendary team${nLeg > 1 ? "s" : ""}` : ""}${wIds.length ? ` · ${wIds.length} women's team${wIds.length > 1 ? "s" : ""}` : ""}${nSw ? ` · ${nSw} league swap${nSw > 1 ? "s" : ""}` : ""}. Choose the club${pick.mode === "billionaire" ? " the new owners have bought" : pick.mode === "rags" ? " to rescue" : ""}. Seasons follow the calendar year, starting in 2027.${pick.playoffs || pick.serieE && !pick.women ? " The league chosen here is the club's own today; with the options you ticked it may start in another division." : ""}</p>
     ${wMine.length ? `<div class="lg-mine"><span class="muted small">Manage one of the women's teams you added:</span> ${wMine.map(c => `<button class="chip wm-pick" data-id="${esc(c.id)}">${c.badge ? `<img class="crest" src="${c.badge}" alt="">` : ""} ${esc(c.name)}</button>`).join(" ")}</div>` : ""}
     ${mine.length && !pick.women ? `<div class="lg-mine"><span class="muted small">Manage one of the teams you added:</span> ${mine.map(x => `<button class="chip lg-pick" data-k="${esc(x.key)}">${flagImg(x.flag)} ${esc(x.name)}</button>`).join(" ")}</div>` : ""}
     <div id="picker"></div></div>`;
   $("#ng-back").onclick = () => newGameView(cur, 3, pick);
   const start = c => confirmBox(cur, `${esc(pick.name)} takes charge of ${esc(c.name)}${pick.mode === "realism" ? "" : ` (${mode.title})`}?`, () =>
     busy("Setting up the world…", async () => {
-      const r = await api("/api/new", { club: c.id, name: pick.name, mode: pick.mode, extras: !!pick.extras, freestyle: !!pick.freestyle, fair_play: !!pick.fairPlay && !pick.women, playoffs: !!pick.playoffs, serie_e: !!pick.serieE && !pick.women, legends: pick.legends || [], women: !!pick.women, womenClubs: wIds, swaps: pick.swaps || [] });
+      const r = await api("/api/new", { club: c.id, name: pick.name, mode: pick.mode, extras: !!pick.extras, freestyle: !!pick.freestyle, experimental: pick.experimental ? pick.rules || {} : false, fair_play: !!pick.fairPlay && !pick.women, playoffs: !!pick.playoffs, serie_e: !!pick.serieE && !pick.women, legends: pick.legends || [], women: !!pick.women, womenClubs: wIds, swaps: pick.swaps || [] });
       if (r && r.error) throw new Error(r.error);
       const used = JSON.parse(localStorage.getItem("brfut-managers") || "[]").filter(n => n !== pick.name);
       localStorage.setItem("brfut-managers", JSON.stringify([pick.name, ...used].slice(0, 6)));
@@ -240,12 +240,21 @@ function optionsView(cur, pick) {
       men && choose("ng-leg", (pick.legends || []).length, "Fictional and legendary teams", "Clubs of films and TV, and the great sides of history.", hint("Clubs of films and TV (AFC Richmond, Tabajara FC, ...), the great club sides of history (Flamengo 1981, Milan 1989, ...) and the great national teams (every World Cup winner). They join the competitions of their country; their players never age and can be bought like anyone.")),
       men && choose("ng-wom", (pick.womenClubs || []).length, "Women's teams in the men's leagues", "Women's clubs enter the top division of their country.", hint("No realism, just fun: women's clubs enter the top division of their country and play against the men. The weakest clubs go down a division to make room. The players' ratings are EA's own, on the same scale as the men's."))])}
     ${group("Rules", [
-      tick("ng-free", "freestyle", "Freestyle mode", "Unlimited rolling substitutions, and shootouts after ten fouls.", hint("The same game, with these changes in every match of the career: unlimited substitutions; rolling substitutions (a player who came off may go back on, as often as you like, and he gets his legs back on the bench; one sent off or injured may not); a side's 10th foul of each half gives the other side a shootout in the American style (a run at the keeper from 35 yards, five seconds to score; about 4 in 10 go in); and the assistant, when he makes the changes, rotates every minute as often as it helps, to bring on a player who plays the role better or to rest a tired one. Without it, you can still play single matches of the optional tournaments this way, on their pre-match screen.")),
+      tick("ng-free", "freestyle", "Freestyle mode", "Unlimited rolling substitutions, blue cards, and shootouts after ten fouls.", hint("The same game, with these changes in every match of the career: unlimited substitutions; rolling substitutions (a player who came off may go back on, as often as you like, and he gets his legs back on the bench; one sent off or injured may not); a side's 10th foul of each half gives the other side a shootout in the American style (a run at the keeper from 35 yards, five seconds to score; about 4 in 10 go in); a blue card, between the yellow and the red, for dissent or for a foul that stops a promising attack: the player sits out ten minutes, nobody may come on for him meanwhile, two yellows make a blue, and three yellows, or a blue and a yellow, are a red; and the assistant, when he makes the changes, rotates every minute as often as it helps, to bring on a player who plays the role better or to rest a tired one. Without it, you can still play single matches of the optional tournaments this way, on their pre-match screen.")),
+      `<div class="ng-opt"><label><input type="checkbox" id="ng-exp" data-key="experimental" ${pick.experimental ? "checked" : ""}></label>
+        <span><label for="ng-exp"><b>Experimental mode</b></label> ${hint("Freestyle with rules of your own: every rule of Freestyle can be switched on or off, and there are more, from no offside to a golden goal. They hold in every match of the career, for all clubs. You can change them later, before any match. Without it, you can still play single matches of the optional tournaments this way, on their pre-match screen.")}<br><span class="muted small">Freestyle with rules of your own: offside, goalkeepers, shootouts instead of draws and more.</span></span>
+        <span class="ng-pick"><button id="ng-rules">Choose the rules…</button></span></div>`,
       men && tick("ng-ffp", "fairPlay", "Financial fair play", "A limit on what the squad may cost, with fines and transfer bans.", hint("In the leagues that have the rule, the squad may cost only a share of the club's income. The accounts are checked at the end of every season: a warning first, then fines and a ban on paying transfer fees. Without it you spend as you like, within the club's budgets."))])}
     <div class="row ng-foot"><button class="primary" id="ng-next">Choose the club ▸</button></div></div>`;
   $("#ng-back").onclick = () => newGameView(cur, 2, pick);
   $("#ng-next").onclick = () => newGameView(cur, 4, pick);
-  view.querySelectorAll(".ng-opt input").forEach(i => i.onchange = () => { pick[i.dataset.key] = i.checked; });
+  view.querySelectorAll(".ng-opt input").forEach(i => i.onchange = () => {
+    pick[i.dataset.key] = i.checked;
+    const other = { freestyle: "experimental", experimental: "freestyle" }[i.dataset.key];       // one or the other
+    if (other && i.checked) { pick[other] = false; view.querySelector(`[data-key="${other}"]`).checked = false; }
+  });
+  $("#ng-rules").onclick = () => rulesBox(pick.rules, r => { pick.rules = r; pick.experimental = true; pick.freestyle = false;
+    $("#ng-exp").checked = true; $("#ng-free").checked = false; });
   for (const [id, to] of [["#ng-swp", "swaps"], ["#ng-leg", "legends"], ["#ng-wom", "women"]]) if ($(id)) $(id).onclick = () => newGameView(cur, to, pick);
 }
 
@@ -405,11 +414,11 @@ async function editClub(id) {
   const sp = E.sponsors || {};
   const logos = [...(E.badge ? [["crest", "Club crest", E.name, E.badge]] : []), ["supplier", "Kit maker", sp.kit?.name, sp.kit?.logo], ["sponsor", "Master sponsor", sp.master?.name, sp.master?.logo],
     ["sleeve", "Sleeve sponsor", sp.sleeve?.name, sp.sleeve?.logo], ["shorts", "Shorts sponsor", sp.shorts?.name, sp.shorts?.logo],
-    ["back", "Back sponsor", sp.back?.name, sp.back?.logo]].filter(x => x[2] || x[3]);
+    ["back", "Back sponsor", sp.back?.name, sp.back?.logo], ["lowback", "Lower back", sp.lowback?.name, sp.lowback?.logo]].filter(x => x[2] || x[3]);
   let back = false;
   const kitOpts = () => ({ crest: E.badge, supplier: sp.kit?.logo, supplierName: sp.kit?.name, sponsor: sp.master?.name, sponsorLogo: sp.master?.logo,
     sleeveName: sp.sleeve?.name, sleeveLogo: sp.sleeve?.logo, shortsName: sp.shorts?.name, shortsLogo: sp.shorts?.logo,
-    backName: sp.back?.name, backLogo: sp.back?.logo, back });
+    backName: sp.back?.name, backLogo: sp.back?.logo, extras: sp.lowback ? { lowback: sp.lowback } : {}, back });
   const draw = msg => {
     const k = E.kits[curKit];
     $("#ed").innerHTML = `<div class="card edcard">

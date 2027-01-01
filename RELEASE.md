@@ -1,4 +1,4 @@
-BRFut 1.0.8 adds optional gameplay analytics for web and desktop. Sharing is off by default and can be changed on the main menu. The game still works offline. [What gets shared](https://github.com/joaopgramos95/BRFut/blob/main/analytics/README.md)
+BRFut 1.0.9 adds in-game music controls for local playlists, more player portraits and sponsor logos, regional cup updates and changes to match simulation, 2D movement and challenges.
 
 [Match recording credits](https://github.com/joaopgramos95/BRFut/blob/main/game/sounds/CREDITS.txt)
 

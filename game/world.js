@@ -55,7 +55,7 @@ async function viewTrophies() {
   const level = (key,e) => {
     if (key === "domestic") {
       if (e.shape === "shield" || /^BRA-[A-Z]{2}-\d/.test(e.id) || e.id === "X-STATES") return "State competitions";
-      if (/^(BRA-(RIO|PAULISTA|FGF|SSE)|X-(INICIO|SULMINAS|RIOSP|CITY-))/.test(e.id)) return "Regional competitions";
+      if (/^(BRA-(RIO|PAULISTA|FGF|SSE|NE|NORTE|COESTE|VERDE)|X-(INICIO|SULMINAS|RIOSP|CITY-))/.test(e.id)) return "Regional competitions";
       return e.shape === "plate" ? "National leagues" : "National cups";
     }
     if (e.shape === "globe" || e.category === "world" || /^(W-)?(WORLDCUP|CLUBWC|CONFED)$/.test(e.id)) return "World competitions";

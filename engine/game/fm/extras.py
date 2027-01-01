@@ -6,8 +6,8 @@ each season the manager picks which of them the new season has.
       in the game; some take in the metropolitan area where the city alone has too few clubs (CITIES).
       Groups of three or four (single round robin), the top two (and the best thirds where that makes the knockout
       whole) into single-match knockout rounds, straight to penalties; a city of four to six clubs plays one group
-      (the top two of four, the top four of five or six, go through). A club may send its U20 side: AI clubs of the
-      country's top division do; the manager decides for his own club (Second team tab).
+      (the top two of four, the top four of five or six, go through). A club may send its U20 side: AI clubs in a
+      continental cup do; the manager decides for his own club.
   Copa Sul-Minas (last edition 2002): 16 clubs, four each of Santa Catarina, Rio Grande do Sul, Paraná and Minas
       Gerais; a single round robin, the top four into two-legged semi-finals (1st v 4th, 2nd v 3rd) and a two-legged
       final, a tie level on aggregate decided on penalties.
@@ -45,7 +45,7 @@ each season the manager picks which of them the new season has.
 
 Calendar. The dates here are where the matches would like to be; fm/extraspacing.py then moves each one as far from
 its clubs' regular matches as the calendar allows, never onto the same day while another day is open. The regular
-matches never move for them. The manager chooses who plays them (first team, second team or U20 side). An AI club that has another match within two
+matches never move for them. A club may stay out of a cup, or send its second team or U20 side (fm/entries.py). An AI club that has another match within two
 days fields the players outside its usual eleven. Juniors who play for a U20 side here are looked after as in a U20
 match (energy, injuries, minutes, U20 statistics).
 """
@@ -296,12 +296,17 @@ def setup(g, on: bool, keys=None):
     s = state(g)
     s["on"] = bool(on)
     s["season"] = list(keys or KEYS)
+    from . import entries
     if on:
+        entries.reset(g)                   # the federation cups had been answered without the optional ones
         season_start(g)
-        from . import cupgoals, extraspacing
+        from . import cupgoals, extraspacing, regional
+        regional.redraw(g)                 # a club that got an international cup leaves the regional one
+        entries.settle(g)
         _confed(g, clear=True)
         extraspacing.space(g, news=False)
         cupgoals.sync(g)
+    entries.announce(g)
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -324,12 +329,12 @@ def _tier_of(g) -> dict:
     return out
 
 
-def _state_order(g, uf: str) -> list[str]:
-    """A state's clubs, best first: by national division, then by last season's state first division table."""
+def _state_order(g, uf: str, skip=()) -> list[str]:
+    """A state's clubs (but those in skip), best first: by national division, then by last season's state first division table."""
     tier = _tier_of(g)
     first = f"BRA-{uf}-1"
     rank = {c: i for i, c in enumerate(g.ranking(first))} if first in g.members else {}
-    clubs = [c.id for c in _clubs(g) if c.country == "Brazil" and c.state == uf]
+    clubs = [c.id for c in _clubs(g) if c.country == "Brazil" and c.state == uf and c.id not in skip]
     return sorted(clubs, key=lambda c: (tier.get(c, 6), rank.get(c, 999), -g.w.clubs[c].reputation))
 
 
@@ -342,12 +347,12 @@ def _top_league(g, country: str) -> Optional[str]:
     return best
 
 
-def _league_order(g, country: str) -> list[str]:
+def _league_order(g, country: str, skip=()) -> list[str]:
     from . import reserves
     lg = _top_league(g, country)
     if not lg:
         return []
-    return [c for c in g.ranking(lg) if c in g.w.clubs and not reserves.is_reserve(g.w, c)]
+    return [c for c in g.ranking(lg) if c in g.w.clubs and c not in skip and not reserves.is_reserve(g.w, c)]
 
 
 def _continental(g) -> set:
@@ -479,28 +484,33 @@ def _group_targets(comp, a: date, b: date) -> list:
 
 
 # ------------------------------------------------------------------------------------------------ the cups
-def city_cups(g, late: bool = False) -> dict:
-    """late: drawn after the usual group dates (a career that switches them on mid-season): the groups right after
+def city_cups(g, late: bool = False, only: Optional[str] = None) -> dict:
+    """only: the cup of one city (its id). late: drawn after the usual group dates (a career that switches them on mid-season): the groups right after
     the club break, the knockout from late August."""
+    from . import entries
     out = {}
     cont = _continental(g)
     by_name = {}
     for c in _clubs(g):
         by_name.setdefault((c.country, c.state or "" if c.country == "Brazil" else None, c.name), c.id)
     for country, uf, city, names in CITIES:
+        cid = PREFIX + "CITY-" + city.upper().replace(" ", "-")
+        if only and cid != only:
+            continue
+        away = entries.out(g, cid)
         # (a few Brazilian clubs have no state on record)
-        ids = [i for i in (by_name.get((country, uf, n)) or by_name.get((country, "", n)) for n in names) if i]
+        ids = [i for i in (by_name.get((country, uf, n)) or by_name.get((country, "", n)) for n in names) if i and i not in away]
         if len(ids) < MIN_CITY:
             continue
         ordered = _seeded(g, ids)
         youth = {c for c in ordered if c in cont}          # the clubs of a continental cup rest their first teams
-        cid = PREFIX + "CITY-" + city.upper().replace(" ", "-")
         if len(ordered) <= 6:                  # one group, the top two (four of five or six) into the knockout
             comp = _groups_cup(g, cid, f"{city} Cup", country, ordered, len(ordered), 1, 2 if len(ordered) == 4 else 4,
                                [1], youth=youth, groups=[ordered])
         else:
             comp = _groups_cup(g, cid, f"{city} Cup", country, ordered, 4, 1, 2, [1], youth=youth)
         comp.city = city
+        comp.late = late
         comp.metro = city in METRO
         y = g.year
         if late:
@@ -514,9 +524,10 @@ def city_cups(g, late: bool = False) -> dict:
 
 
 def sulminas(g):
-    ids = []
+    from . import entries
+    ids, away = [], entries.out(g, PREFIX + "SULMINAS")
     for uf in ("SC", "RS", "PR", "MG"):
-        ids += _state_order(g, uf)[:4]
+        ids += _state_order(g, uf, away)[:4]
     if len(ids) < 8:
         return None
     ordered = _seeded(g, ids)
@@ -529,7 +540,9 @@ def sulminas(g):
 
 
 def riosp(g):
-    ids = _state_order(g, "RJ")[:7] + _state_order(g, "SP")[:9]
+    from . import entries
+    away = entries.out(g, PREFIX + "RIOSP")
+    ids = _state_order(g, "RJ", away)[:7] + _state_order(g, "SP", away)[:9]
     if len(ids) < 8:
         return None
     ordered = _seeded(g, ids)
@@ -542,9 +555,10 @@ def riosp(g):
 
 
 def mercosul(g):
-    ids = []
+    from . import entries
+    ids, away = [], entries.out(g, PREFIX + "MERCOSUL")
     for country, k in (("Brazil", 7), ("Argentina", 6), ("Chile", 3), ("Paraguay", 2), ("Uruguay", 2)):
-        ids += _league_order(g, country)[:k]
+        ids += _league_order(g, country, away)[:k]
     if len(ids) < 8:
         return None
     ordered = _seeded(g, ids)
@@ -574,7 +588,8 @@ def mercosul(g):
 
 
 def conmebol(g):
-    out = _continental(g)
+    from . import entries
+    out = _continental(g) | entries.out(g, PREFIX + "CONMEBOL")
     quota = [("Brazil", 4), ("Argentina", 2), ("Colombia", 2), ("Uruguay", 2), ("Venezuela", 1), ("Ecuador", 1),
              ("Peru", 1), ("Paraguay", 1), ("Bolivia", 1), ("Chile", 1)]
     pools = {c: [x for x in _league_order(g, c) if x not in out] for c, _ in quota}
@@ -636,8 +651,8 @@ class IntertotoCup(CupCompetition):
 
 
 def intertoto(g):
-    from . import nations as N
-    out = _continental(g)
+    from . import entries, nations as N
+    out = _continental(g) | entries.out(g, PREFIX + "INTERTOTO")
     from . import structure
     order = [x[0].split("-")[0] for x in structure.CONTINENTAL["CHAMPIONS"]["slots"]]
     countries = []
@@ -677,8 +692,12 @@ def intertoto(g):
 
 
 def efl_trophy(g):
-    from . import reserves
+    from . import entries, reserves
     efl = [c for lg in ("ENG-3", "ENG-4") for c in g.ranking(lg) if c in g.w.clubs and not reserves.is_reserve(g.w, c)]
+    away = entries.out(g, PREFIX + "EFLT")
+    if away.intersection(efl):                 # the manager's club stays out: the best of the National League comes in
+        more = [c for c in (g.ranking("ENG-5") if "ENG-5" in g.members else []) if c in g.w.clubs]
+        efl = [c for c in efl if c not in away] + more[:len(away.intersection(efl))]
     pl = _seeded(g, g.members.get("ENG-1", []))[:16]
     if len(efl) < 16 or len(pl) < 4:
         return None
@@ -689,6 +708,7 @@ def efl_trophy(g):
     groups = chunk_groups(ordered, 4, pots=True)
     comp = _groups_cup(g, PREFIX + "EFLT", "EFL Trophy", "England", ordered, 4, 1, 2, [1], shootout=True,
                        neutral_final=True, youth=pl, groups=groups, fill=False)
+    comp.academy = set(pl)                     # these always send their U20 sides
     y = g.year
     _date(g, comp, _md(y, (3, 10), (4, 7), (5, 5)) +
           _ko_targets(comp, [(7, 28), (8, 25), (9, 22), (10, 13), (11, 8)], y), conf="UEFA")
@@ -762,10 +782,12 @@ def state_qualifiers(g, uf: str) -> list[str]:
 
 
 def states_trophy(g):
+    from . import entries
+    away = entries.out(g, PREFIX + "STATES")
     alloc = seats(g)
     ids, where = [], {}
     for uf, k in sorted(alloc.items()):
-        q = [c for c in state_qualifiers(g, uf) if c not in ids][:k]
+        q = [c for c in state_qualifiers(g, uf) if c not in ids and c not in away][:k]
         ids += q
         where.update({c: uf for c in q})
     if len(ids) < 8:
@@ -924,7 +946,9 @@ def _seeded_ids(comp, ids):
 
 
 def supercopa(g):
-    pool = _seeded(g, libertadores_winners(g))[:17]
+    from . import entries
+    away = entries.out(g, PREFIX + "SUPERCOPA")
+    pool = [c for c in _seeded(g, libertadores_winners(g)) if c not in away][:17]
     if len(pool) < 17:
         return None
     pre = RoundRobinStage("Preliminary group", [pool[-3:]], 2, advance=2)
@@ -949,7 +973,8 @@ def cup_winners(g):
     runner-up when the winner plays in the Champions League) and the holders; two-legged rounds (qualifying round,
     first and second rounds, quarter-finals, semi-finals: extra time and penalties on a level aggregate) and a
     one-match final at a neutral ground."""
-    from . import nations as N
+    from . import entries, nations as N
+    away = entries.out(g, PREFIX + "CWC")
     champions = set(g.comps["CHAMPIONS"].clubs) if "CHAMPIONS" in g.comps else set()
     cont = _continental(g)
     ids = []
@@ -958,16 +983,16 @@ def cup_winners(g):
             continue
         if not any(i.country == spec["country"] and i.kind == "league" for i in g.w.comps.values()):
             continue
-        prev = [c for c in (g.prev_rankings.get(cup_id) or []) if c in g.w.clubs]
+        prev = [c for c in (g.prev_rankings.get(cup_id) or []) if c in g.w.clubs and c not in away]
         pick = None
         if prev:
             pick = prev[0] if prev[0] not in champions or len(prev) < 2 else prev[1]
         else:                                   # no cup played yet in this save: the best club outside Europe
-            pick = next((c for c in _league_order(g, spec["country"]) if c not in cont), None)
+            pick = next((c for c in _league_order(g, spec["country"], away) if c not in cont), None)
         if pick and pick not in ids:
             ids.append(pick)
     holder = (g.prev_rankings.get(PREFIX + "CWC") or [None])[0]
-    if holder in g.w.clubs and holder not in ids:
+    if holder in g.w.clubs and holder not in ids and holder not in away:
         ids.append(holder)
     if len(ids) < 8:
         return None
@@ -989,6 +1014,7 @@ from .regional import opening
 
 BUILDERS = {"inicio": opening, "sulminas": sulminas, "riosp": riosp, "mercosul": mercosul, "conmebol": conmebol,
             "intertoto": intertoto, "efl": efl_trophy, "supercopa": supercopa, "cwc": cup_winners}
+CUP_IDS = dict({k: PREFIX + k.upper() for k in BUILDERS}, efl=PREFIX + "EFLT")
 
 
 def open_season(g):
@@ -1093,8 +1119,11 @@ def activate(g) -> tuple[list, list]:
     else:
         later.append("FIFA Confederations Cup")
     default_u20(g)
-    from . import extraspacing
+    from . import entries, extraspacing, regional
+    regional.redraw(g)
+    entries.settle(g)
     extraspacing.space(g, news=False)
+    entries.announce(g)
     return added, later
 
 
@@ -1115,6 +1144,10 @@ def daily(g):
     if comp is None:
         return
     g.comps[cid] = comp
+    from . import entries
+    entries.settle(g, {cid})
+    entries.late_seat(g, cid)
+    comp = g.comps[cid]
     default_u20(g)
     mine = g.user in comp.clubs
     g.news.append(f"{g.date}: The State Champions Trophy is drawn: {len(comp.clubs)} clubs of "
@@ -1122,9 +1155,9 @@ def daily(g):
     if mine:
         from . import messages
         try:
-            messages.note(g, "State Champions Trophy", f"Your club has a seat in this year's State Champions Trophy "
-                          f"({len(comp.clubs)} clubs, groups from late April, the final in November). Choose who plays "
-                          "it on the Second team tab: the first team, the second team or the U20 side.")
+            messages.post(g, "competitions", "State Champions Trophy", f"Your club has a seat in this year's State Champions Trophy "
+                          f"({len(comp.clubs)} clubs, groups from late April, the final in November). On the Calendar "
+                          "you choose who plays it, or stay out of it.", {"kind": "cups", "ref": cid})
         except Exception:
             pass
 
@@ -1143,7 +1176,7 @@ def plays_u20(g, comp, club: str) -> bool:
     if club == g.user:                                   # any competition; "second team, the next match" goes first
         from . import secondteam
         return user_u20(g, comp.id) and not secondteam.state(g)["next"]
-    return getattr(comp, "kind", None) == KIND and club in getattr(comp, "youth", ())
+    return club in getattr(comp, "youth", ())
 
 
 _BUSY = {}
@@ -1173,8 +1206,8 @@ def _short(g, club: str) -> bool:
 
 def lineup(g, comp, f, club: str, opponent: str, home: bool):
     """The side a club fields in place of its usual one, or None: the U20 side (in any competition the manager gave
-    it; an AI club sending its academy to an optional one, or without eleven players for it), or, in an optional competition, (AI) the players outside
-    its eleven when it has another match within two days."""
+    it; an AI club sending its academy to an optional one, or without eleven players for it), or (AI) the players outside its eleven,
+    in a cup it leaves to its second team (fm/entries.py) or in an optional competition when it has another match within two days."""
     if comp is None:
         return None
     if plays_u20(g, comp, club) or (club != g.user and getattr(comp, "kind", None) == KIND and _short(g, club)):
@@ -1185,10 +1218,10 @@ def lineup(g, comp, f, club: str, opponent: str, home: bool):
                 return lu
         except Exception:
             pass
-    if club == g.user or getattr(comp, "kind", None) != KIND:
+    if club == g.user:
         return None
-    if not _busy_days(g).get(club):              # no other match within two days: the usual side
-        return None
+    if club not in getattr(comp, "second", ()) and (getattr(comp, "kind", None) != KIND or not _busy_days(g).get(club)):
+        return None                              # its first team's cup, and no other match within two days: the usual side
     from .engine import pick_lineup
     from . import intl
     first = g.lineup(club, opponent, home)
@@ -1242,7 +1275,7 @@ def after_match(g, m, res, comp_id: str = ""):
         st["rating_sum"] += res.ratings.get(pid, 6.0)
         u20._played(J[pid], mins, res.ratings.get(pid, 6.0))
         if p is not None:
-            energy.spend(p, mins, 1.0 if comp_id else 0.6)
+            energy.spend(p, mins * res.pace, 1.0 if comp_id else 0.6)
             J[pid]["en"] = round(p.energy, 1)
         J[pid]["mins"] = J[pid].get("mins", 0) + mins
         J[pid]["day"] = g.date.isoformat()
